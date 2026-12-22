@@ -192,13 +192,15 @@ class Worker {
       Asset? upload,
       String? method,
       bool allowMissing = false,
-      bool validation = false}) async =>
-      await _send(path,
-          data: data,
-          upload: upload,
-          method: method,
-          allowMissing: allowMissing,
-          validation: validation) as Json;
+      bool validation = false}) async {
+    final body = await _send(path,
+        data: data,
+        upload: upload,
+        method: method,
+        allowMissing: allowMissing,
+        validation: validation);
+    return body is List ? {'items': body} : body as Json;
+  }
 
   Future<Object?> _send(String path,
       {Json? data,
@@ -211,8 +213,13 @@ class Worker {
     if (upload != null) {
       req = http.MultipartRequest('POST', uri)
         ..fields.addAll(data!.cast<String, String>())
-        ..files.add(await http.MultipartFile.fromPath('file', upload.path,
-            filename: upload.name));
+        ..files.add(
+          await http.MultipartFile.fromPath(
+            'file',
+            upload.path,
+            filename: upload.name,
+          ),
+        );
     } else {
       final r = http.Request(method ?? (data == null ? 'GET' : 'POST'), uri);
       if (data != null) {
@@ -221,6 +228,7 @@ class Worker {
       }
       req = r;
     }
+    req.headers['X-API-Version'] = '2026-12-22';
     req.followRedirects = false;
     req.headers.addAll(headers);
     final response = await client

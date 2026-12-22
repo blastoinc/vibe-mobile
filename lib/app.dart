@@ -1,6 +1,12 @@
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
+
 import 'access.dart';
+import 'ideas.dart';
+import 'questions.dart';
+import 'context.dart';
+import 'worksheets.dart';
 import 'domain.dart';
 import 'project_panel.dart';
 import 'shared.dart';
@@ -341,6 +347,41 @@ class _WorkspaceState extends State<Workspace> {
     }
   }
 
+  final demoContext = DemoContext();
+  final demoSheets = <Json>[];
+  List<Widget> tools({bool drawer = false}) {
+    Widget link(String name, IconData icon, Widget screen) => ListTile(
+          leading: Icon(icon),
+          title: Text(name),
+          onTap: busy || live
+              ? null
+              : () async {
+                  if (drawer) Navigator.pop(context);
+                  final project = await Navigator.push<Project>(
+                    context,
+                    MaterialPageRoute(builder: (_) => screen),
+                  );
+                  if (project == null || !mounted) return;
+                  setState(() {
+                    if (!root.all.any((p) => p.id == project.id)) {
+                      root = root.add(root.id, child: project);
+                      save();
+                    }
+                    select(project);
+                  });
+                },
+        );
+    return [
+      link('Vibe Idea Generator', Icons.lightbulb_outline, IdeaGenerator(api)),
+      link('Planning worksheets', Icons.checklist, Worksheets(api, demoSheets)),
+      link(
+        'System-wide learned context',
+        Icons.psychology_outlined,
+        SystemContextScreen(api, demoContext),
+      ),
+    ];
+  }
+
   void openPanel(ProjectPanel panel, [Project? project]) {
     Navigator.push(
         context,
@@ -368,7 +409,9 @@ class _WorkspaceState extends State<Workspace> {
                 if (!wide) Navigator.pop(context);
                 openPanel(ProjectPanel.shared);
               }),
-        ...nodes(root, wide)
+        ...nodes(root, wide),
+        const Divider(),
+        ...tools(drawer: !wide)
       ]));
   Widget assets() => ListView(padding: const EdgeInsets.all(16), children: [
         FilledButton.icon(
@@ -458,6 +501,7 @@ class _WorkspaceState extends State<Workspace> {
               onTap: api == null && page != EmailPage.setup
                   ? null
                   : () => page.open(context, api)),
+        ...tools()
       ]);
   Widget picker(bool audio) {
     final selected = audio ? speaker : selection;
@@ -515,7 +559,37 @@ class _WorkspaceState extends State<Workspace> {
     if (api != null) {
       final reply = await api!
           .request('/${flow.name}', data: {...options, 'message': text});
-      list.insert(0, (reply['reply'] as String, details));
+      if (reply['reply'] is String) list.insert(0, (reply['reply'], details));
+      if (!mounted || list != messages) return;
+      final payload = reply['reply'] is Json ? reply['reply'] as Json : reply;
+      final sheet = payload['worksheet'] ??
+          (payload['kind'] == 'worksheet' ? payload : null);
+      final questions = payload['clarifying_questions'] ??
+          payload['questions'] ??
+          payload['next_question'] ??
+          payload['question'];
+      if (sheet is Json) {
+        await Navigator.push<void>(
+          context,
+          MaterialPageRoute(
+            builder: (_) => WorksheetScreen(api, PlanningWorksheet.read(sheet)),
+          ),
+        );
+      } else if (questions != null) {
+        final items = questions is List ? questions : [questions];
+        if (items.isEmpty) return;
+        final answers = await Navigator.push<List<Json>>(
+          context,
+          MaterialPageRoute(builder: (_) => Clarifications(items)),
+        );
+        if (answers != null && mounted && list == messages) {
+          draft.text = [
+            for (final (i, a) in answers.indexed)
+              '${StructuredQuestion.read(items[i]).prompt}: ${a['answer']}',
+            if (draft.text.isNotEmpty) draft.text,
+          ].join('\n');
+        }
+      }
     }
   }
 
