@@ -14,9 +14,10 @@ class Conversation {
       throw StateError('Microphone access required');
     }
     final url = worker.origin.replaceFirst('http', 'ws');
-    final ws =
-        await WebSocket.connect('$url/api/voice', headers: worker.headers)
-            .timeout(const Duration(seconds: 10));
+    final ws = await WebSocket.connect('$url/api/voice', headers: {
+      'Accept-Language': worker.language,
+      ...worker.headers,
+    }).timeout(const Duration(seconds: 10));
     if (closed) {
       await ws.close();
       return;

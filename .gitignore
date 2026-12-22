@@ -52,3 +52,4 @@ pubspec_overrides.yaml
 *.jks
 google-services.json
 GoogleService-Info.plist
+/lib/l10n/app_localizations*.dart

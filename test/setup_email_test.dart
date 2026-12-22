@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:vibe_app/domain.dart';
+import 'package:vibe_app/l10n/app_localizations.dart';
 import 'package:vibe_app/server.dart';
 import 'package:vibe_app/setup_email.dart';
 
@@ -32,8 +33,9 @@ void main() {
   testWidgets('verification accepts an emailed token without another request',
       (t) async {
     final api = worker('{}');
-    await t
-        .pumpWidget(MaterialApp(home: SetupEmailPage(EmailPage.verify, api)));
+    await t.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: SetupEmailPage(EmailPage.verify, api)));
     await t.enterText(find.byType(TextFormField).last, ' code ');
     await t.pump();
     await t.tap(find.text('Confirm email'));
@@ -94,8 +96,9 @@ void main() {
       (t) async {
     final api = worker(
         '{"preferences":{"builds":true,"security":false,"passwordReset":false}}');
-    await t.pumpWidget(
-        MaterialApp(home: SetupEmailPage(EmailPage.preferences, api)));
+    await t.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: SetupEmailPage(EmailPage.preferences, api)));
     await t.pumpAndSettle();
     for (final name in ['Security', 'Password reset']) {
       final tile =
@@ -118,7 +121,9 @@ void main() {
   testWidgets('dismiss and reopen server walkthrough', (t) async {
     final api =
         worker('{"steps":[{"title":"Workspace ready","status":"complete"}]}');
-    await t.pumpWidget(MaterialApp(home: SetupEmailPage(EmailPage.setup, api)));
+    await t.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: SetupEmailPage(EmailPage.setup, api)));
     await t.pumpAndSettle();
     expect(requests.first.url.path, '/api/setup/walkthrough');
     for (final dismissed in [true, false]) {
@@ -133,7 +138,9 @@ void main() {
 
   testWidgets('admin can request delivery to a test recipient', (t) async {
     final api = worker('{"configured":true,"enabled":true}');
-    await t.pumpWidget(MaterialApp(home: SetupEmailPage(EmailPage.admin, api)));
+    await t.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: SetupEmailPage(EmailPage.admin, api)));
     await t.pumpAndSettle();
     expect(requests.single.url.path, '/api/email/status');
     await t.enterText(find.byType(TextFormField), 'test@blasto.dev');
@@ -147,7 +154,9 @@ void main() {
   testWidgets('older servers show a preview without a progress switch',
       (t) async {
     final api = worker('Not found', status: 404);
-    await t.pumpWidget(MaterialApp(home: SetupEmailPage(EmailPage.setup, api)));
+    await t.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: SetupEmailPage(EmailPage.setup, api)));
     await t.pumpAndSettle();
     expect(find.textContaining('unavailable on this server'), findsOneWidget);
     expect(find.text('Connect Blasto Vibe'), findsOneWidget);

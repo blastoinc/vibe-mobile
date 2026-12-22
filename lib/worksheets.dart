@@ -100,7 +100,7 @@ class _WorksheetsState extends State<Worksheets> with RequestState {
         FilledButton.icon(
           onPressed: open,
           icon: const Icon(Icons.add),
-          label: const Text('New worksheet'),
+          label: Text(strings.newWorksheet),
         ),
         for (final item in items)
           ListTile(
@@ -108,7 +108,7 @@ class _WorksheetsState extends State<Worksheets> with RequestState {
             subtitle: Text(item['status'] ?? 'Draft'),
             onTap: () => open(item),
           ),
-        TextButton(onPressed: () => run(load), child: const Text('Refresh')),
+        TextButton(onPressed: () => run(load), child: Text(strings.refresh)),
       ]);
 }
 
@@ -184,11 +184,11 @@ class _WorksheetScreenState extends State<WorksheetScreen> with RequestState {
           );
           notice('Markdown copied');
         }),
-        label: const Text('Copy Markdown'),
+        label: Text(strings.copyMarkdown),
       ),
     ], actions: [
       PopupMenuButton<WorksheetSection>(
-          tooltip: 'Jump to section',
+          tooltip: strings.jumpToSection,
           icon: const Icon(Icons.toc),
           onSelected: jump,
           itemBuilder: (_) => [

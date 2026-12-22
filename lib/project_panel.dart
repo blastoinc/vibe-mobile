@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'collaboration.dart';
+import 'l10n/app_localizations.dart';
 import 'server.dart';
 
 enum ProjectPanel {
@@ -25,6 +26,7 @@ class ProjectPanelView extends StatefulWidget {
 }
 
 class _ProjectPanelViewState extends State<ProjectPanelView> {
+  AppLocalizations get strings => AppLocalizations.of(context)!;
   final input = TextEditingController();
   ProjectRole role = ProjectRole.viewer;
   bool busy = false, markedOnly = false;
@@ -87,12 +89,12 @@ class _ProjectPanelViewState extends State<ProjectPanelView> {
 
   List<Widget> shared() => [
         if (projects.isEmpty && !busy && error == null)
-          const Text('No projects shared with you yet.'),
+          Text(strings.noSharedProjects),
         for (final p in projects)
           Card(
               child: ListTile(
                   title: Text(p.name),
-                  subtitle: Text('Owner · ${p.ownerUserId}'),
+                  subtitle: Text(strings.projectOwner(p.ownerUserId)),
                   trailing: Chip(label: Text(p.role.name)),
                   onTap: p.id.isEmpty
                       ? null
@@ -119,7 +121,7 @@ class _ProjectPanelViewState extends State<ProjectPanelView> {
         TextField(
             controller: input,
             enabled: !busy,
-            decoration: const InputDecoration(labelText: 'Email or user ID')),
+            decoration: InputDecoration(labelText: strings.emailOrUserId)),
         Wrap(alignment: WrapAlignment.spaceBetween, children: [
           DropdownButton<ProjectRole>(
               value: role,
@@ -130,11 +132,11 @@ class _ProjectPanelViewState extends State<ProjectPanelView> {
               onChanged: busy ? null : (r) => setState(() => role = r!)),
           FilledButton(
               onPressed: busy ? null : submit,
-              child: const Text('Add collaborator'))
+              child: Text(strings.addCollaborator))
         ]),
         const Divider(),
         if (shares.isEmpty && !busy && error == null)
-          const Text('No collaborators yet.'),
+          Text(strings.noCollaborators),
         for (final s in shares)
           Card(
               child: ListTile(
@@ -144,7 +146,7 @@ class _ProjectPanelViewState extends State<ProjectPanelView> {
                     if (s.displayName != null) Text(s.email ?? s.userId)
                   ]),
                   trailing: IconButton(
-                      tooltip: 'Remove share',
+                      tooltip: strings.removeShare,
                       onPressed: busy || s.userId.isEmpty
                           ? null
                           : () => refresh(
@@ -159,18 +161,18 @@ class _ProjectPanelViewState extends State<ProjectPanelView> {
       label = await showDialog<String>(
           context: context,
           builder: (c) => AlertDialog(
-                  title: const Text('Mark activity'),
+                  title: Text(strings.markActivity),
                   content: TextField(
                       decoration:
-                          const InputDecoration(labelText: 'Label (optional)'),
+                          InputDecoration(labelText: strings.optionalLabel),
                       onChanged: (s) => value = s),
                   actions: [
                     TextButton(
                         onPressed: () => Navigator.pop(c),
-                        child: const Text('Cancel')),
+                        child: Text(strings.cancel)),
                     FilledButton(
                         onPressed: () => Navigator.pop(c, value),
-                        child: const Text('Mark'))
+                        child: Text(strings.mark))
                   ]));
       if (!mounted || label == null) return;
     }
@@ -228,12 +230,12 @@ class _ProjectPanelViewState extends State<ProjectPanelView> {
             enabled: !busy,
             maxLines: 3,
             minLines: 1,
-            decoration: const InputDecoration(labelText: 'Activity update')),
+            decoration: InputDecoration(labelText: strings.activityUpdate)),
         const SizedBox(height: 8)
       ],
       Wrap(alignment: WrapAlignment.spaceBetween, children: [
         FilterChip(
-            label: const Text('Marked only'),
+            label: Text(strings.markedOnly),
             selected: markedOnly,
             onSelected: busy
                 ? null
@@ -244,7 +246,7 @@ class _ProjectPanelViewState extends State<ProjectPanelView> {
                   }),
         if (writable)
           FilledButton(
-              onPressed: busy ? null : submit, child: const Text('Post update'))
+              onPressed: busy ? null : submit, child: Text(strings.postUpdate))
       ]),
       if (visible.isEmpty && !busy && error == null)
         Text(markedOnly ? 'No marked activity.' : 'No activity yet.'),
@@ -258,11 +260,11 @@ class _ProjectPanelViewState extends State<ProjectPanelView> {
         if (widget.panel == ProjectPanel.activity &&
             (widget.role?.canManageShares ?? true))
           IconButton(
-              tooltip: 'Project sharing',
+              tooltip: strings.projectSharing,
               onPressed: () => open(ProjectPanel.sharing),
               icon: const Icon(Icons.people_outline)),
         IconButton(
-            tooltip: 'Refresh',
+            tooltip: strings.refresh,
             onPressed: busy ? null : () => refresh(),
             icon: const Icon(Icons.refresh))
       ]),

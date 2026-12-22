@@ -38,6 +38,30 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  testWidgets('language changes immediately, persists and follows system',
+      (t) async {
+    await launch(t);
+    await tap(t, find.byIcon(Icons.settings_outlined));
+    await tap(t, find.text('System Default'));
+    await tap(t, find.text('Español').last);
+    expect(find.text('Mi proyecto'), findsOneWidget);
+    expect(box.prefs.getString('preferred_language'), 'es');
+    await t.pumpWidget(const SizedBox());
+    await launch(t);
+    expect(find.text('Mi proyecto'), findsOneWidget);
+    await tap(t, find.byIcon(Icons.settings_outlined));
+    await tap(t, find.text('Español'));
+    await tap(t, find.text('Predeterminado del sistema').last);
+    expect(find.text('My project'), findsOneWidget);
+    addTearDown(t.platformDispatcher.clearLocalesTestValue);
+    t.platformDispatcher.localesTestValue = const [
+      Locale('fr'),
+      Locale('es', 'MX')
+    ];
+    await t.pumpAndSettle();
+    expect(find.text('Mi proyecto'), findsOneWidget);
+  });
+
   testWidgets('setup, normalization, email and MFA', (t) async {
     await launch(t, demo: false);
     await t.enterText(find.byType(TextField), 'http://unsafe.dev');

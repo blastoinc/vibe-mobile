@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'domain.dart';
+import 'core/i18n/date_time_format.dart';
+import 'l10n/app_localizations.dart';
 import 'server.dart';
 import 'vcs.dart';
 
@@ -17,10 +19,11 @@ class SourceView extends StatefulWidget {
 }
 
 class _SourceViewState extends State<SourceView> {
+  AppLocalizations get strings => AppLocalizations.of(context)!;
   late final binding = widget.binding ??
       RepoBinding(
           VcsProvider.github, widget.worker == null ? 'blastoinc/vibe' : '');
-  late final api = VcsClient(widget.worker, binding);
+  late final api = VcsClient(widget.worker, binding, localization: strings);
   late var provider = binding.provider;
   bool pulls = false, busy = false;
   late Future<List<Object>> data = load();
@@ -40,25 +43,26 @@ class _SourceViewState extends State<SourceView> {
                     child: Column(children: [
                       TextFormField(
                           initialValue: repo,
-                          decoration: const InputDecoration(
-                              labelText: 'Repository', hintText: 'owner/repo'),
+                          decoration: InputDecoration(
+                              labelText: strings.repository,
+                              hintText: strings.ownerRepo),
                           onChanged: (s) => repo = s.trim(),
                           validator: (_) => RepoBinding(provider, repo).valid
                               ? null
-                              : 'Enter owner/repo'),
+                              : strings.enterRepo),
                       const SizedBox(height: 12),
                       TextFormField(
                           initialValue: branch,
-                          decoration: const InputDecoration(
-                              labelText: 'Default branch'),
+                          decoration:
+                              InputDecoration(labelText: strings.defaultBranch),
                           onChanged: (s) => branch = s.trim(),
                           validator: (_) =>
-                              branch.isEmpty ? 'Enter a branch' : null)
+                              branch.isEmpty ? strings.enterBranch : null)
                     ])),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(c),
-                      child: const Text('Cancel')),
+                      child: Text(strings.cancel)),
                   FilledButton(
                       onPressed: () {
                         if (form.currentState!.validate()) {
@@ -68,7 +72,7 @@ class _SourceViewState extends State<SourceView> {
                                   defaultBranch: branch));
                         }
                       },
-                      child: const Text('Save'))
+                      child: Text(strings.save))
                 ]));
     if (mounted && value != null) widget.onBind(value);
   }
@@ -80,9 +84,8 @@ class _SourceViewState extends State<SourceView> {
       await action();
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text(
-                'Request failed. Check repository status before retrying.')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(strings.repoError)));
       }
     }
     if (mounted) {
@@ -99,7 +102,7 @@ class _SourceViewState extends State<SourceView> {
         context: context,
         builder: (c) => AlertDialog(
                 scrollable: true,
-                title: Text('Merge #${p.number}?'),
+                title: Text(strings.mergePrompt(p.number)),
                 content: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -107,25 +110,31 @@ class _SourceViewState extends State<SourceView> {
                       Text(binding.repo),
                       Text(p.title),
                       Text('${p.branch} → ${p.base ?? binding.defaultBranch}'),
-                      Text(p.checkLabel),
+                      Text(checks(p)),
                       const SizedBox(height: 16),
                       DropdownButtonFormField<MergeMethod>(
                           decoration:
-                              const InputDecoration(labelText: 'Merge method'),
+                              InputDecoration(labelText: strings.mergeMethod),
                           initialValue: method,
                           items: [
                             for (final m in MergeMethod.values)
-                              DropdownMenuItem(value: m, child: Text(m.name))
+                              DropdownMenuItem(
+                                  value: m,
+                                  child: Text([
+                                    strings.mergeOption,
+                                    strings.squash,
+                                    strings.rebase
+                                  ][m.index]))
                           ],
                           onChanged: (m) => method = m!)
                     ]),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(c),
-                      child: const Text('Cancel')),
+                      child: Text(strings.cancel)),
                   FilledButton(
                       onPressed: () => Navigator.pop(c, method),
-                      child: const Text('Confirm merge'))
+                      child: Text(strings.confirmMerge))
                 ]));
     if (mounted && result != null) await run(() => api.merge(p, result));
   }
@@ -138,7 +147,7 @@ class _SourceViewState extends State<SourceView> {
         context: context,
         builder: (c) => AlertDialog(
                 scrollable: true,
-                title: Text('Review #${p.number}'),
+                title: Text(strings.reviewTitle(p.number)),
                 content: Form(
                     key: form,
                     child: Column(children: [
@@ -147,52 +156,75 @@ class _SourceViewState extends State<SourceView> {
                           isExpanded: true,
                           items: [
                             for (final a in ReviewAction.values)
-                              DropdownMenuItem(value: a, child: Text(a.label))
+                              DropdownMenuItem(
+                                  value: a, child: Text(a.localized(strings)))
                           ],
                           onChanged: (a) => action = a!),
                       const SizedBox(height: 12),
                       TextFormField(
                           maxLines: 3,
-                          decoration: const InputDecoration(
-                              labelText: 'Review comment'),
+                          decoration:
+                              InputDecoration(labelText: strings.reviewComment),
                           onChanged: (s) => body = s.trim(),
                           validator: (_) =>
                               body.isEmpty && action != ReviewAction.approve
-                                  ? 'Enter a comment'
+                                  ? strings.enterComment
                                   : null)
                     ])),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(c),
-                      child: const Text('Cancel')),
+                      child: Text(strings.cancel)),
                   FilledButton(
                       onPressed: () {
                         if (form.currentState!.validate()) {
                           Navigator.pop(c, true);
                         }
                       },
-                      child: const Text('Submit'))
+                      child: Text(strings.submit))
                 ]));
     if (mounted && send == true) {
       await run(() => api.review(p.number, action, body));
     }
   }
 
+  String status(String value) => switch (value) {
+        'open' => strings.open,
+        'closed' => strings.closed,
+        'merged' => strings.merged,
+        'draft' => strings.draft,
+        'passed' => strings.passed,
+        'running' => strings.running,
+        'queued' => strings.queued,
+        'unknown' => strings.unknown,
+        'pending' => strings.pending,
+        'failed' => strings.failed,
+        'success' => strings.success,
+        'cancelled' || 'canceled' => strings.cancelled,
+        _ => value
+      };
+
+  String checks(PullRequest p) => [
+        strings.checks(status(p.checks)),
+        if (p.summary.isNotEmpty) p.summary
+      ].join(' · ');
+
   Widget pipeline(Pipeline p) => Card(
       child: ListTile(
           title: Text(p.name),
           subtitle:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${p.branch} · ${p.commit} · ${p.duration}'),
+            Text(
+                '${p.branch} · ${p.commit} · ${formatPipelineDuration(p.duration, strings)}'),
             Wrap(
                 spacing: 8,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Chip(label: Text(p.status)),
+                  Chip(label: Text(status(p.status))),
                   TextButton.icon(
                       onPressed: busy ? null : () => run(() => api.rerun(p.id)),
                       icon: const Icon(Icons.replay),
-                      label: const Text('Re-run'))
+                      label: Text(strings.rerun))
                 ])
           ])));
 
@@ -201,21 +233,21 @@ class _SourceViewState extends State<SourceView> {
         ListTile(
             title: Text('#${p.number} ${p.title}'),
             subtitle: Text(
-                '${p.status} · ${p.branch} → ${p.base ?? binding.defaultBranch}\n${p.checkLabel}'
-                '${p.conflicts ? " · Conflicts" : !p.mergeable && p.status == "open" ? " · Merge blocked" : ""}')),
+                '${status(p.status)} · ${p.branch} → ${p.base ?? binding.defaultBranch}\n${checks(p)}'
+                '${p.conflicts ? " · ${strings.conflicts}" : !p.mergeable && p.status == "open" ? " · ${strings.blocked}" : ""}')),
         ExpansionTile(
             key: PageStorageKey((binding, p.number)),
-            title: Text('Comments (${p.comments.length})'),
+            title: Text(strings.comments(p.comments.length)),
             children: [
               for (final comment in p.comments) ListTile(title: Text(comment))
             ]),
         Wrap(spacing: 8, children: [
           TextButton(
               onPressed: busy || p.status == 'merged' ? null : () => review(p),
-              child: const Text('Review')),
+              child: Text(strings.review)),
           FilledButton(
               onPressed: busy || !p.ready ? null : () => confirm(p),
-              child: const Text('Merge'))
+              child: Text(strings.merge))
         ]),
         const SizedBox(height: 8)
       ]));
@@ -242,7 +274,7 @@ class _SourceViewState extends State<SourceView> {
                     }
                   }),
         ListTile(
-            title: Text(binding.valid ? binding.repo : 'Connect repository'),
+            title: Text(binding.valid ? binding.repo : strings.connectRepo),
             subtitle: binding.valid ? Text(binding.defaultBranch) : null,
             trailing: const Icon(Icons.edit_outlined),
             onTap: busy ? null : edit),
@@ -252,8 +284,8 @@ class _SourceViewState extends State<SourceView> {
               ChoiceChip(
                   showCheckmark: false,
                   selected: pulls == showPulls,
-                  label:
-                      Text(showPulls ? 'Pull requests' : 'Pipelines / Actions'),
+                  label: Text(
+                      showPulls ? strings.pullRequests : strings.pipelines),
                   onSelected: busy
                       ? null
                       : (_) => setState(() {
@@ -261,7 +293,7 @@ class _SourceViewState extends State<SourceView> {
                             data = load();
                           })),
             IconButton(
-                tooltip: 'Refresh',
+                tooltip: strings.refresh,
                 icon: const Icon(Icons.refresh),
                 onPressed: busy ? null : () => setState(() => data = load()))
           ]),
@@ -272,12 +304,11 @@ class _SourceViewState extends State<SourceView> {
                   return const LinearProgressIndicator();
                 }
                 if (snapshot.hasError) {
-                  return const Text(
-                      'Could not load repository data. Refresh to retry.');
+                  return Text(strings.loadError);
                 }
                 final items = snapshot.requireData;
                 if (items.isEmpty) {
-                  return Text(pulls ? 'No pull requests' : 'No pipelines');
+                  return Text(pulls ? strings.noPulls : strings.noPipelines);
                 }
                 return Column(children: [
                   for (final item in items)

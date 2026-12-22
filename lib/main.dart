@@ -1,3 +1,4 @@
+import 'core/i18n/date_time_format.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:mime/mime.dart';
@@ -15,6 +16,7 @@ Future<Asset?> pickAsset() async {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await initializeDates();
   final prefs = await SharedPreferences.getInstance();
   final push = FirebasePush();
   final inbox = Inbox(prefs, push);

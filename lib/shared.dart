@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'domain.dart';
+import 'l10n/app_localizations.dart';
 import 'server.dart';
 
 class ContextView extends StatefulWidget {
@@ -12,6 +13,7 @@ class ContextView extends StatefulWidget {
 }
 
 class _ContextViewState extends State<ContextView> {
+  AppLocalizations get strings => AppLocalizations.of(context)!;
   late Project selected = widget.project;
   List<Project> projects = [];
   late Future<ProjectContext> data = load();
@@ -62,19 +64,19 @@ class _ContextViewState extends State<ContextView> {
     final value = await showDialog<String>(
         context: context,
         builder: (c) => AlertDialog(
-                title: const Text('Add context note'),
+                title: Text(strings.addContextNote),
                 content: TextField(
                     autofocus: true,
                     maxLines: 3,
-                    decoration: const InputDecoration(labelText: 'Summary'),
+                    decoration: InputDecoration(labelText: strings.summary),
                     onChanged: (v) => summary = v.trim()),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(c),
-                      child: const Text('Cancel')),
+                      child: Text(strings.cancel)),
                   FilledButton(
                       onPressed: () => Navigator.pop(c, summary),
-                      child: const Text('Add note'))
+                      child: Text(strings.addNote))
                 ]));
     if (!mounted || value == null || value.isEmpty) return;
     setState(() => sending = true);
@@ -90,8 +92,8 @@ class _ContextViewState extends State<ContextView> {
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Could not sync note. Refresh before retrying.')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(strings.noteSyncFailed)));
       }
     } finally {
       if (mounted) setState(() => sending = false);
@@ -118,7 +120,7 @@ class _ContextViewState extends State<ContextView> {
           if (projects.isNotEmpty)
             DropdownButtonFormField<String>(
                 isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Server project'),
+                decoration: InputDecoration(labelText: strings.serverProject),
                 initialValue: projects.any((p) => p.id == selected.id)
                     ? selected.id
                     : null,
@@ -134,9 +136,9 @@ class _ContextViewState extends State<ContextView> {
                         })),
           ListTile(
               contentPadding: EdgeInsets.zero,
-              title: Text('Linked Bot Conversations', style: style),
+              title: Text(strings.linkedBotConversations, style: style),
               trailing: IconButton(
-                  tooltip: 'Refresh',
+                  tooltip: strings.refresh,
                   onPressed:
                       sending ? null : () => setState(() => data = load()),
                   icon: const Icon(Icons.refresh))),
@@ -145,7 +147,7 @@ class _ContextViewState extends State<ContextView> {
                 ? 'Project context unavailable on this server.'
                 : 'Select a server project to view its context.')
           else ...[
-            if (shared.threads.isEmpty) const Text('No linked conversations'),
+            if (shared.threads.isEmpty) Text(strings.noLinkedConversations),
             Wrap(spacing: 8, children: [
               for (final t in shared.threads)
                 Chip(
@@ -159,14 +161,14 @@ class _ContextViewState extends State<ContextView> {
                     ].join(' · ')))
             ]),
             const SizedBox(height: 20),
-            Text('Synced Context Timeline', style: style),
+            Text(strings.syncedContextTimeline, style: style),
             Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(
                     onPressed: sending ? null : () => note(shared),
                     icon: const Icon(Icons.add),
-                    label: const Text('Add context note'))),
-            if (shared.entries.isEmpty) const Text('No context yet'),
+                    label: Text(strings.addContextNote))),
+            if (shared.entries.isEmpty) Text(strings.noContextYet),
             for (final e in shared.entries.reversed)
               Card(
                   child: ListTile(
@@ -195,6 +197,7 @@ class StorageView extends StatefulWidget {
 }
 
 class _StorageViewState extends State<StorageView> {
+  AppLocalizations get strings => AppLocalizations.of(context)!;
   final form = GlobalKey<FormState>();
   RemoteStorageConfig? config;
   bool busy = false;
@@ -310,8 +313,7 @@ class _StorageViewState extends State<StorageView> {
                     children: [
                       Text(widget.worker?.origin ?? 'Demo / Offline',
                           style: Theme.of(context).textTheme.titleMedium),
-                      const Text(
-                          'Remote server configuration only. Use server environment variable names, never secret values. No cloud credentials are stored on this device.'),
+                      Text(strings.remoteConfigNotice),
                       const SizedBox(height: 20),
                       provider('Database backend', c.database,
                           DatabaseProvider.values, (v) => v.label, (v) {
@@ -342,10 +344,10 @@ class _StorageViewState extends State<StorageView> {
                       Wrap(spacing: 8, children: [
                         OutlinedButton(
                             onPressed: () => submit(true),
-                            child: const Text('Test Server Config')),
+                            child: Text(strings.testServerConfig)),
                         FilledButton(
                             onPressed: () => submit(false),
-                            child: const Text('Save'))
+                            child: Text(strings.save))
                       ]),
                       if (busy) const LinearProgressIndicator(),
                       if (status.isNotEmpty) Text(status)

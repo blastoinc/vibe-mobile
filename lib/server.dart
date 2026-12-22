@@ -6,11 +6,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'collaboration.dart';
 import 'domain.dart';
 
+const invalidHostMessage = 'Enter a valid HTTPS host, such as vibe.blasto.dev';
 String normalize(String input) {
   final raw = input.trim();
   final value = raw.contains('://') ? raw : 'https://$raw';
-  const error =
-      FormatException('Enter a valid HTTPS host, such as vibe.blasto.dev');
+  const error = FormatException(invalidHostMessage);
   if (!RegExp(r'^https?://[a-zA-Z0-9.-]+(:[0-9]+)?/*$', caseSensitive: false)
       .hasMatch(value)) {
     throw error;
@@ -57,6 +57,7 @@ class Worker {
       {this.token, this.userId, this.workspaceId, http.Client? client})
       : client = client ?? http.Client();
   final String origin;
+  String language = 'en';
   final String? token, userId, workspaceId;
   final http.Client client;
   Future<Json> registerPushToken(Json device) =>
@@ -228,6 +229,7 @@ class Worker {
       }
       req = r;
     }
+    req.headers['Accept-Language'] = language;
     req.headers['X-API-Version'] = '2026-12-22';
     req.followRedirects = false;
     req.headers.addAll(headers);
