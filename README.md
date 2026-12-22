@@ -1,0 +1,82 @@
+# Blasto Vibe
+
+Flutter workspace for Android and iOS. Use the Flutter stable channel with Dart 3.13 or newer. The native projects target Android API 24+ and iOS 15+. Building for iOS requires macOS and Xcode.
+
+## Run locally
+
+```sh
+flutter pub get
+flutter analyze
+flutter test
+flutter run
+```
+
+Choose **Demo / Offline** to explore without credentials. Demo keeps project and asset metadata on the device, displays your messages locally and lets you type a simulated transcript. It does not contact a model or use the microphone. Messages are session-only. File picker paths can point to temporary files.
+
+On phones open the project drawer. At 840 logical pixels the tree stays on screen. Use the folder button to create a child of the selected project. Use a project's menu to add a child or delete a subtree. The Assets tab follows your selection. Settings controls theme, push and server switching.
+
+## Source control
+
+Open **VCS** or choose **VCS / Repos** from a project menu. Select GitHub, Bitbucket or Origin (Cursor/Grok) and set the repository (such as `blastoinc/core`, `blastoinc/vibe` or `blastoinc/bots`) and default branch separately for each project or sub-project. Re-run pipelines, read comments and submit reviews. Only open, conflict-free, mergeable PRs with passing checks allow merge. Every merge requires confirmation of the target and method. Demo actions are simulated while the view is open.
+
+## Connect a Worker
+
+Enter an origin such as `https://vibe.yourdomain.workers.dev` or `https://vibe.blasto.dev`. A bare hostname defaults to HTTPS. HTTP is allowed only for localhost and 127.0.0.1, which refer to the device itself. Connect checks `GET /api/health` before saving. Allow this endpoint through Cloudflare Access and return a successful JSON object such as `{"ok":true}`.
+
+Use a bearer token, email and password, or open the provider in your browser and paste the returned token. Bearer tokens stay in memory. Sign in again after restarting. Saved servers, local trees and notification history use shared preferences. Local data is scoped by origin, shared across accounts on that origin. Disable push before signing out or retiring a server so the old registration can be removed.
+
+### Expected integration contract
+
+The following routes are client assumptions to verify against your deployment. Server requests use JSON and authenticated requests carry an Authorization bearer header. Adjust the integration in lib/access.dart, lib/app.dart, lib/server.dart and lib/voice.dart if your deployment differs.
+
+| Route | Behavior |
+| --- | --- |
+| POST /api/auth/login | Send email and password. Return token or sessionToken, or challengeId and methods drawn from totp, passkey and webauthn. |
+| POST /api/auth/verify | Send challengeId, method and a current six-digit code or credential. The server verifies TOTP. The passkey hook calls passkey on dev.blasto.vibe/mobile with origin and challenge. Supply a native WebAuthn handler and associated domains for your relying party. |
+| GET /api/auth/github or /api/auth/cloudflare | Start browser sign-in. The provider flow must offer a session token on completion. |
+| POST /api/chat or /api/code | Send projectId, flow, model and message. Return a reply string in a JSON object. |
+| POST /api/assets | Multipart file, id and projectId. Remove via POST /api/assets/remove with id and projectId. The project tree itself is local. |
+| WebSocket /api/voice | Send projectId, flow, model and voice in the first JSON frame, then mono 24 kHz PCM16 audio. Return transcript lines as text frames. Mute suspends audio transmission. The client displays text replies and does not play synthesized audio. |
+
+The VCS client in lib/vcs.dart uses `/api/vcs/{github|bitbucket|origin}/repos/{owner}/{repo}` with the following suffixes. The Worker should recheck permissions and merge readiness at submission.
+
+| Route | Behavior |
+| --- | --- |
+| GET /pipelines | Return a pipelines array with id, name, branch, commit, status and duration (display string). |
+| POST /pipelines/{runId}/rerun | Re-run the selected pipeline with an empty JSON object. |
+| GET /pulls | Return a pulls array with number, title, branch, optional base, status, checks (e.g. passed), checksSummary, boolean mergeable and conflicts, and comments as display strings. |
+| POST /pulls/{number}/comments | Send body and action (comment, approve or requestChanges). |
+| POST /pulls/{number}/merge | Send method (merge, squash or rebase). |
+
+Auto chooses claude/haiku for Chat and Voice, claude/sonnet for Code and openai/gpt-realtime-mini for the separate voice picker. Tap either model row to override it or restore auto. Each message retains its original model metadata.
+
+## Push and unread counts
+
+Configure Firebase for dev.blasto.vibe_app on Android and dev.blasto.vibeApp on iOS. Supply android/app/google-services.json or add GoogleService-Info.plist to the Runner target. For iOS enable Push Notifications, provision the entitlement and configure APNs in Firebase. Keep configuration and signing credentials out of Git. The app can run without Firebase configuration. Device delivery requires a configured build.
+
+In **Settings → Push notifications**, grant permission to register. The adapter tracks notDetermined, granted and denied. After denial, allow notifications in OS settings and retry. The Worker must accept authenticated POST requests to /api/push/register and /api/push/unregister with the same JSON shape and return a 2xx response with an empty body or JSON object.
+
+```json
+{"token":"FCM direct-send identifier","platform":"android","deviceId":"persistent installation ID"}
+```
+
+The app persists the permission result, enabled flag, device ID and registered identifier. Disabling push unregisters before clearing local registration. Switching origins or entering Demo also unregisters. Failed unregister requests retain the registration for retry.
+
+Send a notification with a data payload like this one. Use string values for FCM data.
+
+```json
+{"id":"event-42","title":"Build finished","body":"Open the result","projectId":"root","tab":"workspace","flow":"code","unreadDelta":"1"}
+```
+
+Use the local project ID, including for a nested project. Tabs are workspace, assets, vcs, notifications and settings. Flows are chat, code and voice. Unknown project IDs open as children of the root. Foreground arrivals populate the notification center. Background and cold-start notifications enter through the system notification tap. Repeated event IDs count once. Opening a project or notification clears that project's unread items. **Mark all read** clears all counts on the current server.
+
+The injectable badge updater sends the total to setBadgeCount on dev.blasto.vibe_app/badges. iOS sets the app badge. Android posts a low-priority summary with a count, whose display depends on the launcher. Missing handlers are tolerated.
+
+## CI and releases
+
+GitHub Actions checks pushes and pull requests to main. Codemagic runs dependency resolution, analysis and tests before building APK and AAB on Linux or IPA on mac_mini_m2. Import codemagic.yaml and select the workflow. Configure environment groups using the commented placeholders as needed.
+
+* For distribution, upload an Android keystore and enable the android_signing reference. Gradle reads CM_KEYSTORE_PATH, CM_KEYSTORE_PASSWORD, CM_KEY_ALIAS and CM_KEY_PASSWORD. Without a keystore Android uses debug signing for evaluation only.
+* Upload matching Apple distribution credentials and an App Store provisioning profile for dev.blasto.vibeApp to Codemagic before running the iOS workflow. Supply Firebase configuration before building push-enabled variants.
+
+Tests use mock HTTP, shared preferences, push, badge and file selection adapters. They require no Worker, signing secrets or live Firebase project. Check native permission prompts, background delivery, launcher badges and microphone capture on configured devices.
