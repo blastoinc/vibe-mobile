@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'access.dart';
 import 'domain.dart';
+import 'shared.dart';
 import 'server.dart';
 import 'voice.dart';
 import 'source.dart';
@@ -140,6 +141,18 @@ class _WorkspaceState extends State<Workspace> {
   Worker? get api => widget.worker;
   String get storage => 'tree:${inbox.scope}';
   late Project root;
+  final demoNotes = <String, List<SharedContextEntry>>{};
+  RemoteStorageConfig demoConfig = const RemoteStorageConfig();
+
+  void openDetails(String title, Widget body) {
+    Navigator.push<void>(
+        context,
+        MaterialPageRoute(
+            builder: (_) => Scaffold(
+                appBar: AppBar(title: Text(title)),
+                body: SafeArea(child: body))));
+  }
+
   String active = 'root';
   Project get current => root.find(active);
   PageTab tab = PageTab.workspace;
@@ -390,6 +403,11 @@ class _WorkspaceState extends State<Workspace> {
                     DropdownMenuItem(value: t, child: Text(t.name))
                 ],
                 onChanged: (t) => widget.changeTheme(t!))),
+        ListTile(
+            title: const Text(storageTitle),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => openDetails(storageTitle,
+                StorageView(api, demoConfig, (config) => demoConfig = config))),
         SwitchListTile(
             title: const Text('Push notifications'),
             subtitle: Text(api == null
@@ -579,6 +597,13 @@ class _WorkspaceState extends State<Workspace> {
         drawer: wide ? null : Drawer(child: projects(false)),
         appBar: AppBar(title: Text(current.name), actions: [
           if (api == null) const Text('Demo'),
+          TextButton.icon(
+              onPressed: () => openDetails(
+                  current.name,
+                  ContextView(
+                      api, current, demoNotes.putIfAbsent(active, () => []))),
+              icon: const Icon(Icons.hub_outlined),
+              label: const Text('Context')),
           IconButton(
               tooltip: 'Inbox',
               onPressed: () => setState(() {
