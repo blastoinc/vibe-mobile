@@ -8,6 +8,7 @@ import 'context.dart';
 import 'core/i18n/date_time_format.dart';
 import 'core/i18n/locale_controller.dart';
 import 'domain.dart';
+import 'help.dart';
 import 'ideas.dart';
 import 'l10n/app_localizations.dart';
 import 'project_panel.dart';
@@ -509,6 +510,12 @@ class _WorkspaceState extends State<Workspace> {
               onTap: () => inbox.open(n))
       ]);
   Widget settings() => ListView(padding: const EdgeInsets.all(16), children: [
+        ListTile(
+            leading: const Icon(Icons.help_outline),
+            title: Text(strings.helpOpen),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => HelpScreen(api)))),
         ListTile(
             title: Text(api?.origin ?? strings.offline),
             subtitle: Text(strings.switchServer),
