@@ -1,20 +1,29 @@
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
+
 import 'access.dart';
+import 'context.dart';
 import 'core/i18n/date_time_format.dart';
 import 'core/i18n/locale_controller.dart';
 import 'domain.dart';
+import 'ideas.dart';
 import 'l10n/app_localizations.dart';
-import 'server.dart';
-import 'voice.dart';
-import 'source.dart';
+import 'project_panel.dart';
 import 'push.dart';
+import 'questions.dart';
+import 'server.dart';
+import 'setup_email.dart';
+import 'shared.dart';
+import 'source.dart';
+import 'voice.dart';
+import 'worksheets.dart';
 
 ThemeData palette(bool dark) {
   final bg = Color(dark ? 0xff1f1e1d : 0xfff7f6f2);
-  final card = Color(dark ? 0xff292725 : 0xffffffff);
+  final card = Color(dark ? 0xff282725 : 0xfffffefa);
   final ink = Color(dark ? 0xfff7f6f2 : 0xff1f1e1d);
-  final accent = Color(dark ? 0xffd46b48 : 0xffad4828);
+  final accent = Color(dark ? 0xfff29a75 : 0xffad4828);
   final line = Color(dark ? 0xff3b3835 : 0xffe4e1d8);
   final colors = ColorScheme.fromSeed(
           seedColor: accent,
@@ -122,7 +131,10 @@ class _VibeAppState extends State<VibeApp> {
                           ? null
                           : (token) {
                               setState(() => worker = Worker(worker!.origin,
-                                  client: worker!.client, token: token));
+                                  client: worker!.client,
+                                  userId: worker!.userId,
+                                  workspaceId: worker!.workspaceId,
+                                  token: token));
                               locales.attach(worker);
                             })));
         }
@@ -165,6 +177,18 @@ class _WorkspaceState extends State<Workspace> {
   Worker? get api => widget.worker;
   String get storage => 'tree:${inbox.scope}';
   late Project root;
+  final demoNotes = <String, List<SharedContextEntry>>{};
+  RemoteStorageConfig demoConfig = const RemoteStorageConfig();
+
+  void openDetails(String title, Widget body) {
+    Navigator.push<void>(
+        context,
+        MaterialPageRoute(
+            builder: (_) => Scaffold(
+                appBar: AppBar(title: Text(title)),
+                body: SafeArea(child: body))));
+  }
+
   String active = 'root';
   String projectName(Project p) =>
       p.id == root.id && (p.name.isEmpty || p.name == 'My project')
@@ -321,6 +345,8 @@ class _WorkspaceState extends State<Workspace> {
                   if (!wide) Navigator.pop(context);
                   if (s == 'add') {
                     create(p);
+                  } else if (s == 'sharing' || s == 'activity') {
+                    openPanel(ProjectPanel.values.byName(s), p);
                   } else if (s == 'vcs') {
                     select(p);
                     setState(() => tab = PageTab.vcs);
@@ -332,6 +358,13 @@ class _WorkspaceState extends State<Workspace> {
                       PopupMenuItem(
                           value: 'add', child: Text(strings.addProject)),
                       PopupMenuItem(value: 'vcs', child: Text(strings.repos)),
+                      if (api != null) ...[
+                        PopupMenuItem(
+                            value: 'sharing',
+                            child: Text(strings.projectSharing)),
+                        PopupMenuItem(
+                            value: 'activity', child: Text(strings.activity))
+                      ],
                       if (depth > 0)
                         PopupMenuItem(
                             value: 'delete', child: Text(strings.delete))
@@ -339,6 +372,50 @@ class _WorkspaceState extends State<Workspace> {
     for (final child in p.subprojects) {
       yield* nodes(child, wide, depth + 1);
     }
+  }
+
+  final demoContext = DemoContext();
+  final demoSheets = <Json>[];
+  List<Widget> tools({bool drawer = false}) {
+    Widget link(String name, IconData icon, Widget screen) => ListTile(
+          leading: Icon(icon),
+          title: Text(name),
+          onTap: busy || live
+              ? null
+              : () async {
+                  if (drawer) Navigator.pop(context);
+                  final project = await Navigator.push<Project>(
+                    context,
+                    MaterialPageRoute(builder: (_) => screen),
+                  );
+                  if (project == null || !mounted) return;
+                  setState(() {
+                    if (!root.all.any((p) => p.id == project.id)) {
+                      root = root.add(root.id, child: project);
+                      save();
+                    }
+                    select(project);
+                  });
+                },
+        );
+    return [
+      link(strings.ideaGenerator, Icons.lightbulb_outline, IdeaGenerator(api)),
+      link(strings.planningWorksheets, Icons.checklist,
+          Worksheets(api, demoSheets)),
+      link(
+        strings.learnedContext,
+        Icons.psychology_outlined,
+        SystemContextScreen(api, demoContext),
+      ),
+    ];
+  }
+
+  void openPanel(ProjectPanel panel, [Project? project]) {
+    Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+            builder: (_) => ProjectPanelView(api!, panel,
+                projectId: project?.id ?? '', name: project == null ? '' : projectName(project))));
   }
 
   Widget projects(bool wide) => SafeArea(
@@ -352,7 +429,17 @@ class _WorkspaceState extends State<Workspace> {
                   create(current);
                 },
                 icon: const Icon(Icons.create_new_folder_outlined))),
-        ...nodes(root, wide)
+        if (api != null)
+          ListTile(
+              leading: const Icon(Icons.people_outline),
+              title: Text(strings.sharedWithMe),
+              onTap: () {
+                if (!wide) Navigator.pop(context);
+                openPanel(ProjectPanel.shared);
+              }),
+        ...nodes(root, wide),
+        const Divider(),
+        ...tools(drawer: !wide)
       ]));
   Widget assets() => ListView(padding: const EdgeInsets.all(16), children: [
         FilledButton.icon(
@@ -445,6 +532,11 @@ class _WorkspaceState extends State<Workspace> {
                         ][t.index]))
                 ],
                 onChanged: (t) => widget.changeTheme(t!))),
+        ListTile(
+            title: const Text(storageTitle),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => openDetails(storageTitle,
+                StorageView(api, demoConfig, (config) => demoConfig = config))),
         SwitchListTile(
             title: Text(strings.pushNotifications),
             subtitle: Text(api == null
@@ -458,7 +550,19 @@ class _WorkspaceState extends State<Workspace> {
             onChanged: api == null || busy
                 ? null
                 : (on) =>
-                    run(() => on ? inbox.enable(api!) : inbox.disable(api!)))
+                    run(() => on ? inbox.enable(api!) : inbox.disable(api!))),
+        for (final page in [
+          EmailPage.setup,
+          EmailPage.preferences,
+          EmailPage.admin
+        ])
+          ListTile(
+              title: Text(page.title),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: api == null && page != EmailPage.setup
+                  ? null
+                  : () => page.open(context, api)),
+        ...tools()
       ]);
   String speed(Model model) => switch (model.speed) {
         'fast' => strings.fast,
@@ -525,7 +629,37 @@ class _WorkspaceState extends State<Workspace> {
     if (api != null) {
       final reply = await api!
           .request('/${flow.name}', data: {...options, 'message': text});
-      list.insert(0, (reply['reply'] as String, details));
+      if (reply['reply'] is String) list.insert(0, (reply['reply'], details));
+      if (!mounted || list != messages) return;
+      final payload = reply['reply'] is Json ? reply['reply'] as Json : reply;
+      final sheet = payload['worksheet'] ??
+          (payload['kind'] == 'worksheet' ? payload : null);
+      final questions = payload['clarifying_questions'] ??
+          payload['questions'] ??
+          payload['next_question'] ??
+          payload['question'];
+      if (sheet is Json) {
+        await Navigator.push<void>(
+          context,
+          MaterialPageRoute(
+            builder: (_) => WorksheetScreen(api, PlanningWorksheet.read(sheet)),
+          ),
+        );
+      } else if (questions != null) {
+        final items = questions is List ? questions : [questions];
+        if (items.isEmpty) return;
+        final answers = await Navigator.push<List<Json>>(
+          context,
+          MaterialPageRoute(builder: (_) => Clarifications(items)),
+        );
+        if (answers != null && mounted && list == messages) {
+          draft.text = [
+            for (final (i, a) in answers.indexed)
+              '${StructuredQuestion.read(items[i]).prompt}: ${a['answer']}',
+            if (draft.text.isNotEmpty) draft.text,
+          ].join('\n');
+        }
+      }
     }
   }
 
@@ -656,7 +790,20 @@ class _WorkspaceState extends State<Workspace> {
     return Scaffold(
         drawer: wide ? null : Drawer(child: projects(false)),
         appBar: AppBar(title: Text(projectName(current)), actions: [
-          if (api == null) Text(strings.demo),
+          if (api == null)
+            Text(strings.demo)
+          else
+            IconButton(
+                tooltip: strings.activity,
+                onPressed: () => openPanel(ProjectPanel.activity, current),
+                icon: const Icon(Icons.history)),
+          TextButton.icon(
+              onPressed: () => openDetails(
+                  projectName(current),
+                  ContextView(
+                      api, current, demoNotes.putIfAbsent(active, () => []))),
+              icon: const Icon(Icons.hub_outlined),
+              label: Text(strings.projectContext)),
           IconButton(
               tooltip: strings.inbox,
               onPressed: () => setState(() {
