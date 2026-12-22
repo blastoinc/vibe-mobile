@@ -70,7 +70,56 @@ class Worker {
     }
   }
 
-  Future<Json> request(String path, {Json? data, Asset? upload}) async {
+  Future<ServerCapabilities> fetchCapabilities() async =>
+      ServerCapabilities.read(
+          await request('/vibe/capabilities', allowMissing: true));
+
+  Future<List<Project>> fetchSharedProjects() async {
+    final data = await request('/vibe/projects', allowMissing: true);
+    return (data['projects'] as List? ?? [])
+        .whereType<Json>()
+        .map(Project.read)
+        .toList();
+  }
+
+  String _contextPath(String id) =>
+      '/vibe/projects/${Uri.encodeComponent(id)}/context';
+
+  Future<ProjectContext> fetchProjectContext(String projectId) async =>
+      ProjectContext.read(await request(_contextPath(projectId)));
+
+  Future<SharedContextEntry> postProjectContext(
+      String projectId, SharedContextEntry entry) async {
+    final result = await request(_contextPath(projectId), data: entry.toJson());
+    if (result['ok'] == false) throw const HttpException('Note rejected');
+    return SharedContextEntry.read(
+        {...entry.toJson(), ...?(result['entry'] as Json?)});
+  }
+
+  Future<RemoteStorageConfig> fetchStorageConfig() async =>
+      RemoteStorageConfig.read(await request('/storage/config'));
+
+  Future<RemoteStorageConfig> updateStorageConfig(
+      RemoteStorageConfig config) async {
+    final result =
+        await request('/storage/config', method: 'PUT', data: config.toJson());
+    if (result['ok'] == false) throw const HttpException('Update rejected');
+    return result.containsKey('config') || result.containsKey('database')
+        ? RemoteStorageConfig.read(result)
+        : config;
+  }
+
+  Future<StorageTestResult> testStorageConfig(
+          RemoteStorageConfig config) async =>
+      StorageTestResult.read(await request('/storage/test',
+          data: config.toJson(), validation: true));
+
+  Future<Json> request(String path,
+      {Json? data,
+      Asset? upload,
+      String? method,
+      bool allowMissing = false,
+      bool validation = false}) async {
     final uri = Uri.parse('$origin/api$path');
     final http.BaseRequest req;
     if (upload != null) {
@@ -79,7 +128,7 @@ class Worker {
         ..files.add(await http.MultipartFile.fromPath('file', upload.path,
             filename: upload.name));
     } else {
-      final r = http.Request(data == null ? 'GET' : 'POST', uri);
+      final r = http.Request(method ?? (data == null ? 'GET' : 'POST'), uri);
       if (data != null) {
         r.headers['content-type'] = 'application/json';
         r.body = jsonEncode(data);
@@ -92,6 +141,13 @@ class Worker {
         .send(req)
         .then(http.Response.fromStream)
         .timeout(Duration(seconds: path == '/health' ? 6 : 90));
+    if (allowMissing && response.statusCode == 404) return {};
+    if (validation && [400, 422].contains(response.statusCode)) {
+      return {
+        ...jsonDecode(utf8.decode(response.bodyBytes)) as Json,
+        'ok': false
+      };
+    }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw HttpException('Worker returned ${response.statusCode}');
     }
