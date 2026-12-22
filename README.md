@@ -2,6 +2,8 @@
 
 Flutter workspace for Android and iOS. Use the Flutter stable channel with Dart 3.13 or newer. The native projects target Android API 24+ and iOS 15+. Building for iOS requires macOS and Xcode.
 
+[Follow the setup and architecture guide](docs/SETUP.md) to deploy and pair the services, connect your device and check transactional email.
+
 ## Run locally
 
 ```sh

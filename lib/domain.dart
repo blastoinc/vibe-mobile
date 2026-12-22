@@ -495,3 +495,112 @@ class StorageTestResult {
         ]);
   }
 }
+
+enum StepStatus { complete, pending, optional }
+
+class SetupStep {
+  const SetupStep(this.id, this.title, this.description,
+      [this.status = StepStatus.pending]);
+  final String id, title, description;
+  final StepStatus status;
+
+  factory SetupStep.read(Json data, SetupStep fallback) => SetupStep(
+      data['id'] is String ? data['id'] : fallback.id,
+      data['title'] is String ? data['title'] : fallback.title,
+      data['description'] is String
+          ? data['description']
+          : fallback.description,
+      switch (data['status']) {
+        'complete' => StepStatus.complete,
+        'optional' => StepStatus.optional,
+        _ => StepStatus.pending,
+      });
+
+  Json toJson() => {
+        'id': id,
+        'title': title,
+        'description': description,
+        'status': status.name
+      };
+}
+
+class Walkthrough {
+  const Walkthrough({this.steps = defaults, this.dismissed = false});
+  final List<SetupStep> steps;
+  final bool dismissed;
+  static const defaults = [
+    SetupStep('vibe', 'Connect Blasto Vibe',
+        'Enter your workspace URL and test the connection.'),
+    SetupStep('account', 'Sign in', 'Use your account or a session token.'),
+    SetupStep('verify', 'Verify email', 'Confirm the token from your inbox.'),
+    SetupStep('core', 'Pair Blasto Core',
+        'Ask your admin to connect the workspace to Blasto Core.'),
+    SetupStep('email', 'Set up Cloudflare Email',
+        'Check the sender and send a test email.'),
+    SetupStep('bots', 'Connect Blasto Bots',
+        'Enable automation for your workspace.', StepStatus.optional),
+  ];
+
+  factory Walkthrough.read(Json data) {
+    final raw = data['steps'];
+    final items = raw is List ? raw.whereType<Json>().toList() : <Json>[];
+    final remaining = defaults.toList();
+    final steps = <SetupStep>[];
+    for (final item in items.take(defaults.length)) {
+      final fallback = remaining.firstWhere((s) => s.id == item['id'],
+          orElse: () => remaining.first);
+      remaining.remove(fallback);
+      steps.add(SetupStep.read(item, fallback));
+    }
+    return Walkthrough(
+        dismissed: data['dismissed'] == true, steps: [...steps, ...remaining]);
+  }
+
+  Json toJson() =>
+      {'dismissed': dismissed, 'steps': steps.map((s) => s.toJson()).toList()};
+}
+
+class EmailPreferences {
+  EmailPreferences(Json data) {
+    for (final entry in data.entries) {
+      if (entry.value is bool) {
+        categories[entry.key] = locked(entry.key) || entry.value == true;
+      }
+    }
+    for (final key in ['security', 'passwordReset']) {
+      if (!categories.keys.any((k) => requiredCategory(k) == key)) {
+        categories[key] = true;
+      }
+    }
+  }
+
+  final categories = <String, bool>{};
+
+  static String? requiredCategory(String key) =>
+      switch (key.toLowerCase().replaceAll(RegExp('[^a-z]'), '')) {
+        'security' || 'securityalerts' || 'securitynotifications' => 'security',
+        'reset' || 'passwordreset' || 'passwordresets' => 'passwordReset',
+        _ => null,
+      };
+
+  static bool locked(String key) => requiredCategory(key) != null;
+
+  Json toJson() => {
+        for (final entry in categories.entries)
+          entry.key: locked(entry.key) || entry.value
+      };
+}
+
+class EmailStatus {
+  const EmailStatus({this.configured = false, this.enabled = false, this.from});
+  final bool configured, enabled;
+  final String? from;
+
+  factory EmailStatus.read(Json data) => EmailStatus(
+      configured: data['configured'] == true,
+      enabled: data['enabled'] == true ||
+          (data['enabled'] == null && data['configured'] == true),
+      from: data['from'] is String ? data['from'] : null);
+
+  Json toJson() => {'configured': configured, 'enabled': enabled, 'from': from};
+}

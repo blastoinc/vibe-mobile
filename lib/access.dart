@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'domain.dart';
 import 'server.dart';
+import 'setup_email.dart';
 
 class Access extends StatefulWidget {
   const Access(this.servers, this.connect,
@@ -168,6 +169,19 @@ class _AccessState extends State<Access> {
                             decoration:
                                 const InputDecoration(labelText: 'Password')),
                         button('Sign in', authenticate),
+                        Wrap(alignment: WrapAlignment.center, children: [
+                          for (final page in [
+                            EmailPage.forgot,
+                            EmailPage.reset,
+                            EmailPage.verify
+                          ])
+                            TextButton(
+                                onPressed: busy
+                                    ? null
+                                    : () => page.open(context, widget.worker,
+                                        email: email.trim()),
+                                child: Text(page.title)),
+                        ]),
                         for (final provider in ['Cloudflare Access', 'GitHub'])
                           OutlinedButton(
                               onPressed: busy
@@ -217,6 +231,13 @@ class _AccessState extends State<Access> {
                                 }),
                             child: const Text('Back')),
                       ],
+                      if (challenge == null)
+                        TextButton(
+                            onPressed: busy
+                                ? null
+                                : () => EmailPage.setup.open(
+                                    context, login ? widget.worker : null),
+                            child: const Text('Guided setup')),
                       if (busy) const LinearProgressIndicator(),
                       if (status.isNotEmpty) Text(status),
                       if (login)
