@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'access.dart';
 import 'domain.dart';
 import 'project_panel.dart';
+import 'shared.dart';
 import 'server.dart';
 import 'voice.dart';
 import 'source.dart';
@@ -10,9 +11,9 @@ import 'push.dart';
 
 ThemeData palette(bool dark) {
   final bg = Color(dark ? 0xff1f1e1d : 0xfff7f6f2);
-  final card = Color(dark ? 0xff292725 : 0xffffffff);
+  final card = Color(dark ? 0xff282725 : 0xfffffefa);
   final ink = Color(dark ? 0xfff7f6f2 : 0xff1f1e1d);
-  final accent = Color(dark ? 0xffd46b48 : 0xffad4828);
+  final accent = Color(dark ? 0xfff29a75 : 0xffad4828);
   final line = Color(dark ? 0xff3b3835 : 0xffe4e1d8);
   final colors = ColorScheme.fromSeed(
           seedColor: accent,
@@ -144,6 +145,18 @@ class _WorkspaceState extends State<Workspace> {
   Worker? get api => widget.worker;
   String get storage => 'tree:${inbox.scope}';
   late Project root;
+  final demoNotes = <String, List<SharedContextEntry>>{};
+  RemoteStorageConfig demoConfig = const RemoteStorageConfig();
+
+  void openDetails(String title, Widget body) {
+    Navigator.push<void>(
+        context,
+        MaterialPageRoute(
+            builder: (_) => Scaffold(
+                appBar: AppBar(title: Text(title)),
+                body: SafeArea(child: body))));
+  }
+
   String active = 'root';
   Project get current => root.find(active);
   PageTab tab = PageTab.workspace;
@@ -418,6 +431,11 @@ class _WorkspaceState extends State<Workspace> {
                     DropdownMenuItem(value: t, child: Text(t.name))
                 ],
                 onChanged: (t) => widget.changeTheme(t!))),
+        ListTile(
+            title: const Text(storageTitle),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => openDetails(storageTitle,
+                StorageView(api, demoConfig, (config) => demoConfig = config))),
         SwitchListTile(
             title: const Text('Push notifications'),
             subtitle: Text(api == null
@@ -613,6 +631,13 @@ class _WorkspaceState extends State<Workspace> {
                 tooltip: 'Activity',
                 onPressed: () => openPanel(ProjectPanel.activity, current),
                 icon: const Icon(Icons.history)),
+          TextButton.icon(
+              onPressed: () => openDetails(
+                  current.name,
+                  ContextView(
+                      api, current, demoNotes.putIfAbsent(active, () => []))),
+              icon: const Icon(Icons.hub_outlined),
+              label: const Text('Context')),
           IconButton(
               tooltip: 'Inbox',
               onPressed: () => setState(() {
