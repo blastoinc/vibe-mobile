@@ -123,7 +123,7 @@ void main() {
       await tester.tap(find.text(strings.helpCoreTitle));
       await tester.pumpAndSettle();
       expect(find.byType(HelpArticleScreen), findsOneWidget);
-      await tester.pageBack();
+      await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
       await tester.pumpWidget(app(Worker('https://vibe.blasto.dev',
           token: 'different',
