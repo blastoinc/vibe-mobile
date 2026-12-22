@@ -1,0 +1,49 @@
+# Blasto Vibe mobile: agent guide
+
+For Claude Code, Codex and every other coding agent. This is the Flutter app for iOS and Android.
+
+## Before any change
+
+Read [`spec/service.json`](spec/service.json). It defines what the app consumes from `blastoinc/vibe` and the invariants. A declared contract is a target, not proof that the app or server implements it.
+
+## Contracts
+
+- Preserve every `provides` and `consumes` contract and strict backward compatibility.
+- API changes are additive, with sensible defaults. Never remove or rename an endpoint, field or capability, or change a response shape or type. Un-updated apps must keep working.
+- Ignore unknown response fields and default missing ones. Keep Demo / Offline mode working.
+- Change the spec in the **same PR** as any change to an API, contract, capability, storage rule or invariant.
+
+Validate from the repo root, with `BLASTO`, `VIBE` and `CORE` pointing at checkouts of `blastoinc/blasto`, `blastoinc/vibe` and `blastoinc/core`:
+
+```sh
+node "$BLASTO/spec/contracts.mjs" check spec/service.json
+
+# Cross-repo contracts
+node "$BLASTO/spec/contracts.mjs" check spec/service.json "$VIBE/spec/service.json" "$CORE/spec/service.json" --strict-all
+
+# Breaking changes against main (skip only while main has no spec)
+git fetch origin main && base=$(mktemp) && git show origin/main:spec/service.json > "$base" &&
+  node "$BLASTO/spec/contracts.mjs" check spec/service.json --against "$base"
+```
+
+## App parity
+
+When a feature or API changes, keep the Flutter app in step with its web counterpart: `blastoinc/vibe-app` with `blastoinc/vibe`, and `blastoinc/bots-app` with `blastoinc/bots`.
+
+## Collaboration
+
+- **Tenancy:** each user's tenant is isolated by default. Share projects only explicitly, with RBAC checked on the server. Bot `system_wide` scope is opt-in only.
+- **Identity:** shared spaces clearly tell humans from bots. Bot activity and item or milestone marks reach Vibe with server-side attribution.
+- **Setup:** keep the guided setup walkthrough current.
+- **Email:** Cloudflare Email Sending, with user preferences.
+
+## Branding
+
+Use only: Blasto, Blasto Core, Blasto Vibe, Blasto Bots, Blasto Inc, blastoinc, blasto.dev. Never use personal GitHub handles or legacy foreman branding in user-facing surfaces.
+
+## Standing rules
+
+- Write clean, minimal code. No bloat and no unrequested refactoring.
+- Never commit secrets.
+- Never run Playwright or browser smoke tests locally; rely on GitHub Actions CI.
+- Work on a separate branch and open a ready-for-review PR. Never push directly to `main`.
