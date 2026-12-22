@@ -154,8 +154,8 @@ class _IdeaGeneratorState extends State<IdeaGenerator> with RequestState {
                 ),
             TextFormField(
               key: ObjectKey(idea),
-              decoration: const InputDecoration(
-                labelText: 'Refinement feedback',
+              decoration: InputDecoration(
+                labelText: strings.refinementFeedback,
               ),
               onChanged: (s) => setState(() => feedback[id] = s),
             ),
@@ -163,11 +163,11 @@ class _IdeaGeneratorState extends State<IdeaGenerator> with RequestState {
               onPressed: (feedback[id] ?? '').trim().isEmpty
                   ? null
                   : () => refine(idea),
-              child: const Text('Refine'),
+              child: Text(strings.refine),
             ),
             FilledButton(
               onPressed: () => create(idea),
-              child: const Text('Create Vibe project'),
+              child: Text(strings.createVibeProject),
             ),
           ],
         ),
@@ -181,7 +181,7 @@ class _IdeaGeneratorState extends State<IdeaGenerator> with RequestState {
         api == null,
         [
           if (session == null && !busy)
-            FilledButton(onPressed: start, child: const Text('Retry')),
+            FilledButton(onPressed: start, child: Text(strings.retry)),
           if (question != null) ...[
             QuestionField(
               question!,
@@ -191,11 +191,11 @@ class _IdeaGeneratorState extends State<IdeaGenerator> with RequestState {
             ),
             FilledButton(
               onPressed: answer['answer'] == '' ? null : submit,
-              child: const Text('Continue'),
+              child: Text(strings.continueAction),
             ),
           ] else if (session != null && ideas.isEmpty)
             FilledButton(
-                onPressed: generate, child: const Text('Generate ideas')),
+                onPressed: generate, child: Text(strings.generateIdeas)),
           ...ideas.map(card),
         ],
       );

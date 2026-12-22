@@ -250,7 +250,7 @@ class _AccessState extends State<Access> {
                                 ? null
                                 : () => EmailPage.setup.open(
                                     context, login ? widget.worker : null),
-                            child: const Text('Guided setup')),
+                            child: Text(strings.guidedSetup)),
                       if (busy) const LinearProgressIndicator(),
                       if (status.isNotEmpty) Text(status),
                       if (login)

@@ -36,6 +36,9 @@
   "usePasskey": "Use passkey",
   "sixDigits": "Enter six digits",
   "back": "Back",
+  "emailPreferencesTitle": "Email notification preferences",
+  "emailAdminTitle": "Cloudflare Email · Admin",
+  "guidedSetup": "Guided setup",
   "switchServer": "Switch server",
   "offline": "Demo / Offline",
   "newProject": "New sub-project",
@@ -256,5 +259,72 @@
         "type": "String"
       }
     }
-  }
+  },
+  "peerUrls": "Peer URLs",
+  "blastoService": "Blasto {service}",
+  "@blastoService": {
+    "placeholders": {
+      "service": {
+        "type": "String"
+      }
+    }
+  },
+  "allCategories": "All categories",
+  "content": "Content",
+  "autoLearn": "Auto-learn",
+  "syncNow": "Sync now",
+  "addContext": "Add context",
+  "searchContext": "Search context",
+  "includeForgotten": "Include forgotten",
+  "retry": "Retry",
+  "noMatchingContext": "No matching context",
+  "edit": "Edit",
+  "forget": "Forget",
+  "restore": "Restore",
+  "refinementFeedback": "Refinement feedback",
+  "refine": "Refine",
+  "createVibeProject": "Create Vibe project",
+  "continueAction": "Continue",
+  "generateIdeas": "Generate ideas",
+  "noSharedProjects": "No projects shared with you yet.",
+  "projectOwner": "Owner · {userId}",
+  "@projectOwner": {
+    "placeholders": {
+      "userId": {
+        "type": "String"
+      }
+    }
+  },
+  "emailOrUserId": "Email or user ID",
+  "addCollaborator": "Add collaborator",
+  "noCollaborators": "No collaborators yet.",
+  "removeShare": "Remove share",
+  "markActivity": "Mark activity",
+  "optionalLabel": "Label (optional)",
+  "mark": "Mark",
+  "activityUpdate": "Activity update",
+  "markedOnly": "Marked only",
+  "postUpdate": "Post update",
+  "offlinePreview": "Offline preview",
+  "chooseOption": "Choose an option",
+  "clearSelection": "Clear selection",
+  "useAnswers": "Use answers",
+  "resetWithToken": "Already have a token? Reset password",
+  "dismissWalkthrough": "Dismiss walkthrough",
+  "reopenWalkthrough": "Turn off to reopen the steps.",
+  "securityEmailsAlwaysEnabled": "Security alerts and password resets are always enabled.",
+  "addContextNote": "Add context note",
+  "summary": "Summary",
+  "addNote": "Add note",
+  "noteSyncFailed": "Could not sync note. Refresh before retrying.",
+  "serverProject": "Server project",
+  "linkedBotConversations": "Linked Bot Conversations",
+  "noLinkedConversations": "No linked conversations",
+  "syncedContextTimeline": "Synced Context Timeline",
+  "noContextYet": "No context yet",
+  "remoteConfigNotice": "Remote server configuration only. Use server environment variable names, never secret values. No cloud credentials are stored on this device.",
+  "testServerConfig": "Test Server Config",
+  "newWorksheet": "New worksheet",
+  "copyMarkdown": "Copy Markdown",
+  "jumpToSection": "Jump to section"
 }

@@ -93,7 +93,7 @@ class _SystemContextScreenState extends State<SystemContextScreen>
       context: context,
       builder: (c) => AlertDialog(
         scrollable: true,
-        title: const Text('Peer URLs'),
+        title: Text(strings.peerUrls),
         content: Form(
           key: form,
           child: Column(
@@ -101,7 +101,8 @@ class _SystemContextScreenState extends State<SystemContextScreen>
               for (final service in ['Core', 'Vibe', 'Bots'])
                 TextFormField(
                   initialValue: urls['${service.toLowerCase()}_url'],
-                  decoration: InputDecoration(labelText: 'Blasto $service'),
+                  decoration: InputDecoration(
+                      labelText: strings.blastoService(service)),
                   validator: (s) {
                     if (s!.trim().isEmpty) return null;
                     try {
@@ -120,7 +121,7 @@ class _SystemContextScreenState extends State<SystemContextScreen>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c),
-            child: const Text('Cancel'),
+            child: Text(strings.cancel),
           ),
           FilledButton(
             onPressed: () {
@@ -129,7 +130,7 @@ class _SystemContextScreenState extends State<SystemContextScreen>
                 Navigator.pop(c, true);
               }
             },
-            child: const Text('Save'),
+            child: Text(strings.save),
           ),
         ],
       ),
@@ -174,7 +175,7 @@ class _SystemContextScreenState extends State<SystemContextScreen>
         value: value,
         items: [
           if (filter)
-            const DropdownMenuItem(value: '', child: Text('All categories')),
+            DropdownMenuItem(value: '', child: Text(strings.allCategories)),
           for (final key in SystemContextEntry.categories)
             DropdownMenuItem(value: key, child: Text(key.replaceAll('_', ' '))),
         ],
@@ -195,7 +196,7 @@ class _SystemContextScreenState extends State<SystemContextScreen>
               TextFormField(
                 initialValue: content,
                 maxLines: null,
-                decoration: const InputDecoration(labelText: 'Content'),
+                decoration: InputDecoration(labelText: strings.content),
                 onChanged: (s) => refresh(() => content = s),
               ),
             ],
@@ -203,12 +204,12 @@ class _SystemContextScreenState extends State<SystemContextScreen>
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(c),
-              child: const Text('Cancel'),
+              child: Text(strings.cancel),
             ),
             FilledButton(
               onPressed:
                   content.trim().isEmpty ? null : () => Navigator.pop(c, true),
-              child: const Text('Save'),
+              child: Text(strings.save),
             ),
           ],
         ),
@@ -223,7 +224,7 @@ class _SystemContextScreenState extends State<SystemContextScreen>
   Widget build(BuildContext context) =>
       page('System-wide learned context', api == null, [
         SwitchListTile(
-          title: const Text('Auto-learn'),
+          title: Text(strings.autoLearn),
           value: autoLearn,
           onChanged: loaded ? (v) => saveSettings(v, peers) : null,
         ),
@@ -231,23 +232,23 @@ class _SystemContextScreenState extends State<SystemContextScreen>
           children: [
             TextButton(
                 onPressed: loaded ? configure : null,
-                child: const Text('Peer URLs')),
+                child: Text(strings.peerUrls)),
             TextButton(
               onPressed: () => run(() async {
                 await api?.request('$path/sync', data: {});
                 await load();
                 notice(api == null ? 'Connect to sync' : 'Sync requested');
               }),
-              child: const Text('Sync now'),
+              child: Text(strings.syncNow),
             ),
-            FilledButton(onPressed: edit, child: const Text('Add context')),
+            FilledButton(onPressed: edit, child: Text(strings.addContext)),
           ],
         ),
         TextField(
           onChanged: (s) => query = s.trim(),
           onSubmitted: (_) => run(load),
           decoration: InputDecoration(
-            labelText: 'Search context',
+            labelText: strings.searchContext,
             suffixIcon: IconButton(
               onPressed: () => run(load),
               icon: const Icon(Icons.search),
@@ -259,7 +260,7 @@ class _SystemContextScreenState extends State<SystemContextScreen>
           run(load);
         }, filter: true),
         CheckboxListTile(
-          title: const Text('Include forgotten'),
+          title: Text(strings.includeForgotten),
           value: forgotten,
           onChanged: (v) {
             forgotten = v!;
@@ -267,9 +268,8 @@ class _SystemContextScreenState extends State<SystemContextScreen>
           },
         ),
         if (!loaded && !busy)
-          TextButton(onPressed: () => run(load), child: const Text('Retry')),
-        if (loaded && entries.isEmpty && !busy)
-          const Text('No matching context'),
+          TextButton(onPressed: () => run(load), child: Text(strings.retry)),
+        if (loaded && entries.isEmpty && !busy) Text(strings.noMatchingContext),
         for (final e in entries)
           Card(
             child: Column(
@@ -296,17 +296,17 @@ class _SystemContextScreenState extends State<SystemContextScreen>
                       ),
                       TextButton(
                         onPressed: () => edit(e),
-                        child: const Text('Edit'),
+                        child: Text(strings.edit),
                       ),
                       TextButton(
                         onPressed: () =>
                             update(e, {'active': false}, forget: true),
-                        child: const Text('Forget'),
+                        child: Text(strings.forget),
                       ),
                     ] else
                       TextButton(
                         onPressed: () => update(e, {'active': true}),
-                        child: const Text('Restore'),
+                        child: Text(strings.restore),
                       ),
                   ],
                 ),

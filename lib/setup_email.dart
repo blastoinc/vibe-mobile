@@ -1,17 +1,27 @@
 import 'package:flutter/material.dart';
 import 'domain.dart';
+import 'l10n/app_localizations.dart';
 import 'server.dart';
 
 enum EmailPage {
-  setup('Guided setup'),
-  forgot('Forgot password'),
-  reset('Reset password'),
-  verify('Verify email'),
-  preferences('Email notification preferences'),
-  admin('Cloudflare Email · Admin');
+  setup,
+  forgot,
+  reset,
+  verify,
+  preferences,
+  admin;
 
-  const EmailPage(this.title);
-  final String title;
+  String get title =>
+      localizedTitle(lookupAppLocalizations(const Locale('en')));
+
+  String localizedTitle(AppLocalizations strings) => switch (this) {
+        EmailPage.setup => strings.guidedSetup,
+        EmailPage.forgot => strings.forgotPassword,
+        EmailPage.reset => strings.resetPassword,
+        EmailPage.verify => strings.verifyEmail,
+        EmailPage.preferences => strings.emailPreferencesTitle,
+        EmailPage.admin => strings.emailAdminTitle,
+      };
 
   void open(BuildContext context, Worker? api, {String email = ''}) {
     Navigator.of(context).push(MaterialPageRoute<void>(
@@ -30,6 +40,7 @@ class SetupEmailPage extends StatefulWidget {
 }
 
 class _SetupEmailPageState extends State<SetupEmailPage> {
+  AppLocalizations get strings => AppLocalizations.of(context)!;
   Walkthrough? guide;
   EmailPreferences? preferences;
   EmailStatus? status;
@@ -124,7 +135,7 @@ class _SetupEmailPageState extends State<SetupEmailPage> {
       if (widget.page == EmailPage.forgot)
         TextButton(
             onPressed: busy ? null : () => EmailPage.reset.open(context, api),
-            child: const Text('Already have a token? Reset password'))
+            child: Text(strings.resetWithToken))
       else ...[
         field(verify ? 'Verification token' : 'Reset token',
             (v) => token = v.trim()),
@@ -162,8 +173,8 @@ class _SetupEmailPageState extends State<SetupEmailPage> {
             : 'Setup preview · Sign in and open Settings for live progress.'),
       if (guide != null)
         SwitchListTile(
-            title: const Text('Dismiss walkthrough'),
-            subtitle: const Text('Turn off to reopen the steps.'),
+            title: Text(strings.dismissWalkthrough),
+            subtitle: Text(strings.reopenWalkthrough),
             value: data.dismissed,
             onChanged: busy
                 ? null
@@ -201,7 +212,7 @@ class _SetupEmailPageState extends State<SetupEmailPage> {
     final prefs = preferences;
     if (prefs == null) return [];
     return [
-      const Text('Security alerts and password resets are always enabled.'),
+      Text(strings.securityEmailsAlwaysEnabled),
       for (final entry in prefs.categories.entries)
         SwitchListTile(
             title: Text(categoryLabel(entry.key)),
@@ -236,11 +247,12 @@ class _SetupEmailPageState extends State<SetupEmailPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-      appBar: AppBar(title: Text(widget.page.title), actions: [
+      appBar:
+          AppBar(title: Text(widget.page.localizedTitle(strings)), actions: [
         if (remote && loadsData)
           IconButton(
               onPressed: busy ? null : load,
-              tooltip: 'Refresh',
+              tooltip: strings.refresh,
               icon: const Icon(Icons.refresh)),
       ]),
       body: SafeArea(

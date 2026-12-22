@@ -12,6 +12,7 @@ import 'package:vibe_app/context.dart';
 import 'package:vibe_app/domain.dart';
 import 'package:vibe_app/ideas.dart';
 import 'package:vibe_app/questions.dart';
+import 'package:vibe_app/l10n/app_localizations.dart';
 import 'package:vibe_app/server.dart';
 import 'package:vibe_app/worksheets.dart';
 
@@ -111,8 +112,9 @@ void main() {
   });
   testWidgets('mixed clarification prompts accept a custom fallback',
       (t) async {
-    await t.pumpWidget(
-        const MaterialApp(home: Clarifications(['Who?', question])));
+    await t.pumpWidget(const MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: Clarifications(['Who?', question])));
     await tap(t, 'Clear selection');
     await t.enterText(find.byType(TextField).first, 'Teams');
     await t.enterText(find.byType(TextField).last, 'Desktop');
@@ -158,7 +160,9 @@ void main() {
       if (call.method == 'Clipboard.setData') copied = call.arguments['text'];
       return null;
     });
-    await t.pumpWidget(MaterialApp(home: Worksheets(null, [])));
+    await t.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: Worksheets(null, [])));
     await t.pumpAndSettle();
     await tap(t, 'New worksheet');
     expect(find.text('Web · Recommended'), findsOneWidget);
@@ -184,7 +188,9 @@ void main() {
   testWidgets('learn, pin, edit, search, forget, restore and auto-learn',
       (t) async {
     final demo = DemoContext();
-    await t.pumpWidget(MaterialApp(home: SystemContextScreen(null, demo)));
+    await t.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: SystemContextScreen(null, demo)));
     await t.pumpAndSettle();
     await tap(t, 'Auto-learn');
     expect(demo.autoLearn, isTrue);
@@ -230,7 +236,9 @@ void main() {
               : {'next_question': null}),
           200);
     }));
-    await t.pumpWidget(MaterialApp(home: IdeaGenerator(api)));
+    await t.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: IdeaGenerator(api)));
     await t.pumpAndSettle();
     await tap(t, 'Continue');
     expect(requests.first.url.path, '/api/idea-generator/sessions');
@@ -264,8 +272,9 @@ void main() {
               : {}),
           200);
     }));
-    await t
-        .pumpWidget(MaterialApp(home: SystemContextScreen(api, DemoContext())));
+    await t.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: SystemContextScreen(api, DemoContext())));
     await t.pumpAndSettle();
     expect(requests.single.url.queryParameters['include_forgotten'], 'false');
     await tap(t, 'Peer URLs');
@@ -320,7 +329,9 @@ void main() {
           }),
           200);
     }));
-    await t.pumpWidget(MaterialApp(home: Worksheets(api, [])));
+    await t.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: Worksheets(api, [])));
     await t.pumpAndSettle();
     await tap(t, 'Launch');
     await tap(t, 'Submit & Apply Decisions');

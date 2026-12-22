@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
+import 'l10n/app_localizations.dart';
 import 'domain.dart';
 
 mixin RequestState<T extends StatefulWidget> on State<T> {
+  AppLocalizations get strings => AppLocalizations.of(context)!;
   bool busy = false;
   void notice(String message) {
     if (mounted) {
@@ -39,7 +41,7 @@ mixin RequestState<T extends StatefulWidget> on State<T> {
         body: SafeArea(
           child: Column(
             children: [
-              if (demo) const Text('Offline preview'),
+              if (demo) Text(strings.offlinePreview),
               if (busy) const LinearProgressIndicator(),
               Expanded(
                 child: AbsorbPointer(
@@ -66,6 +68,7 @@ class QuestionField extends StatelessWidget {
   final ValueChanged<Json> change;
   @override
   Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context)!;
     final q = question;
     final selected = value['selected'] as List? ?? [];
     final custom = q.text ? value['answer'] : value['custom'] ?? '';
@@ -86,7 +89,7 @@ class QuestionField extends StatelessWidget {
               DropdownButton<Object>(
                 isExpanded: true,
                 value: selected.firstOrNull,
-                hint: const Text('Choose an option'),
+                hint: Text(strings.chooseOption),
                 items: [
                   for (final o in q.options)
                     DropdownMenuItem<Object>(
@@ -106,7 +109,7 @@ class QuestionField extends StatelessWidget {
               if (q.allowCustom && selected.isNotEmpty)
                 TextButton(
                   onPressed: () => choose([]),
-                  child: const Text('Clear selection'),
+                  child: Text(strings.clearSelection),
                 ),
             ] else if (!q.text)
               for (final o in q.options)
@@ -159,7 +162,7 @@ class _ClarificationsState extends State<Clarifications> with RequestState {
           onPressed: answers.any((a) => a['answer'] == '')
               ? null
               : () => Navigator.pop(context, answers),
-          child: const Text('Use answers'),
+          child: Text(strings.useAnswers),
         ),
       ]);
 }

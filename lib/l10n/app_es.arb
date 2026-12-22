@@ -36,6 +36,9 @@
   "usePasskey": "Usar clave de acceso",
   "sixDigits": "Introduce seis dígitos",
   "back": "Volver",
+  "emailPreferencesTitle": "Preferencias de notificaciones por correo",
+  "emailAdminTitle": "Cloudflare Email · Administración",
+  "guidedSetup": "Configuración guiada",
   "switchServer": "Cambiar de servidor",
   "offline": "Demo sin conexión",
   "newProject": "Nuevo subproyecto",
@@ -256,5 +259,72 @@
         "type": "String"
       }
     }
-  }
+  },
+  "peerUrls": "URL de servicios vinculados",
+  "blastoService": "Blasto {service}",
+  "@blastoService": {
+    "placeholders": {
+      "service": {
+        "type": "String"
+      }
+    }
+  },
+  "allCategories": "Todas las categorías",
+  "content": "Contenido",
+  "autoLearn": "Aprendizaje automático",
+  "syncNow": "Sincronizar ahora",
+  "addContext": "Añadir contexto",
+  "searchContext": "Buscar contexto",
+  "includeForgotten": "Incluir olvidados",
+  "retry": "Reintentar",
+  "noMatchingContext": "No hay contexto que coincida",
+  "edit": "Editar",
+  "forget": "Olvidar",
+  "restore": "Restaurar",
+  "refinementFeedback": "Comentarios para mejorar la idea",
+  "refine": "Mejorar",
+  "createVibeProject": "Crear proyecto de Blasto Vibe",
+  "continueAction": "Continuar",
+  "generateIdeas": "Generar ideas",
+  "noSharedProjects": "Aún no han compartido proyectos contigo.",
+  "projectOwner": "Propietario · {userId}",
+  "@projectOwner": {
+    "placeholders": {
+      "userId": {
+        "type": "String"
+      }
+    }
+  },
+  "emailOrUserId": "Correo electrónico o ID de usuario",
+  "addCollaborator": "Añadir colaborador",
+  "noCollaborators": "Aún no hay colaboradores.",
+  "removeShare": "Dejar de compartir",
+  "markActivity": "Marcar actividad",
+  "optionalLabel": "Etiqueta (opcional)",
+  "mark": "Marcar",
+  "activityUpdate": "Actualización de actividad",
+  "markedOnly": "Solo marcadas",
+  "postUpdate": "Publicar actualización",
+  "offlinePreview": "Vista previa sin conexión",
+  "chooseOption": "Elige una opción",
+  "clearSelection": "Borrar selección",
+  "useAnswers": "Usar respuestas",
+  "resetWithToken": "¿Ya tienes un token? Restablecer contraseña",
+  "dismissWalkthrough": "Ocultar guía",
+  "reopenWalkthrough": "Desactiva esta opción para volver a ver los pasos.",
+  "securityEmailsAlwaysEnabled": "Las alertas de seguridad y los correos de restablecimiento de contraseña siempre están activados.",
+  "addContextNote": "Añadir nota de contexto",
+  "summary": "Resumen",
+  "addNote": "Añadir nota",
+  "noteSyncFailed": "No se pudo sincronizar la nota. Actualiza antes de volver a intentarlo.",
+  "serverProject": "Proyecto del servidor",
+  "linkedBotConversations": "Conversaciones vinculadas con bots",
+  "noLinkedConversations": "No hay conversaciones vinculadas",
+  "syncedContextTimeline": "Cronología del contexto sincronizado",
+  "noContextYet": "Aún no hay contexto",
+  "remoteConfigNotice": "Solo para configurar el servidor remoto. Usa nombres de variables de entorno del servidor, nunca valores secretos. No se almacenan credenciales de la nube en este dispositivo.",
+  "testServerConfig": "Probar configuración del servidor",
+  "newWorksheet": "Nueva hoja de trabajo",
+  "copyMarkdown": "Copiar Markdown",
+  "jumpToSection": "Ir a la sección"
 }

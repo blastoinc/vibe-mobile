@@ -557,7 +557,7 @@ class _WorkspaceState extends State<Workspace> {
           EmailPage.admin
         ])
           ListTile(
-              title: Text(page.title),
+              title: Text(page.localizedTitle(strings)),
               trailing: const Icon(Icons.chevron_right),
               onTap: api == null && page != EmailPage.setup
                   ? null
