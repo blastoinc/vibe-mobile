@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'access.dart';
 import 'domain.dart';
+import 'project_panel.dart';
 import 'server.dart';
 import 'voice.dart';
 import 'source.dart';
@@ -102,7 +103,10 @@ class _VibeAppState extends State<VibeApp> {
                           ? null
                           : (token) {
                               setState(() => worker = Worker(worker!.origin,
-                                  client: worker!.client, token: token));
+                                  client: worker!.client,
+                                  userId: worker!.userId,
+                                  workspaceId: worker!.workspaceId,
+                                  token: token));
                             })));
         }
         return Workspace(
@@ -294,6 +298,8 @@ class _WorkspaceState extends State<Workspace> {
                   if (!wide) Navigator.pop(context);
                   if (s == 'add') {
                     create(p);
+                  } else if (s == 'sharing' || s == 'activity') {
+                    openPanel(ProjectPanel.values.byName(s), p);
                   } else if (s == 'vcs') {
                     select(p);
                     setState(() => tab = PageTab.vcs);
@@ -306,6 +312,12 @@ class _WorkspaceState extends State<Workspace> {
                           value: 'add', child: Text('Add sub-project')),
                       const PopupMenuItem(
                           value: 'vcs', child: Text('VCS / Repos')),
+                      if (api != null) ...[
+                        const PopupMenuItem(
+                            value: 'sharing', child: Text('Project sharing')),
+                        const PopupMenuItem(
+                            value: 'activity', child: Text('Activity'))
+                      ],
                       if (depth > 0)
                         const PopupMenuItem(
                             value: 'delete', child: Text('Delete'))
@@ -313,6 +325,14 @@ class _WorkspaceState extends State<Workspace> {
     for (final child in p.subprojects) {
       yield* nodes(child, wide, depth + 1);
     }
+  }
+
+  void openPanel(ProjectPanel panel, [Project? project]) {
+    Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+            builder: (_) => ProjectPanelView(api!, panel,
+                projectId: project?.id ?? '', name: project?.name ?? '')));
   }
 
   Widget projects(bool wide) => SafeArea(
@@ -326,6 +346,14 @@ class _WorkspaceState extends State<Workspace> {
                   create(current);
                 },
                 icon: const Icon(Icons.create_new_folder_outlined))),
+        if (api != null)
+          ListTile(
+              leading: const Icon(Icons.people_outline),
+              title: const Text('Shared with me'),
+              onTap: () {
+                if (!wide) Navigator.pop(context);
+                openPanel(ProjectPanel.shared);
+              }),
         ...nodes(root, wide)
       ]));
   Widget assets() => ListView(padding: const EdgeInsets.all(16), children: [
@@ -578,7 +606,13 @@ class _WorkspaceState extends State<Workspace> {
     return Scaffold(
         drawer: wide ? null : Drawer(child: projects(false)),
         appBar: AppBar(title: Text(current.name), actions: [
-          if (api == null) const Text('Demo'),
+          if (api == null)
+            const Text('Demo')
+          else
+            IconButton(
+                tooltip: 'Activity',
+                onPressed: () => openPanel(ProjectPanel.activity, current),
+                icon: const Icon(Icons.history)),
           IconButton(
               tooltip: 'Inbox',
               onPressed: () => setState(() {
