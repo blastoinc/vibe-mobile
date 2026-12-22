@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'collaboration.dart';
 import 'domain.dart';
 
 String normalize(String input) {
@@ -52,10 +53,11 @@ class Servers {
 const native = MethodChannel('dev.blasto.vibe/mobile');
 
 class Worker {
-  Worker(this.origin, {this.token, http.Client? client})
+  Worker(this.origin,
+      {this.token, this.userId, this.workspaceId, http.Client? client})
       : client = client ?? http.Client();
   final String origin;
-  final String? token;
+  final String? token, userId, workspaceId;
   final http.Client client;
   Future<Json> registerPushToken(Json device) =>
       request("/push/register", data: device);
@@ -68,6 +70,77 @@ class Worker {
     } catch (_) {
       return false;
     }
+  }
+
+  Map<String, String> get headers => {
+        if (token != null) 'Authorization': 'Bearer $token',
+        if (userId?.trim().isNotEmpty == true)
+          'X-Blasto-User-Id': userId!.trim(),
+        if (workspaceId?.trim().isNotEmpty == true)
+          'X-Blasto-Workspace-Id': workspaceId!.trim()
+      };
+
+  String _project(String id) => '/projects/${Uri.encodeComponent(id)}';
+
+  Future<List<T>> _list<T>(
+      String path, String key, T Function(Json) read) async {
+    final result = await _send(path);
+    final items = result is Json ? result[key] ?? result['entries'] : result;
+    return items is List ? items.whereType<Json>().map(read).toList() : [];
+  }
+
+  Future<List<ProjectShare>> shares(String id) =>
+      _list('${_project(id)}/shares', 'shares', ProjectShare.read);
+
+  Future<void> addShare(String id,
+      {String? userId,
+      String? email,
+      String? displayName,
+      ProjectRole role = ProjectRole.viewer}) async {
+    if ((userId ?? '').trim().isEmpty && (email ?? '').trim().isEmpty) {
+      throw ArgumentError('Enter an email or user ID');
+    }
+    await request('${_project(id)}/shares', data: {
+      if (userId != null) 'user_id': userId.trim(),
+      if (email != null) 'email': email.trim(),
+      if (displayName != null) 'display_name': displayName.trim(),
+      'role': role.name
+    });
+  }
+
+  Future<void> removeShare(String id, String userId) async {
+    await request('${_project(id)}/shares/${Uri.encodeComponent(userId)}',
+        method: 'DELETE');
+  }
+
+  Future<List<SharedProjectSummary>> sharedProjects() =>
+      _list('/projects/shared', 'projects', SharedProjectSummary.read);
+
+  Future<List<VibeActivityEntry>> activity(String id,
+          {bool markedOnly = false}) =>
+      _list('${_project(id)}/activity${markedOnly ? "?marked=true" : ""}',
+          'activity', VibeActivityEntry.read);
+
+  Future<void> postActivity(String id, String message,
+      {ActivityKind kind = ActivityKind.update,
+      ActivityAuthor? author,
+      List<String>? tags,
+      String? targetRef}) async {
+    await request('${_project(id)}/activity', data: {
+      'kind': kind.name,
+      'message': message,
+      if (author != null) 'author': author.toJson(),
+      if (tags != null) 'tags': tags,
+      if (targetRef != null) 'target_ref': targetRef
+    });
+  }
+
+  Future<void> markActivity(String id, String activityId, bool marked,
+      {String? label, List<String>? tags}) async {
+    await request(
+        '${_project(id)}/activity/${Uri.encodeComponent(activityId)}/mark',
+        method: 'PATCH',
+        data: activityMark(marked, label: label, tags: tags));
   }
 
   Future<ServerCapabilities> fetchCapabilities() async =>
@@ -119,6 +192,19 @@ class Worker {
       Asset? upload,
       String? method,
       bool allowMissing = false,
+      bool validation = false}) async =>
+      await _send(path,
+          data: data,
+          upload: upload,
+          method: method,
+          allowMissing: allowMissing,
+          validation: validation) as Json;
+
+  Future<Object?> _send(String path,
+      {Json? data,
+      Asset? upload,
+      String? method,
+      bool allowMissing = false,
       bool validation = false}) async {
     final uri = Uri.parse('$origin/api$path');
     final http.BaseRequest req;
@@ -136,12 +222,12 @@ class Worker {
       req = r;
     }
     req.followRedirects = false;
-    if (token != null) req.headers['Authorization'] = 'Bearer $token';
+    req.headers.addAll(headers);
     final response = await client
         .send(req)
         .then(http.Response.fromStream)
         .timeout(Duration(seconds: path == '/health' ? 6 : 90));
-    if (allowMissing && response.statusCode == 404) return {};
+    if (allowMissing && response.statusCode == 404) return <String, dynamic>{};
     if (validation && [400, 422].contains(response.statusCode)) {
       return {
         ...jsonDecode(utf8.decode(response.bodyBytes)) as Json,
@@ -151,7 +237,7 @@ class Worker {
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw HttpException('Worker returned ${response.statusCode}');
     }
-    if (response.bodyBytes.isEmpty) return {};
-    return jsonDecode(utf8.decode(response.bodyBytes)) as Json;
+    if (response.bodyBytes.isEmpty) return <String, dynamic>{};
+    return jsonDecode(utf8.decode(response.bodyBytes));
   }
 }
