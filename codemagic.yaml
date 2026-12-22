@@ -3,7 +3,7 @@ workflows:
     name: Blasto Vibe Android
     instance_type: linux_x2
     environment:
-      flutter: stable
+      flutter: 3.47.9
       java: 17
       # groups: [vibe_android]
       # android_signing: [vibe_upload_key]
@@ -20,7 +20,7 @@ workflows:
     name: Blasto Vibe iOS
     instance_type: mac_mini_m2
     environment:
-      flutter: stable
+      flutter: 3.47.9
       xcode: latest
       # groups: [vibe_ios]
       ios_signing:
