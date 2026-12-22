@@ -10,8 +10,22 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    private var voice: CarVoiceBridgeHelper? = null
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        voice?.close()
+        voice = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
+        super.onRequestPermissionsResult(code, permissions, results)
+        if (code == 7132) voice?.permissionResult()
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        voice = CarVoiceBridgeHelper(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.blasto.vibe_app/badges")
             .setMethodCallHandler { call, result ->
                 if (call.method != "setBadgeCount") {

@@ -11,9 +11,11 @@ flutter test
 flutter run
 ```
 
-Choose **Demo / Offline** to explore without credentials. Demo keeps project and asset metadata on the device, displays your messages locally and lets you type a simulated transcript. It does not contact a model or use the microphone. Messages are session-only. File picker paths can point to temporary files.
+Choose **Demo / Offline** to explore without credentials. Demo keeps project and asset metadata on the device, displays your messages locally and lets you type a simulated transcript. The simulated transcript does not contact a model or use the microphone. Messages are session-only. File picker paths can point to temporary files.
 
 On phones open the project drawer. At 840 logical pixels the tree stays on screen. Use the folder button to create a child of the selected project. Use a project's menu to add a child or delete a subtree. The Assets tab follows your selection. Settings controls theme, push and server switching.
+
+Open **Settings → Voice & Car Mode** to try spoken commands in English or Spanish. Voice input uses the device speech service even in Demo. See [CarPlay, Siri and Android Auto setup](docs/CAR_VOICE.md).
 
 ## Source control
 

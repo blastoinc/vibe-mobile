@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'access.dart';
+import 'car_voice.dart';
 import 'domain.dart';
 import 'server.dart';
 import 'voice.dart';
@@ -140,6 +141,7 @@ class _WorkspaceState extends State<Workspace> {
   Worker? get api => widget.worker;
   String get storage => 'tree:${inbox.scope}';
   late Project root;
+  late final CarVoiceController car;
   String active = 'root';
   Project get current => root.find(active);
   PageTab tab = PageTab.workspace;
@@ -159,6 +161,10 @@ class _WorkspaceState extends State<Workspace> {
     root = saved == null
         ? Project('root', 'My project')
         : Project.read(jsonDecode(saved));
+    car = CarVoiceController(inbox.prefs, () => current,
+        worker: api,
+        scope: inbox.scope,
+        microphoneBusy: () => session != null);
     inbox.addListener(refresh);
     route();
   }
@@ -186,6 +192,7 @@ class _WorkspaceState extends State<Workspace> {
   void save() => inbox.prefs.setString(storage, jsonEncode(root));
   @override
   void dispose() {
+    car.dispose();
     inbox.removeListener(refresh);
     stop();
     draft.dispose();
@@ -390,6 +397,13 @@ class _WorkspaceState extends State<Workspace> {
                     DropdownMenuItem(value: t, child: Text(t.name))
                 ],
                 onChanged: (t) => widget.changeTheme(t!))),
+        ListenableBuilder(
+            listenable: car,
+            builder: (context, _) => ListTile(
+                leading: const Icon(Icons.directions_car_outlined),
+                title: Text(car.title),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => CarVoiceModeScreen(car))))),
         SwitchListTile(
             title: const Text('Push notifications'),
             subtitle: Text(api == null
@@ -465,6 +479,10 @@ class _WorkspaceState extends State<Workspace> {
     if (api == null) {
       setState(() => live = true);
       return;
+    }
+    if (car.busy) {
+      throw StateError(car.tr('Voice & Car Mode is active.',
+          'El modo de voz y coche está activo.'));
     }
     final connection = session = Conversation();
     final list = messages, details = metadata;
