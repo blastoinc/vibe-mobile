@@ -70,22 +70,33 @@ class Worker {
     }
   }
 
-  Future<Json> request(String path, {Json? data, Asset? upload}) async {
+  Future<Json> request(
+    String path, {
+    Json? data,
+    Asset? upload,
+    String? method,
+  }) async {
     final uri = Uri.parse('$origin/api$path');
     final http.BaseRequest req;
     if (upload != null) {
       req = http.MultipartRequest('POST', uri)
         ..fields.addAll(data!.cast<String, String>())
-        ..files.add(await http.MultipartFile.fromPath('file', upload.path,
-            filename: upload.name));
+        ..files.add(
+          await http.MultipartFile.fromPath(
+            'file',
+            upload.path,
+            filename: upload.name,
+          ),
+        );
     } else {
-      final r = http.Request(data == null ? 'GET' : 'POST', uri);
+      final r = http.Request(method ?? (data == null ? 'GET' : 'POST'), uri);
       if (data != null) {
         r.headers['content-type'] = 'application/json';
         r.body = jsonEncode(data);
       }
       req = r;
     }
+    req.headers['X-API-Version'] = '2026-12-22';
     req.followRedirects = false;
     if (token != null) req.headers['Authorization'] = 'Bearer $token';
     final response = await client
@@ -96,6 +107,7 @@ class Worker {
       throw HttpException('Worker returned ${response.statusCode}');
     }
     if (response.bodyBytes.isEmpty) return {};
-    return jsonDecode(utf8.decode(response.bodyBytes)) as Json;
+    final body = jsonDecode(utf8.decode(response.bodyBytes));
+    return body is List ? {'items': body} : body as Json;
   }
 }

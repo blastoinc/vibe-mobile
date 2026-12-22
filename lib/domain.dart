@@ -179,3 +179,153 @@ class Project {
       assets: (j['assets'] as List).cast<Json>().map(Asset.read),
       references: (j['references'] as List).cast<String>());
 }
+
+// Preserve additive server fields on round trips.
+abstract class ServerRecord {
+  ServerRecord(Json data) : fields = Map.unmodifiable(data);
+  final Json fields;
+  String get id => fields['id'] ?? '';
+  Json toJson() => {...fields};
+}
+
+class SystemContextEntry extends ServerRecord {
+  SystemContextEntry.read(super.data);
+  static const categories = [
+    'background',
+    'interest',
+    'preference',
+    'convention',
+    'project_learning',
+    'goal',
+  ];
+  String get content => fields['content'];
+  String get category => fields['category'];
+  bool get pinned => fields['pinned'] == true;
+  bool get active => fields['active'] != false;
+  String get sourceService => fields['source_service'] ?? '';
+  String? get sourceRef => fields['source_ref'];
+  num? get confidence => fields['confidence'];
+  String? get updatedAt => fields['updated_at'];
+  int? get version => fields['version'];
+}
+
+class StructuredQuestion extends ServerRecord {
+  StructuredQuestion.read(dynamic raw, [String fallback = 'question'])
+      : super(
+          raw is String
+              ? {'id': fallback, 'question': raw}
+              : {'id': fallback, ...raw as Json},
+        );
+  String get prompt => fields['prompt'] ?? fields['question'];
+  String get inputType => fields['input_type'] ?? 'text';
+  bool get allowCustom => fields['allow_custom'] == true;
+  bool get text =>
+      !['select', 'multiselect'].contains(inputType) || options.isEmpty;
+  late final List<Json> options = [
+    for (final o in fields['options'] ?? [])
+      o is String ? {'value': o, 'label': o} : o as Json,
+  ];
+  String label(dynamic value) {
+    for (final o in options) {
+      if (o['value'] == value) return o['label'] ?? '$value';
+    }
+    return '$value';
+  }
+
+  Json answer(List selected, String custom) {
+    final note = custom.trim();
+    return {
+      'question_id': id,
+      'answer': [...selected.map(label), if (note.isNotEmpty) note].join(', '),
+      if (!text) 'selected': selected,
+      if (note.isNotEmpty && !text) 'custom': note,
+    };
+  }
+
+  Json initial([dynamic saved]) {
+    final value = saved ?? fields['default_value'];
+    if (value is Map) {
+      if (value['selected'] == null) {
+        return initial(value['answer'] ?? value['custom'] ?? '');
+      }
+      final selected = value['selected'];
+      return answer(
+          selected is List ? selected : [selected], value['custom'] ?? '');
+    }
+    if (text) return answer([], value?.toString() ?? '');
+    final values = value is List
+        ? value
+        : value == null
+            ? [
+                for (final o in options)
+                  if (o['recommended'] == true) o['value'],
+              ]
+            : [value];
+    final chosen = values.where((v) => options.any((o) => o['value'] == v));
+    return answer(
+      inputType == 'select' ? chosen.take(1).toList() : chosen.toList(),
+      allowCustom ? values.where((v) => !chosen.contains(v)).join(', ') : '',
+    );
+  }
+}
+
+class IdeaGeneratorSession extends ServerRecord {
+  IdeaGeneratorSession.read(Json data)
+      : super({...?data['session'] as Json?, ...data}..remove('session'));
+  StructuredQuestion? get nextQuestion => fields['next_question'] == null
+      ? null
+      : StructuredQuestion.read(fields['next_question']);
+  List<Json> get ideas =>
+      List<Json>.from(fields['ideas'] ?? fields['items'] ?? []);
+}
+
+class WorksheetSection extends ServerRecord {
+  WorksheetSection.read(super.data);
+  String get title => fields['title'];
+  late final questions = [
+    for (final (i, q) in (fields['questions'] as List).indexed)
+      StructuredQuestion.read(q, '$id-$i'),
+  ];
+}
+
+class PlanningWorksheet extends ServerRecord {
+  PlanningWorksheet.read(super.data);
+  String get title => fields['title'];
+  late String status = fields['status'] ?? 'draft';
+  late final sections = [
+    for (final s in fields['sections']) WorksheetSection.read(s),
+  ];
+  Iterable<StructuredQuestion> get questions =>
+      sections.expand((s) => s.questions);
+  late final Json answers = {
+    for (final q in questions) q.id: q.initial(fields['answers']?[q.id]),
+  };
+  int get answered =>
+      questions.where((q) => answers[q.id]['answer'] != '').length;
+  @override
+  Json toJson() =>
+      {...fields, 'kind': 'worksheet', 'status': status, 'answers': answers};
+}
+
+String exportWorksheetMarkdown(PlanningWorksheet sheet) {
+  final out = StringBuffer('# ${sheet.title}\n');
+  void summary(ServerRecord item) {
+    if (item.fields['summary'] != null) {
+      out.writeln('\n${item.fields['summary']}');
+    }
+  }
+
+  summary(sheet);
+  for (final section in sheet.sections) {
+    out.writeln('\n## ${section.title}');
+    summary(section);
+    for (final q in section.questions) {
+      final answer = sheet.answers[q.id]['answer'];
+      out.writeln(
+        '\n**${q.prompt}**\n\n${answer == '' ? 'Unanswered' : answer}',
+      );
+      if (q.fields['note'] != null) out.writeln('\n> ${q.fields['note']}');
+    }
+  }
+  return out.toString();
+}
