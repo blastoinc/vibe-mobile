@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'access.dart';
 import 'domain.dart';
 import 'server.dart';
+import 'setup_email.dart';
 import 'voice.dart';
 import 'source.dart';
 import 'push.dart';
@@ -399,7 +400,18 @@ class _WorkspaceState extends State<Workspace> {
             onChanged: api == null || busy
                 ? null
                 : (on) =>
-                    run(() => on ? inbox.enable(api!) : inbox.disable(api!)))
+                    run(() => on ? inbox.enable(api!) : inbox.disable(api!))),
+        for (final page in [
+          EmailPage.setup,
+          EmailPage.preferences,
+          EmailPage.admin
+        ])
+          ListTile(
+              title: Text(page.title),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: api == null && page != EmailPage.setup
+                  ? null
+                  : () => page.open(context, api)),
       ]);
   Widget picker(bool audio) {
     final selected = audio ? speaker : selection;

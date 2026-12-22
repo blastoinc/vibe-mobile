@@ -70,7 +70,8 @@ class Worker {
     }
   }
 
-  Future<Json> request(String path, {Json? data, Asset? upload}) async {
+  Future<Json> request(String path,
+      {Json? data, Asset? upload, String? method}) async {
     final uri = Uri.parse('$origin/api$path');
     final http.BaseRequest req;
     if (upload != null) {
@@ -79,7 +80,7 @@ class Worker {
         ..files.add(await http.MultipartFile.fromPath('file', upload.path,
             filename: upload.name));
     } else {
-      final r = http.Request(data == null ? 'GET' : 'POST', uri);
+      final r = http.Request(method ?? (data == null ? 'GET' : 'POST'), uri);
       if (data != null) {
         r.headers['content-type'] = 'application/json';
         r.body = jsonEncode(data);
@@ -93,9 +94,72 @@ class Worker {
         .then(http.Response.fromStream)
         .timeout(Duration(seconds: path == '/health' ? 6 : 90));
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw HttpException('Worker returned ${response.statusCode}');
+      throw WorkerError(response.statusCode);
     }
     if (response.bodyBytes.isEmpty) return {};
     return jsonDecode(utf8.decode(response.bodyBytes)) as Json;
   }
+}
+
+class WorkerError extends HttpException {
+  WorkerError(this.status) : super('Worker returned $status');
+  final int status;
+}
+
+extension SetupEmailApi on Worker {
+  Future<Json> _call(String path, {Json? data, String? method}) async {
+    final result = await request(path, data: data, method: method);
+    if (result['ok'] == false ||
+        result['success'] == false ||
+        result['error'] != null ||
+        result['sent'] == false) {
+      throw const HttpException('Request declined');
+    }
+    return result;
+  }
+
+  Future<Walkthrough> walkthrough() async {
+    final result = await _call('/setup/walkthrough');
+    final steps = result['steps'];
+    if (steps is! List || steps.whereType<Json>().isEmpty) {
+      throw const FormatException();
+    }
+    return Walkthrough.read(result);
+  }
+
+  Future<Json> saveProgress(bool dismissed) =>
+      _call('/setup/walkthrough/progress', data: {'dismissed': dismissed});
+
+  Future<Json> forgotPassword(String email) =>
+      _call('/auth/forgot-password', data: {'email': email});
+  Future<Json> resetPassword(String token, String newPassword) =>
+      _call('/auth/reset-password',
+          data: {'token': token, 'newPassword': newPassword});
+  Future<Json> requestVerification(String email) =>
+      _call('/auth/verify-email/request', data: {'email': email});
+  Future<Json> confirmVerification(String token) =>
+      _call('/auth/verify-email/confirm', data: {'token': token});
+
+  Future<EmailPreferences> emailPreferences() async {
+    final result = await _call('/notifications/email/preferences');
+    final data = result['preferences'] ?? result;
+    if (data is! Json) throw const FormatException();
+    final fields = {...data}
+      ..removeWhere((k, _) => k == 'ok' || k == 'success');
+    if (!fields.values.any((v) => v is bool)) throw const FormatException();
+    return EmailPreferences(fields);
+  }
+
+  Future<Json> savePreferences(EmailPreferences preferences) =>
+      _call('/notifications/email/preferences',
+          method: 'PUT', data: preferences.toJson());
+
+  Future<EmailStatus> emailStatus() async {
+    final result = await _call('/email/status');
+    if (result['configured'] is! bool) throw const FormatException();
+    return EmailStatus.read(result);
+  }
+
+  Future<Json> sendTestEmail(String to) =>
+      _call('/email/test', data: {if (to.isNotEmpty) 'to': to});
 }
