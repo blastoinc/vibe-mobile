@@ -1,7 +1,10 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'access.dart';
+import 'core/i18n/date_time_format.dart';
+import 'core/i18n/locale_controller.dart';
 import 'domain.dart';
+import 'l10n/app_localizations.dart';
 import 'server.dart';
 import 'voice.dart';
 import 'source.dart';
@@ -58,6 +61,17 @@ class _VibeAppState extends State<VibeApp> {
   late Worker? worker = servers.demo || servers.active == null
       ? null
       : widget.factory(servers.active!);
+  late final locales = LocaleController(servers.prefs);
+
+  @override
+  void initState() {
+    super.initState();
+    locales.addListener(refresh);
+    locales.attach(worker);
+  }
+
+  void refresh() => setState(() {});
+
   Future<void> connect(String? url) async {
     if (url == '') {
       setState(() => setup = true);
@@ -73,20 +87,25 @@ class _VibeAppState extends State<VibeApp> {
     }
     worker?.client.close();
     worker = url == null ? null : widget.factory(url);
+    locales.attach(worker);
     widget.inbox.load();
     if (mounted) setState(() => setup = false);
   }
 
   @override
   void dispose() {
+    locales.dispose();
     worker?.client.close();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => MaterialApp(
+      locale: Locale(locales.language),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       debugShowCheckedModeBanner: false,
-      title: 'Blasto Vibe',
+      onGenerateTitle: (c) => AppLocalizations.of(c)!.appName,
       theme: palette(false),
       darkTheme: palette(true),
       themeMode: theme,
@@ -98,16 +117,19 @@ class _VibeAppState extends State<VibeApp> {
                       key: ValueKey(setup),
                       factory: widget.factory,
                       worker: worker,
+                      onAccount: locales.applyAccount,
                       login: setup
                           ? null
                           : (token) {
                               setState(() => worker = Worker(worker!.origin,
                                   client: worker!.client, token: token));
+                              locales.attach(worker);
                             })));
         }
         return Workspace(
             key: ObjectKey(worker),
             app: widget,
+            locales: locales,
             worker: worker,
             theme: theme,
             changeTheme: (t) {
@@ -122,10 +144,12 @@ class Workspace extends StatefulWidget {
   const Workspace(
       {super.key,
       required this.app,
+      required this.locales,
       required this.worker,
       required this.theme,
       required this.changeTheme,
       required this.switchServer});
+  final LocaleController locales;
   final VibeApp app;
   final Worker? worker;
   final ThemeMode theme;
@@ -136,11 +160,16 @@ class Workspace extends StatefulWidget {
 }
 
 class _WorkspaceState extends State<Workspace> {
+  AppLocalizations get strings => AppLocalizations.of(context)!;
   Inbox get inbox => widget.app.inbox;
   Worker? get api => widget.worker;
   String get storage => 'tree:${inbox.scope}';
   late Project root;
   String active = 'root';
+  String projectName(Project p) =>
+      p.id == root.id && (p.name.isEmpty || p.name == 'My project')
+          ? strings.myProject
+          : p.name;
   Project get current => root.find(active);
   PageTab tab = PageTab.workspace;
   FlowMode flow = FlowMode.chat;
@@ -148,17 +177,16 @@ class _WorkspaceState extends State<Workspace> {
   Selection get selection => resolve(flow, override: manual);
   Selection get speaker => resolve(flow, override: voice, voice: true);
   final draft = TextEditingController();
-  final history = <(String, FlowMode), List<(String, String)>>{};
+  final history = <(String, FlowMode), List<(String, List<Selection>)>>{};
   Conversation? session;
   bool live = false, muted = false, busy = false;
-  String? error;
+  Object? error;
   @override
   void initState() {
     super.initState();
     final saved = inbox.prefs.getString(storage);
-    root = saved == null
-        ? Project('root', 'My project')
-        : Project.read(jsonDecode(saved));
+    root =
+        saved == null ? Project('root', '') : Project.read(jsonDecode(saved));
     inbox.addListener(refresh);
     route();
   }
@@ -207,8 +235,7 @@ class _WorkspaceState extends State<Workspace> {
     try {
       await task();
     } catch (e) {
-      error =
-          'Request failed. ${e is StateError ? e.message : "Check the server and device permissions."}';
+      error = e;
     }
     if (mounted) setState(() => busy = false);
   }
@@ -218,18 +245,18 @@ class _WorkspaceState extends State<Workspace> {
     final value = await showDialog<String>(
         context: context,
         builder: (c) => AlertDialog(
-                title: const Text('New sub-project'),
+                title: Text(strings.newProject),
                 content: TextField(
                     autofocus: true,
-                    decoration: const InputDecoration(labelText: 'Name'),
+                    decoration: InputDecoration(labelText: strings.name),
                     onChanged: (s) => name = s),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(c),
-                      child: const Text('Cancel')),
+                      child: Text(strings.cancel)),
                   FilledButton(
                       onPressed: () => Navigator.pop(c, name.trim()),
-                      child: const Text('Create'))
+                      child: Text(strings.create))
                 ]));
     if (value == null || value.isEmpty || !mounted) return;
     final child = Project(newId(), value);
@@ -250,16 +277,15 @@ class _WorkspaceState extends State<Workspace> {
     if (await showDialog<bool>(
                 context: context,
                 builder: (c) => AlertDialog(
-                        title: Text('Delete ${p.name}?'),
-                        content: const Text(
-                            'Includes nested projects and local asset references.'),
+                        title: Text(strings.deletePrompt(projectName(p))),
+                        content: Text(strings.deleteWarning),
                         actions: [
                           TextButton(
                               onPressed: () => Navigator.pop(c),
-                              child: const Text('Cancel')),
+                              child: Text(strings.cancel)),
                           FilledButton(
                               onPressed: () => Navigator.pop(c, true),
-                              child: const Text('Delete'))
+                              child: Text(strings.delete))
                         ])) !=
             true ||
         !mounted) {
@@ -283,13 +309,14 @@ class _WorkspaceState extends State<Workspace> {
             selected: active == p.id,
             leading: pill(
                 inbox.unread(project: p.id), const Icon(Icons.folder_outlined)),
-            title: Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis),
+            title: Text(projectName(p),
+                maxLines: 2, overflow: TextOverflow.ellipsis),
             onTap: () {
               if (!wide) Navigator.pop(context);
               select(p);
             },
             trailing: PopupMenuButton<String>(
-                tooltip: 'Manage ${p.name}',
+                tooltip: strings.manage(projectName(p)),
                 onSelected: (s) {
                   if (!wide) Navigator.pop(context);
                   if (s == 'add') {
@@ -302,13 +329,12 @@ class _WorkspaceState extends State<Workspace> {
                   }
                 },
                 itemBuilder: (_) => [
-                      const PopupMenuItem(
-                          value: 'add', child: Text('Add sub-project')),
-                      const PopupMenuItem(
-                          value: 'vcs', child: Text('VCS / Repos')),
+                      PopupMenuItem(
+                          value: 'add', child: Text(strings.addProject)),
+                      PopupMenuItem(value: 'vcs', child: Text(strings.repos)),
                       if (depth > 0)
-                        const PopupMenuItem(
-                            value: 'delete', child: Text('Delete'))
+                        PopupMenuItem(
+                            value: 'delete', child: Text(strings.delete))
                     ])));
     for (final child in p.subprojects) {
       yield* nodes(child, wide, depth + 1);
@@ -318,9 +344,9 @@ class _WorkspaceState extends State<Workspace> {
   Widget projects(bool wide) => SafeArea(
           child: ListView(children: [
         ListTile(
-            title: const Text('Projects'),
+            title: Text(strings.projects),
             trailing: IconButton(
-                tooltip: 'New sub-project',
+                tooltip: strings.newProject,
                 onPressed: () {
                   if (!wide) Navigator.pop(context);
                   create(current);
@@ -343,12 +369,17 @@ class _WorkspaceState extends State<Workspace> {
                       save();
                     }),
             icon: const Icon(Icons.add),
-            label: const Text('Add asset')),
+            label: Text(strings.addAsset)),
         for (final a in current.assets)
           Card(
               child: ExpansionTile(
                   title: Text(a.name),
-                  subtitle: Text('${a.type} · ${a.mime} · ${a.bytes}'),
+                  subtitle: Text('${switch (a.type) {
+                    'audio' => strings.audio,
+                    'image' => strings.image,
+                    'video' => strings.video,
+                    _ => strings.file
+                  }} · ${a.mime} · ${a.bytes}'),
                   children: [
                 SelectableText(a.path),
                 TextButton(
@@ -362,52 +393,89 @@ class _WorkspaceState extends State<Workspace> {
                                 save();
                               }
                             }),
-                    child: const Text('Remove'))
+                    child: Text(strings.remove))
               ]))
       ]);
   Widget notifications() => ListView(children: [
         TextButton(
-            onPressed: () => inbox.read(), child: const Text('Mark all read')),
-        if (inbox.items.isEmpty) const Center(child: Text('No notifications')),
+            onPressed: () => inbox.read(), child: Text(strings.markRead)),
+        if (inbox.items.isEmpty) Center(child: Text(strings.noNotifications)),
         for (final n in inbox.items)
           ListTile(
               leading: pill(n.count, const Icon(Icons.notifications_outlined)),
               title: Text(n.title),
-              subtitle: Text(n.body),
+              subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(n.body),
+                    if (n.sentTime case final time?)
+                      Text(formatDateTime(time, strings.localeName)),
+                  ]),
               onTap: () => inbox.open(n))
       ]);
   Widget settings() => ListView(padding: const EdgeInsets.all(16), children: [
         ListTile(
-            title: Text(api?.origin ?? 'Demo / Offline'),
-            subtitle: const Text('Switch server'),
+            title: Text(api?.origin ?? strings.offline),
+            subtitle: Text(strings.switchServer),
             onTap: busy ? null : widget.switchServer),
+        DropdownButtonFormField<String>(
+            decoration: InputDecoration(labelText: strings.language),
+            isExpanded: true,
+            key: ValueKey(widget.locales.preference),
+            initialValue: widget.locales.preference ?? 'system',
+            items: [
+              DropdownMenuItem(
+                  value: 'system', child: Text(strings.systemDefault)),
+              DropdownMenuItem(value: 'en', child: Text(strings.english)),
+              DropdownMenuItem(value: 'es', child: Text(strings.spanish)),
+            ],
+            onChanged: widget.locales.select),
         ListTile(
-            title: const Text('Appearance'),
+            title: Text(strings.appearance),
             trailing: DropdownButton<ThemeMode>(
                 value: widget.theme,
                 items: [
                   for (final t in ThemeMode.values)
-                    DropdownMenuItem(value: t, child: Text(t.name))
+                    DropdownMenuItem(
+                        value: t,
+                        child: Text([
+                          strings.systemTheme,
+                          strings.lightTheme,
+                          strings.darkTheme
+                        ][t.index]))
                 ],
                 onChanged: (t) => widget.changeTheme(t!))),
         SwitchListTile(
-            title: const Text('Push notifications'),
+            title: Text(strings.pushNotifications),
             subtitle: Text(api == null
-                ? 'Connect a server to enable push'
-                : inbox.permission.name),
+                ? strings.connectPush
+                : [
+                    strings.pendingPermission,
+                    strings.granted,
+                    strings.denied
+                  ][inbox.permission.index]),
             value: inbox.enabled,
             onChanged: api == null || busy
                 ? null
                 : (on) =>
                     run(() => on ? inbox.enable(api!) : inbox.disable(api!)))
       ]);
+  String speed(Model model) => switch (model.speed) {
+        'fast' => strings.fast,
+        'deep' => strings.deep,
+        _ => strings.standard
+      };
+  String details(Selection item) =>
+      '${item.model.family} · ${speed(item.model)} · ${item.auto ? strings.automatic : strings.manual}';
+  String label(Selection item) => '${item.model.id} · ${details(item)}';
+
   Widget picker(bool audio) {
     final selected = audio ? speaker : selection;
     return ListTile(
         dense: true,
         leading: Icon(audio ? Icons.graphic_eq : Icons.auto_awesome_outlined),
         title: Text(selected.model.id),
-        subtitle: Text(selected.details),
+        subtitle: Text(details(selected)),
         trailing: const Icon(Icons.expand_more),
         onTap: live
             ? null
@@ -420,10 +488,10 @@ class _WorkspaceState extends State<Workspace> {
                         ...(audio ? voices : models)
                       ])
                         ListTile(
-                            title: Text(m?.id ?? 'auto'),
+                            title: Text(m?.id ?? strings.automatic),
                             subtitle: Text(m == null
-                                ? resolve(flow, voice: audio).label
-                                : '${m.family} · ${m.speed}'),
+                                ? label(resolve(flow, voice: audio))
+                                : '${m.family} · ${speed(m)}'),
                             selected: m == (audio ? voice : manual),
                             onTap: () {
                               setState(() {
@@ -444,9 +512,9 @@ class _WorkspaceState extends State<Workspace> {
         'model': selection.model.id,
         if (flow == FlowMode.voice) 'voice': speaker.model.id
       };
-  String get metadata =>
-      selection.label + (flow == FlowMode.voice ? '\n${speaker.label}' : '');
-  List<(String, String)> get messages =>
+  List<Selection> get metadata =>
+      [selection, if (flow == FlowMode.voice) speaker];
+  List<(String, List<Selection>)> get messages =>
       history.putIfAbsent((active, flow), () => []);
   Future<void> send() async {
     final text = draft.text.trim();
@@ -493,7 +561,11 @@ class _WorkspaceState extends State<Workspace> {
                   label: pill(
                       inbox.unread(
                           project: active, tab: PageTab.workspace, flow: f),
-                      Text(['Chat', 'Code', 'Voice'][f.index])),
+                      Text([
+                        strings.chat,
+                        strings.code,
+                        strings.voice
+                      ][f.index])),
                   selected: f == flow,
                   onSelected: (_) => setState(() {
                         if (flow != f) {
@@ -510,7 +582,7 @@ class _WorkspaceState extends State<Workspace> {
               FilledButton(
                   onPressed:
                       busy ? null : () => live ? setState(stop) : run(start),
-                  child: Text(live ? 'Stop' : 'Start')),
+                  child: Text(live ? strings.stop : strings.start)),
               TextButton(
                   onPressed: live
                       ? () => setState(() {
@@ -518,9 +590,9 @@ class _WorkspaceState extends State<Workspace> {
                             session?.muted = muted;
                           })
                       : null,
-                  child: Text(muted ? 'Unmute' : 'Mute'))
+                  child: Text(muted ? strings.unmute : strings.mute))
             ]),
-            Text(api == null ? 'Live transcript · Demo' : 'Live transcript')
+            Text(api == null ? strings.demoTranscript : strings.transcript)
           ],
         ]);
         final log = ListView.builder(
@@ -534,7 +606,7 @@ class _WorkspaceState extends State<Workspace> {
                           style: flow == FlowMode.code
                               ? const TextStyle(fontFamily: 'monospace')
                               : null),
-                      subtitle: Text(entry.$2)));
+                      subtitle: Text(entry.$2.map(label).join('\n'))));
             });
         final composer = Padding(
             padding: const EdgeInsets.all(12),
@@ -544,10 +616,10 @@ class _WorkspaceState extends State<Workspace> {
                 maxLines: 3,
                 decoration: InputDecoration(
                     hintText: audio
-                        ? 'Add demo transcript'
-                        : 'Message ${current.name}',
+                        ? strings.addTranscript
+                        : strings.message(projectName(current)),
                     suffixIcon: IconButton(
-                        tooltip: 'Send',
+                        tooltip: strings.send,
                         icon: const Icon(Icons.arrow_upward),
                         onPressed: busy ? null : () => run(send)))));
         final compact = size.maxHeight < (audio ? 430 : 280) ||
@@ -567,7 +639,13 @@ class _WorkspaceState extends State<Workspace> {
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 840;
-    const labels = ['Workspace', 'Assets', 'VCS', 'Notifications', 'Settings'];
+    final labels = [
+      strings.workspace,
+      strings.assets,
+      strings.vcs,
+      strings.notifications,
+      strings.settings
+    ];
     const icons = [
       Icons.forum_outlined,
       Icons.attach_file,
@@ -577,10 +655,10 @@ class _WorkspaceState extends State<Workspace> {
     ];
     return Scaffold(
         drawer: wide ? null : Drawer(child: projects(false)),
-        appBar: AppBar(title: Text(current.name), actions: [
-          if (api == null) const Text('Demo'),
+        appBar: AppBar(title: Text(projectName(current)), actions: [
+          if (api == null) Text(strings.demo),
           IconButton(
-              tooltip: 'Inbox',
+              tooltip: strings.inbox,
               onPressed: () => setState(() {
                     stop();
                     tab = PageTab.notifications;
@@ -598,7 +676,13 @@ class _WorkspaceState extends State<Workspace> {
             if (busy) const LinearProgressIndicator(),
             if (error != null)
               ListTile(
-                  title: Text(error!),
+                  title: Text(switch (error) {
+                    StateError(message: 'Microphone access required') =>
+                      strings.microphone,
+                    StateError(message: 'Push token unavailable') =>
+                      strings.pushError,
+                    _ => strings.requestFailed
+                  }),
                   trailing: IconButton(
                       onPressed: () => setState(() => error = null),
                       icon: const Icon(Icons.close))),
@@ -607,7 +691,7 @@ class _WorkspaceState extends State<Workspace> {
               PageTab.workspace => workspace(),
               PageTab.assets => assets(),
               PageTab.vcs => SourceView(
-                  key: ValueKey((active, current.binding)),
+                  key: ValueKey((active, current.binding, strings.localeName)),
                   worker: api,
                   binding: current.binding,
                   onBind: (binding) {

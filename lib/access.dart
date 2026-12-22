@@ -2,11 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'domain.dart';
+import 'l10n/app_localizations.dart';
 import 'server.dart';
 
 class Access extends StatefulWidget {
   const Access(this.servers, this.connect,
-      {super.key, this.worker, this.login, this.factory = Worker.new});
+      {super.key,
+      this.worker,
+      this.login,
+      this.onAccount,
+      this.factory = Worker.new});
+  final ValueChanged<Json>? onAccount;
   final Servers servers;
   final Worker? worker;
   final Worker Function(String) factory;
@@ -17,6 +23,7 @@ class Access extends StatefulWidget {
 }
 
 class _AccessState extends State<Access> {
+  AppLocalizations get strings => AppLocalizations.of(context)!;
   late final host = TextEditingController(text: widget.servers.active);
   String token = '', email = '', password = '', code = '', method = 'totp';
   Json? challenge;
@@ -36,10 +43,11 @@ class _AccessState extends State<Access> {
     try {
       await action();
     } on FormatException catch (e) {
-      status = e.message;
-    } catch (_) {
+      if (!mounted) return;
       status =
-          'Could not complete request. Check your connection and credentials.';
+          e.message == invalidHostMessage ? strings.invalidHost : e.message;
+    } catch (_) {
+      if (mounted) status = strings.accessFailed;
     }
     if (mounted) {
       setState(() {
@@ -51,10 +59,11 @@ class _AccessState extends State<Access> {
   Future<void> test(bool save) async {
     final url = normalize(host.text);
     host.text = url;
-    final api = widget.factory(url);
+    final api = widget.factory(url)..language = strings.localeName;
     try {
       final ok = await api.healthy();
-      status = ok ? 'Server healthy' : 'Health check failed';
+      if (!mounted) return;
+      status = ok ? strings.serverHealthy : strings.healthFailed;
       if (ok && save) await widget.connect(url);
     } finally {
       api.client.close();
@@ -78,14 +87,17 @@ class _AccessState extends State<Access> {
           });
     final session = response['token'] ?? response['sessionToken'];
     if (session is String && session.isNotEmpty) {
+      if (!mounted) return;
+      widget.onAccount?.call(response);
       widget.login!(session);
       return;
     }
+    if (!mounted) return;
     final methods = (response['methods'] as List?)
         ?.whereType<String>()
         .where(['totp', 'webauthn', 'passkey'].contains);
     if (methods == null || methods.isEmpty) {
-      throw const FormatException('No supported sign-in method');
+      throw FormatException(strings.unsupportedLogin);
     }
     challenge = {...response, 'methods': methods.toList()};
     method = methods.first;
@@ -108,24 +120,24 @@ class _AccessState extends State<Access> {
                       Icon(Icons.graphic_eq_rounded,
                           size: 46,
                           color: Theme.of(context).colorScheme.primary),
-                      Text('Blasto Vibe',
+                      Text(strings.appName,
                           textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.headlineMedium),
                       if (!login) ...[
-                        const Text('Connect your Cloudflare workspace',
+                        Text(strings.connectWorkspace,
                             textAlign: TextAlign.center),
                         TextField(
                             controller: host,
                             keyboardType: TextInputType.url,
                             autocorrect: false,
-                            decoration: const InputDecoration(
-                                labelText: 'Cloudflare URL',
-                                hintText: 'https://vibe.blasto.dev')),
-                        button('Connect', () => test(true)),
+                            decoration: InputDecoration(
+                                labelText: strings.urlLabel,
+                                hintText: strings.urlHint)),
+                        button(strings.connect, () => test(true)),
                         OutlinedButton(
                             onPressed:
                                 busy ? null : () => run(() => test(false)),
-                            child: const Text('Test connection')),
+                            child: Text(strings.testConnection)),
                         for (final url in widget.servers.saved)
                           ListTile(
                               title: Text(url),
@@ -142,9 +154,9 @@ class _AccessState extends State<Access> {
                         TextField(
                             obscureText: true,
                             onChanged: (v) => token = v,
-                            decoration: const InputDecoration(
-                                labelText: 'Bearer or session token')),
-                        button('Use token', () async {
+                            decoration:
+                                InputDecoration(labelText: strings.tokenLabel)),
+                        button(strings.useToken, () async {
                           final value = token
                               .trim()
                               .replaceFirst(
@@ -152,7 +164,7 @@ class _AccessState extends State<Access> {
                                   '')
                               .trim();
                           if (value.isEmpty) {
-                            throw const FormatException('Enter a token');
+                            throw FormatException(strings.enterToken);
                           }
                           widget.login!(value);
                         }),
@@ -161,13 +173,13 @@ class _AccessState extends State<Access> {
                             keyboardType: TextInputType.emailAddress,
                             onChanged: (v) => email = v,
                             decoration:
-                                const InputDecoration(labelText: 'Email')),
+                                InputDecoration(labelText: strings.email)),
                         TextField(
                             obscureText: true,
                             onChanged: (v) => password = v,
                             decoration:
-                                const InputDecoration(labelText: 'Password')),
-                        button('Sign in', authenticate),
+                                InputDecoration(labelText: strings.password)),
+                        button(strings.signIn, authenticate),
                         for (final provider in ['Cloudflare Access', 'GitHub'])
                           OutlinedButton(
                               onPressed: busy
@@ -180,17 +192,16 @@ class _AccessState extends State<Access> {
                                                 .externalApplication)) {
                                           throw StateError('Browser');
                                         }
-                                        status =
-                                            'Paste the session token returned by your server.';
+                                        status = strings.pasteToken;
                                       }),
                               child: Text(provider)),
                       ] else ...[
-                        const Text('Two-factor authentication'),
+                        Text(strings.twoFactor),
                         for (final m in challenge!['methods'])
                           ChoiceChip(
                               label: Text(m == 'totp'
-                                  ? 'Authenticator app'
-                                  : 'Passkey / security key'),
+                                  ? strings.authenticator
+                                  : strings.passkey),
                               selected: method == m,
                               onSelected: (_) => setState(() => method = m)),
                         if (method == 'totp')
@@ -201,12 +212,14 @@ class _AccessState extends State<Access> {
                               inputFormatters: [
                                 FilteringTextInputFormatter.digitsOnly
                               ],
-                              decoration: const InputDecoration(
-                                  labelText: 'Current 6-digit code')),
-                        button(method == 'totp' ? 'Verify' : 'Use passkey',
-                            () async {
+                              decoration: InputDecoration(
+                                  labelText: strings.currentCode)),
+                        button(
+                            method == 'totp'
+                                ? strings.verify
+                                : strings.usePasskey, () async {
                           if (method == 'totp' && code.length != 6) {
-                            throw const FormatException('Enter six digits');
+                            throw FormatException(strings.sixDigits);
                           }
                           await authenticate();
                         }),
@@ -215,7 +228,7 @@ class _AccessState extends State<Access> {
                                   challenge = null;
                                   password = email = code = token = '';
                                 }),
-                            child: const Text('Back')),
+                            child: Text(strings.back)),
                       ],
                       if (busy) const LinearProgressIndicator(),
                       if (status.isNotEmpty) Text(status),
@@ -224,12 +237,12 @@ class _AccessState extends State<Access> {
                             onPressed: busy
                                 ? null
                                 : () => run(() => widget.connect('')),
-                            child: const Text('Switch server')),
+                            child: Text(strings.switchServer)),
                       TextButton(
                           onPressed: busy
                               ? null
                               : () => run(() => widget.connect(null)),
-                          child: const Text('Demo / Offline')),
+                          child: Text(strings.offline)),
                     ]))));
   }
 }

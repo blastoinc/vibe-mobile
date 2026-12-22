@@ -1,3 +1,4 @@
+import 'package:vibe_app/l10n/app_localizations.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -123,6 +124,8 @@ void main() {
   testWidgets('review, cancel and explicitly confirm a squash merge',
       (t) async {
     await t.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
             body: SourceView(
                 worker: worker,
