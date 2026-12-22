@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'access.dart';
 import 'domain.dart';
+import 'project_panel.dart';
+import 'shared.dart';
 import 'server.dart';
 import 'setup_email.dart';
 import 'voice.dart';
@@ -10,9 +12,9 @@ import 'push.dart';
 
 ThemeData palette(bool dark) {
   final bg = Color(dark ? 0xff1f1e1d : 0xfff7f6f2);
-  final card = Color(dark ? 0xff292725 : 0xffffffff);
+  final card = Color(dark ? 0xff282725 : 0xfffffefa);
   final ink = Color(dark ? 0xfff7f6f2 : 0xff1f1e1d);
-  final accent = Color(dark ? 0xffd46b48 : 0xffad4828);
+  final accent = Color(dark ? 0xfff29a75 : 0xffad4828);
   final line = Color(dark ? 0xff3b3835 : 0xffe4e1d8);
   final colors = ColorScheme.fromSeed(
           seedColor: accent,
@@ -103,7 +105,10 @@ class _VibeAppState extends State<VibeApp> {
                           ? null
                           : (token) {
                               setState(() => worker = Worker(worker!.origin,
-                                  client: worker!.client, token: token));
+                                  client: worker!.client,
+                                  userId: worker!.userId,
+                                  workspaceId: worker!.workspaceId,
+                                  token: token));
                             })));
         }
         return Workspace(
@@ -141,6 +146,18 @@ class _WorkspaceState extends State<Workspace> {
   Worker? get api => widget.worker;
   String get storage => 'tree:${inbox.scope}';
   late Project root;
+  final demoNotes = <String, List<SharedContextEntry>>{};
+  RemoteStorageConfig demoConfig = const RemoteStorageConfig();
+
+  void openDetails(String title, Widget body) {
+    Navigator.push<void>(
+        context,
+        MaterialPageRoute(
+            builder: (_) => Scaffold(
+                appBar: AppBar(title: Text(title)),
+                body: SafeArea(child: body))));
+  }
+
   String active = 'root';
   Project get current => root.find(active);
   PageTab tab = PageTab.workspace;
@@ -295,6 +312,8 @@ class _WorkspaceState extends State<Workspace> {
                   if (!wide) Navigator.pop(context);
                   if (s == 'add') {
                     create(p);
+                  } else if (s == 'sharing' || s == 'activity') {
+                    openPanel(ProjectPanel.values.byName(s), p);
                   } else if (s == 'vcs') {
                     select(p);
                     setState(() => tab = PageTab.vcs);
@@ -307,6 +326,12 @@ class _WorkspaceState extends State<Workspace> {
                           value: 'add', child: Text('Add sub-project')),
                       const PopupMenuItem(
                           value: 'vcs', child: Text('VCS / Repos')),
+                      if (api != null) ...[
+                        const PopupMenuItem(
+                            value: 'sharing', child: Text('Project sharing')),
+                        const PopupMenuItem(
+                            value: 'activity', child: Text('Activity'))
+                      ],
                       if (depth > 0)
                         const PopupMenuItem(
                             value: 'delete', child: Text('Delete'))
@@ -314,6 +339,14 @@ class _WorkspaceState extends State<Workspace> {
     for (final child in p.subprojects) {
       yield* nodes(child, wide, depth + 1);
     }
+  }
+
+  void openPanel(ProjectPanel panel, [Project? project]) {
+    Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+            builder: (_) => ProjectPanelView(api!, panel,
+                projectId: project?.id ?? '', name: project?.name ?? '')));
   }
 
   Widget projects(bool wide) => SafeArea(
@@ -327,6 +360,14 @@ class _WorkspaceState extends State<Workspace> {
                   create(current);
                 },
                 icon: const Icon(Icons.create_new_folder_outlined))),
+        if (api != null)
+          ListTile(
+              leading: const Icon(Icons.people_outline),
+              title: const Text('Shared with me'),
+              onTap: () {
+                if (!wide) Navigator.pop(context);
+                openPanel(ProjectPanel.shared);
+              }),
         ...nodes(root, wide)
       ]));
   Widget assets() => ListView(padding: const EdgeInsets.all(16), children: [
@@ -391,6 +432,11 @@ class _WorkspaceState extends State<Workspace> {
                     DropdownMenuItem(value: t, child: Text(t.name))
                 ],
                 onChanged: (t) => widget.changeTheme(t!))),
+        ListTile(
+            title: const Text(storageTitle),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => openDetails(storageTitle,
+                StorageView(api, demoConfig, (config) => demoConfig = config))),
         SwitchListTile(
             title: const Text('Push notifications'),
             subtitle: Text(api == null
@@ -590,7 +636,20 @@ class _WorkspaceState extends State<Workspace> {
     return Scaffold(
         drawer: wide ? null : Drawer(child: projects(false)),
         appBar: AppBar(title: Text(current.name), actions: [
-          if (api == null) const Text('Demo'),
+          if (api == null)
+            const Text('Demo')
+          else
+            IconButton(
+                tooltip: 'Activity',
+                onPressed: () => openPanel(ProjectPanel.activity, current),
+                icon: const Icon(Icons.history)),
+          TextButton.icon(
+              onPressed: () => openDetails(
+                  current.name,
+                  ContextView(
+                      api, current, demoNotes.putIfAbsent(active, () => []))),
+              icon: const Icon(Icons.hub_outlined),
+              label: const Text('Context')),
           IconButton(
               tooltip: 'Inbox',
               onPressed: () => setState(() {
