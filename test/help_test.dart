@@ -30,6 +30,8 @@ void main() {
       }
     }
     expect(searchDocs(frozenDocs(es), 'sincronizacion').first.id, 'apps');
+    expect(offlineAnswer(es, 'proveedor').content,
+        contains('Verifique su correo en Blasto Vibe.'));
     expect(searchDocs(frozenDocs(en), 'pull request').first.id, 'git');
     expect(HelpMessage('x' * 4001).content.length, helpLimit);
   });
