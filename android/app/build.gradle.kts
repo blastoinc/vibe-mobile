@@ -18,6 +18,10 @@ android {
 
     defaultConfig {
         applicationId = "dev.blasto.vibe_app"
+        // Enable projection only for a category approved for this build.
+        val category = providers.gradleProperty("blastoCarCategory").orNull
+        manifestPlaceholders["carEnabled"] = (!category.isNullOrBlank()).toString()
+        manifestPlaceholders["carCategory"] = category ?: "dev.blasto.vibe_app.UNCONFIGURED"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -54,4 +58,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    implementation("androidx.car.app:app:1.8.0")
 }

@@ -1,0 +1,3 @@
+"NSMicrophoneUsageDescription" = "Send microphone audio during a voice conversation.";
+"NSSpeechRecognitionUsageDescription" = "Recognize spoken commands and app ideas.";
+"NSSiriUsageDescription" = "Ask Siri about projects and capture ideas in Blasto Vibe.";

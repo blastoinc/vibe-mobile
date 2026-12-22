@@ -48,9 +48,19 @@ Use only: Blasto, Blasto Core, Blasto Vibe, Blasto Bots, Blasto Inc, blastoinc, 
 - Never run Playwright or browser smoke tests locally; rely on GitHub Actions CI.
 - Work on a separate branch and open a ready-for-review PR. Never push directly to `main`.
 
+## Voice and car integrations
+
+Keep phone, Apple CarPlay, Siri AppIntents and Android Auto commands in parity.
+Every change must support English (en) and Spanish (es) prompts, templates,
+shortcut phrases and Voice & Car Mode controls. Keep speech within two short
+sentences and 220 characters, preserve offline behavior and test both locales.
+Update spec/service.json, docs/CAR_VOICE.md and test/car_voice_test.dart together.
+Preserve the badge channel and authenticated workspace boundary. Leave Flutter
+analysis and tests to GitHub Actions. Validate native integrations on signed builds.
+
 ## Blasto Vibe localization
 
 - Follow spec/i18n.json for every PR. Put all UI copy in both lib/l10n/app_en.arb and app_es.arb. Use generated AppLocalizations and maintain 100% key and placeholder parity with non-empty values.
 - Use lib/core/i18n/date_time_format.dart with the active locale for all displayed dates and times. Never hardcode English formats, calendar names, AM/PM or ISO timestamps in UI.
 - Preserve System Default, English and Español, device and weighted Accept-Language negotiation, and English fallback. Keep locale and preferred_language optional and additive.
-- Run flutter gen-l10n, flutter analyze and flutter test. The i18n parity and date checks in test/i18n_test.dart must pass.
+- GitHub Actions runs flutter gen-l10n, flutter analyze and flutter test. The i18n parity and date checks in test/i18n_test.dart must pass.

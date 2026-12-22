@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import 'access.dart';
+import 'car_voice.dart';
 import 'context.dart';
 import 'core/i18n/date_time_format.dart';
 import 'core/i18n/locale_controller.dart';
@@ -177,6 +178,7 @@ class _WorkspaceState extends State<Workspace> {
   Worker? get api => widget.worker;
   String get storage => 'tree:${inbox.scope}';
   late Project root;
+  late final CarVoiceController car;
   final demoNotes = <String, List<SharedContextEntry>>{};
   RemoteStorageConfig demoConfig = const RemoteStorageConfig();
 
@@ -211,6 +213,11 @@ class _WorkspaceState extends State<Workspace> {
     final saved = inbox.prefs.getString(storage);
     root =
         saved == null ? Project('root', '') : Project.read(jsonDecode(saved));
+    car = CarVoiceController(inbox.prefs, () => current,
+        worker: api,
+        scope: inbox.scope,
+        locales: widget.locales,
+        microphoneBusy: () => session != null);
     inbox.addListener(refresh);
     route();
   }
@@ -238,6 +245,7 @@ class _WorkspaceState extends State<Workspace> {
   void save() => inbox.prefs.setString(storage, jsonEncode(root));
   @override
   void dispose() {
+    car.dispose();
     inbox.removeListener(refresh);
     stop();
     draft.dispose();
@@ -533,6 +541,11 @@ class _WorkspaceState extends State<Workspace> {
                 ],
                 onChanged: (t) => widget.changeTheme(t!))),
         ListTile(
+            leading: const Icon(Icons.directions_car_outlined),
+            title: Text(strings.carTitle),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => CarVoiceModeScreen(car)))),
+        ListTile(
             title: const Text(storageTitle),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => openDetails(storageTitle,
@@ -667,6 +680,9 @@ class _WorkspaceState extends State<Workspace> {
     if (api == null) {
       setState(() => live = true);
       return;
+    }
+    if (car.busy) {
+      throw StateError(strings.carActive);
     }
     final connection = session = Conversation();
     final list = messages, details = metadata;

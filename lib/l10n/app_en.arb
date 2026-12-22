@@ -326,5 +326,52 @@
   "testServerConfig": "Test Server Config",
   "newWorksheet": "New worksheet",
   "copyMarkdown": "Copy Markdown",
-  "jumpToSection": "Jump to section"
+  "jumpToSection": "Jump to section",
+  "carActive": "Voice & Car Mode is active.",
+  "carStatus": "Check project status",
+  "carCapture": "Capture new app idea",
+  "carQuestion": "Read next clarifying question",
+  "carSummary": "Read worksheet summary",
+  "carTitle": "Voice & Car Mode",
+  "carSpeak": "Speak a command",
+  "carWait": "Please wait.",
+  "carEndConversation": "End the voice conversation first.",
+  "carUnavailable": "Command unavailable. Check microphone access or try again.",
+  "carIdeaPrompt": "What is your app idea?",
+  "carCaptureFailed": "Could not capture the idea. Please try again.",
+  "carInstructions": "Reply in English in at most two short sentences.",
+  "carOffline": "Offline.",
+  "carAssetCount": "{name} has {count} assets",
+  "@carAssetCount": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "carSaved": "Idea saved on this device",
+  "carSampleQuestion": "Who will use the app?",
+  "carNoIdea": "No local idea yet",
+  "carIdeaSummary": "Latest idea: {idea}",
+  "@carIdeaSummary": {
+    "placeholders": {
+      "idea": {
+        "type": "String"
+      }
+    }
+  },
+  "carBridgeUnavailable": "Bridge unavailable",
+  "carLanguage": "Voice language",
+  "carEnglish": "English",
+  "carSpanish": "Spanish",
+  "carAutoRead": "Auto-read replies",
+  "carReady": "Ready",
+  "carListening": "Listening",
+  "carThinking": "Thinking",
+  "carSpeaking": "Speaking",
+  "carError": "Voice error",
+  "carLatestIdea": "Latest idea"
 }

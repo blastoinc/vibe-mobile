@@ -4,6 +4,28 @@
   "service": "vibe-app",
   "repo": "blastoinc/vibe-app",
   "revision": 1,
+  "spec": "Blasto v5",
+  "owner": "Blasto Inc",
+  "repository": "blastoinc/vibe-app",
+  "carVoice": {
+    "channel": "dev.blasto.vibe_app/car_voice",
+    "requiresActiveWorkspace": true,
+    "requiredSurfaces": ["phone", "carPlay", "siri", "androidAuto"],
+    "requiredLocales": ["en", "es"],
+    "commands": {
+      "status": ["Check project status", "Estado del proyecto"],
+      "capture": ["Capture new app idea", "Capturar nueva idea"],
+      "question": ["Read next clarifying question", "Leer siguiente pregunta"],
+      "summary": ["Read worksheet summary", "Leer resumen de hoja de trabajo"]
+    },
+    "inbound": ["getTemplates", "voiceCommand"],
+    "outbound": ["templates", "listen", "speak", "disconnect"],
+    "states": ["idle", "listening", "thinking", "speaking", "error"],
+    "maxCharacters": 220,
+    "maxSentences": 2,
+    "worker": "POST /api/chat",
+    "offline": "Local project and latest idea, sample question"
+  },
   "purpose": "Blasto Vibe for iOS and Android: a thin Flutter client that delegates durable storage, source control credentials and AI execution to the Blasto Vibe Worker API.",
   "runtime": ["flutter", "dart", "ios", "android"],
   "compatibility": {
