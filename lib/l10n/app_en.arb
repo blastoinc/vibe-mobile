@@ -1,0 +1,377 @@
+{
+  "@@locale": "en",
+  "projectSharing": "Project sharing",
+  "activity": "Activity",
+  "projectContext": "Context",
+  "forgotPassword": "Forgot password",
+  "resetPassword": "Reset password",
+  "verifyEmail": "Verify email",
+  "sharedWithMe": "Shared with me",
+  "ideaGenerator": "Vibe Idea Generator",
+  "planningWorksheets": "Planning worksheets",
+  "learnedContext": "System-wide learned context",
+  "appName": "Blasto Vibe",
+  "connectWorkspace": "Connect your Cloudflare workspace",
+  "urlLabel": "Cloudflare URL",
+  "urlHint": "https://vibe.blasto.dev",
+  "connect": "Connect",
+  "testConnection": "Test connection",
+  "serverHealthy": "Server healthy",
+  "healthFailed": "Health check failed",
+  "accessFailed": "Could not complete request. Check your connection and credentials.",
+  "invalidHost": "Enter a valid HTTPS host, such as vibe.blasto.dev",
+  "unsupportedLogin": "No supported sign-in method",
+  "tokenLabel": "Bearer or session token",
+  "useToken": "Use token",
+  "enterToken": "Enter a token",
+  "email": "Email",
+  "password": "Password",
+  "signIn": "Sign in",
+  "pasteToken": "Paste the session token returned by your server.",
+  "twoFactor": "Two-factor authentication",
+  "authenticator": "Authenticator app",
+  "passkey": "Passkey / security key",
+  "currentCode": "Current 6-digit code",
+  "verify": "Verify",
+  "usePasskey": "Use passkey",
+  "sixDigits": "Enter six digits",
+  "back": "Back",
+  "emailPreferencesTitle": "Email notification preferences",
+  "emailAdminTitle": "Cloudflare Email · Admin",
+  "guidedSetup": "Guided setup",
+  "switchServer": "Switch server",
+  "offline": "Demo / Offline",
+  "newProject": "New sub-project",
+  "name": "Name",
+  "cancel": "Cancel",
+  "create": "Create",
+  "deletePrompt": "Delete {project}?",
+  "@deletePrompt": {
+    "placeholders": {
+      "project": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteWarning": "Includes nested projects and local asset references.",
+  "delete": "Delete",
+  "manage": "Manage {project}",
+  "@manage": {
+    "placeholders": {
+      "project": {
+        "type": "String"
+      }
+    }
+  },
+  "addProject": "Add sub-project",
+  "repos": "VCS / Repos",
+  "projects": "Projects",
+  "myProject": "My project",
+  "addAsset": "Add asset",
+  "remove": "Remove",
+  "markRead": "Mark all read",
+  "noNotifications": "No notifications",
+  "appearance": "Appearance",
+  "pushNotifications": "Push notifications",
+  "connectPush": "Connect a server to enable push",
+  "automatic": "auto",
+  "chat": "Chat",
+  "code": "Code",
+  "voice": "Voice",
+  "stop": "Stop",
+  "start": "Start",
+  "unmute": "Unmute",
+  "mute": "Mute",
+  "demoTranscript": "Live transcript · Demo",
+  "transcript": "Live transcript",
+  "addTranscript": "Add demo transcript",
+  "message": "Message {project}",
+  "@message": {
+    "placeholders": {
+      "project": {
+        "type": "String"
+      }
+    }
+  },
+  "send": "Send",
+  "workspace": "Workspace",
+  "assets": "Assets",
+  "vcs": "VCS",
+  "notifications": "Notifications",
+  "settings": "Settings",
+  "demo": "Demo",
+  "inbox": "Inbox",
+  "repository": "Repository",
+  "ownerRepo": "owner/repo",
+  "enterRepo": "Enter owner/repo",
+  "defaultBranch": "Default branch",
+  "enterBranch": "Enter a branch",
+  "save": "Save",
+  "repoError": "Request failed. Check repository status before retrying.",
+  "mergePrompt": "Merge #{number}?",
+  "@mergePrompt": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "mergeMethod": "Merge method",
+  "confirmMerge": "Confirm merge",
+  "reviewTitle": "Review #{number}",
+  "@reviewTitle": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "reviewComment": "Review comment",
+  "enterComment": "Enter a comment",
+  "submit": "Submit",
+  "rerun": "Re-run",
+  "comments": "Comments ({count})",
+  "@comments": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "review": "Review",
+  "merge": "Merge",
+  "connectRepo": "Connect repository",
+  "pullRequests": "Pull requests",
+  "pipelines": "Pipelines / Actions",
+  "refresh": "Refresh",
+  "loadError": "Could not load repository data. Refresh to retry.",
+  "noPulls": "No pull requests",
+  "noPipelines": "No pipelines",
+  "language": "Language",
+  "systemDefault": "System Default",
+  "english": "English",
+  "spanish": "Español",
+  "systemTheme": "system",
+  "lightTheme": "light",
+  "darkTheme": "dark",
+  "pendingPermission": "notDetermined",
+  "granted": "granted",
+  "denied": "denied",
+  "requestFailed": "Request failed. Check the server and device permissions.",
+  "microphone": "Request failed. Microphone access required",
+  "pushError": "Request failed. Push token unavailable",
+  "fast": "fast",
+  "standard": "standard",
+  "deep": "deep",
+  "manual": "manual",
+  "image": "image",
+  "audio": "audio",
+  "video": "video",
+  "file": "file",
+  "checks": "Checks: {status}",
+  "@checks": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "conflicts": "Conflicts",
+  "blocked": "Merge blocked",
+  "mergeOption": "merge",
+  "squash": "squash",
+  "rebase": "rebase",
+  "comment": "Comment",
+  "approve": "Approve",
+  "requestChanges": "Request changes",
+  "buildTest": "Build and test",
+  "preview": "Preview",
+  "navigation": "Improve project navigation",
+  "search": "Add search",
+  "sampleComment": "Sam: Looks good.",
+  "yourReview": "You · {action} {body}",
+  "@yourReview": {
+    "placeholders": {
+      "action": {
+        "type": "String"
+      },
+      "body": {
+        "type": "String"
+      }
+    }
+  },
+  "passed": "passed",
+  "running": "running",
+  "queued": "queued",
+  "open": "open",
+  "draft": "draft",
+  "merged": "merged",
+  "closed": "closed",
+  "failed": "failed",
+  "unknown": "unknown",
+  "pending": "pending",
+  "cancelled": "cancelled",
+  "success": "success",
+  "minutes": "{value}m",
+  "@minutes": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "seconds": "{value}s",
+  "@seconds": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "hours": "{value}h",
+  "@hours": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "ago": "{elapsed} ago",
+  "@ago": {
+    "placeholders": {
+      "elapsed": {
+        "type": "String"
+      }
+    }
+  },
+  "inTime": "in {elapsed}",
+  "@inTime": {
+    "placeholders": {
+      "elapsed": {
+        "type": "String"
+      }
+    }
+  },
+  "days": "{value}d",
+  "@days": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "peerUrls": "Peer URLs",
+  "blastoService": "Blasto {service}",
+  "@blastoService": {
+    "placeholders": {
+      "service": {
+        "type": "String"
+      }
+    }
+  },
+  "allCategories": "All categories",
+  "content": "Content",
+  "autoLearn": "Auto-learn",
+  "syncNow": "Sync now",
+  "addContext": "Add context",
+  "searchContext": "Search context",
+  "includeForgotten": "Include forgotten",
+  "retry": "Retry",
+  "noMatchingContext": "No matching context",
+  "edit": "Edit",
+  "forget": "Forget",
+  "restore": "Restore",
+  "refinementFeedback": "Refinement feedback",
+  "refine": "Refine",
+  "createVibeProject": "Create Vibe project",
+  "continueAction": "Continue",
+  "generateIdeas": "Generate ideas",
+  "noSharedProjects": "No projects shared with you yet.",
+  "projectOwner": "Owner · {userId}",
+  "@projectOwner": {
+    "placeholders": {
+      "userId": {
+        "type": "String"
+      }
+    }
+  },
+  "emailOrUserId": "Email or user ID",
+  "addCollaborator": "Add collaborator",
+  "noCollaborators": "No collaborators yet.",
+  "removeShare": "Remove share",
+  "markActivity": "Mark activity",
+  "optionalLabel": "Label (optional)",
+  "mark": "Mark",
+  "activityUpdate": "Activity update",
+  "markedOnly": "Marked only",
+  "postUpdate": "Post update",
+  "offlinePreview": "Offline preview",
+  "chooseOption": "Choose an option",
+  "clearSelection": "Clear selection",
+  "useAnswers": "Use answers",
+  "resetWithToken": "Already have a token? Reset password",
+  "dismissWalkthrough": "Dismiss walkthrough",
+  "reopenWalkthrough": "Turn off to reopen the steps.",
+  "securityEmailsAlwaysEnabled": "Security alerts and password resets are always enabled.",
+  "addContextNote": "Add context note",
+  "summary": "Summary",
+  "addNote": "Add note",
+  "noteSyncFailed": "Could not sync note. Refresh before retrying.",
+  "serverProject": "Server project",
+  "linkedBotConversations": "Linked Bot Conversations",
+  "noLinkedConversations": "No linked conversations",
+  "syncedContextTimeline": "Synced Context Timeline",
+  "noContextYet": "No context yet",
+  "remoteConfigNotice": "Remote server configuration only. Use server environment variable names, never secret values. No cloud credentials are stored on this device.",
+  "testServerConfig": "Test Server Config",
+  "newWorksheet": "New worksheet",
+  "copyMarkdown": "Copy Markdown",
+  "jumpToSection": "Jump to section",
+  "carActive": "Voice & Car Mode is active.",
+  "carStatus": "Check project status",
+  "carCapture": "Capture new app idea",
+  "carQuestion": "Read next clarifying question",
+  "carSummary": "Read worksheet summary",
+  "carTitle": "Voice & Car Mode",
+  "carSpeak": "Speak a command",
+  "carWait": "Please wait.",
+  "carEndConversation": "End the voice conversation first.",
+  "carUnavailable": "Command unavailable. Check microphone access or try again.",
+  "carIdeaPrompt": "What is your app idea?",
+  "carCaptureFailed": "Could not capture the idea. Please try again.",
+  "carInstructions": "Reply in English in at most two short sentences.",
+  "carOffline": "Offline.",
+  "carAssetCount": "{name} has {count} assets",
+  "@carAssetCount": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "carSaved": "Idea saved on this device",
+  "carSampleQuestion": "Who will use the app?",
+  "carNoIdea": "No local idea yet",
+  "carIdeaSummary": "Latest idea: {idea}",
+  "@carIdeaSummary": {
+    "placeholders": {
+      "idea": {
+        "type": "String"
+      }
+    }
+  },
+  "carBridgeUnavailable": "Bridge unavailable",
+  "carLanguage": "Voice language",
+  "carEnglish": "English",
+  "carSpanish": "Spanish",
+  "carAutoRead": "Auto-read replies",
+  "carReady": "Ready",
+  "carListening": "Listening",
+  "carThinking": "Thinking",
+  "carSpeaking": "Speaking",
+  "carError": "Voice error",
+  "carLatestIdea": "Latest idea"
+}

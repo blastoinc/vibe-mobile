@@ -1,15 +1,18 @@
 import 'domain.dart';
+import 'l10n/app_localizations.dart';
+import 'l10n/app_localizations_en.dart';
 import 'server.dart';
 
 enum MergeMethod { merge, squash, rebase }
 
 enum ReviewAction {
-  comment('Comment'),
-  approve('Approve'),
-  requestChanges('Request changes');
+  comment,
+  approve,
+  requestChanges;
 
-  const ReviewAction(this.label);
-  final String label;
+  String localized(AppLocalizations strings) =>
+      [strings.comment, strings.approve, strings.requestChanges][index];
+  String get label => localized(AppLocalizationsEn());
 }
 
 class Pipeline {
@@ -40,16 +43,20 @@ class PullRequest {
   final String? base;
   final bool conflicts, mergeable;
   final List<String> comments;
-  String get checkLabel =>
-      'Checks: $checks${summary.isEmpty ? "" : " · $summary"}';
+  String get checkLabel => [
+        AppLocalizationsEn().checks(checks),
+        if (summary.isNotEmpty) summary
+      ].join(' · ');
   bool get ready =>
       status == 'open' && checks == 'passed' && mergeable && !conflicts;
 }
 
 class VcsClient {
-  VcsClient(this.worker, this.binding) {
+  VcsClient(this.worker, this.binding, {AppLocalizations? localization})
+      : strings = localization ?? AppLocalizationsEn() {
     if (!binding.valid) throw ArgumentError('Invalid repository or branch');
   }
+  final AppLocalizations strings;
   final Worker? worker;
   final RepoBinding binding;
   String get path => '/vcs/${binding.provider.name}/repos/${binding.repo}';
@@ -57,7 +64,7 @@ class VcsClient {
   late final _runs = <Json>[
     {
       'id': '1',
-      'name': 'Build and test',
+      'name': strings.buildTest,
       'branch': binding.defaultBranch,
       'commit': '48bc934',
       'status': 'passed',
@@ -65,7 +72,7 @@ class VcsClient {
     },
     {
       'id': '2',
-      'name': 'Preview',
+      'name': strings.preview,
       'branch': 'feature/search',
       'commit': 'a1289cf',
       'status': 'running',
@@ -75,18 +82,18 @@ class VcsClient {
   late final _pulls = <Json>[
     {
       'number': 42,
-      'title': 'Improve project navigation',
+      'title': strings.navigation,
       'branch': 'feature/navigation',
       'status': 'open',
       'checks': 'passed',
       'checksSummary': '3/3',
       'mergeable': true,
       'conflicts': false,
-      'comments': ['Sam: Looks good.']
+      'comments': [strings.sampleComment]
     },
     {
       'number': 43,
-      'title': 'Add search',
+      'title': strings.search,
       'branch': 'feature/search',
       'status': 'draft',
       'checks': 'running',
@@ -126,7 +133,8 @@ class VcsClient {
   Future<void> review(int number, ReviewAction action, String body) async {
     if (worker == null) {
       final pull = _pulls.firstWhere((p) => p['number'] == number);
-      (pull['comments'] ??= <String>[]).add('You · ${action.label} $body');
+      (pull['comments'] ??= <String>[])
+          .add(strings.yourReview(action.localized(strings), body));
       return;
     }
     await worker!.request('$path/pulls/$number/comments',

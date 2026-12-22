@@ -9,6 +9,7 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vibe_app/app.dart';
 import 'package:vibe_app/car_voice.dart';
+import 'package:vibe_app/core/i18n/locale_controller.dart';
 import 'package:vibe_app/domain.dart';
 import 'package:vibe_app/push.dart';
 import 'package:vibe_app/server.dart';
@@ -57,6 +58,24 @@ void main() {
     expect(drivingReply('x' * 220), hasLength(220));
     expect(drivingReply('x' * 221), hasLength(220));
     expect(drivingReply('${'x' * 218}🚗🚗'), '${'x' * 218}…');
+  });
+
+  test('voice follows the app language until explicitly selected', () async {
+    final locales = LocaleController(prefs);
+    addTearDown(locales.dispose);
+    await locales.select('es');
+    final c = CarVoiceController(prefs, () => Project('root', ''),
+        locales: locales);
+    addTearDown(c.dispose);
+    expect(c.templates['locale'], 'es');
+    expect(await c.run('status'), 'Sin conexión. Mi proyecto tiene 0 archivos');
+    await locales.select('en');
+    expect(await c.run('status'), 'Offline. My project has 0 assets');
+    await c.language('es');
+    await locales.select('es');
+    await locales.select('en');
+    expect(c.templates['locale'], 'es');
+    expect(c.title, 'Voz y modo coche');
   });
 
   for (final source in ['carPlay', 'androidAuto', 'siri']) {

@@ -2,20 +2,28 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'core/i18n/locale_controller.dart';
 import 'domain.dart';
+import 'l10n/app_localizations.dart';
 import 'server.dart';
 
 enum CarVoiceState { idle, listening, thinking, speaking, error }
 
 enum CarCommand {
-  status('Check project status', 'Estado del proyecto'),
-  capture('Capture new app idea', 'Capturar nueva idea'),
-  question('Read next clarifying question', 'Leer siguiente pregunta'),
-  summary('Read worksheet summary', 'Leer resumen de hoja de trabajo');
+  status, capture, question, summary;
 
-  const CarCommand(this.en, this.es);
-  final String en, es;
-  String label(String locale) => locale == 'es' ? es : en;
+  String get en => label('en');
+  String get es => label('es');
+
+  String label(String locale) {
+    final strings = lookupAppLocalizations(Locale(locale == 'es' ? 'es' : 'en'));
+    return switch (this) {
+      CarCommand.status => strings.carStatus,
+      CarCommand.capture => strings.carCapture,
+      CarCommand.question => strings.carQuestion,
+      CarCommand.summary => strings.carSummary,
+    };
+  }
 }
 
 String drivingReply(String input) {
@@ -81,11 +89,14 @@ class CarVoiceBridge {
 class CarVoiceController extends ChangeNotifier {
   CarVoiceController(this.prefs, this.project,
       {this.worker,
+      this.locales,
       this.microphoneBusy,
       this.scope = 'demo',
       this.bridge = const CarVoiceBridge()})
-      : locale = prefs.getString('car.locale') == 'es' ? 'es' : 'en',
+      : locale = prefs.getString('car.locale') ?? locales?.language ?? 'en',
         autoRead = prefs.getBool('car.read') ?? true {
+    if (locale != 'es') locale = 'en';
+    locales?.addListener(_followAppLanguage);
     bridge.attach(this);
     refresh();
   }
@@ -93,6 +104,7 @@ class CarVoiceController extends ChangeNotifier {
   final SharedPreferences prefs;
   final Project Function() project;
   final Worker? worker;
+  final LocaleController? locales;
   final bool Function()? microphoneBusy;
   final String scope;
   final CarVoiceBridge bridge;
@@ -103,13 +115,24 @@ class CarVoiceController extends ChangeNotifier {
   CarVoiceState state = CarVoiceState.idle;
   bool _closed = false;
   bool get busy => state != CarVoiceState.idle && state != CarVoiceState.error;
-  String tr(String en, String es) => locale == 'es' ? es : en;
-  String get title => tr('Voice & Car Mode', 'Voz y modo coche');
+  AppLocalizations get strings => lookupAppLocalizations(Locale(locale));
+
+  void _followAppLanguage() {
+    if (_closed || busy || prefs.containsKey('car.locale')) return;
+    final language = locales?.language;
+    if (language == null || locale == language) return;
+    locale = language;
+    reply = '';
+    state = CarVoiceState.idle;
+    refresh();
+  }
+
+  String get title => strings.carTitle;
   String _key(Project p) => 'car.idea:$scope:${p.id}';
   String? get lastIdea => prefs.getString(_key(project()));
   Json get templates => {
         'locale': locale,
-        'listen': tr('Speak a command', 'Di un comando'),
+        'listen': strings.carSpeak,
         'items': [
           for (final action in CarCommand.values)
             {'id': action.name, 'title': action.label(locale)}
@@ -149,10 +172,17 @@ class CarVoiceController extends ChangeNotifier {
   }
 
   Future<String> run(String command, {String? idea, bool siri = false}) async {
-    if (busy || _closed) return tr('Please wait.', 'Espera un momento.');
+    if (busy || _closed) return strings.carWait;
+    try {
+      return await _run(command, idea: idea, siri: siri);
+    } finally {
+      _followAppLanguage();
+    }
+  }
+
+  Future<String> _run(String command, {String? idea, required bool siri}) async {
     if (microphoneBusy?.call() ?? false) {
-      reply = tr('End the voice conversation first.',
-          'Termina primero la conversación de voz.');
+      reply = strings.carEndConversation;
       _set(CarVoiceState.error);
       return reply;
     }
@@ -174,13 +204,11 @@ class CarVoiceController extends ChangeNotifier {
       }
       if (_closed) return '';
       if (action == null) {
-        reply = tr('Command unavailable. Check microphone access or try again.',
-            'Comando no disponible. Revisa el micrófono o inténtalo de nuevo.');
+        reply = strings.carUnavailable;
         _set(CarVoiceState.error);
       } else {
         if (action == CarCommand.capture) {
-          final prompt = tr(
-              'What is your app idea?', '¿Cuál es tu idea de aplicación?');
+          final prompt = strings.carIdeaPrompt;
           idea = idea?.trim() ?? await _listen(prompt);
           if (_closed) return '';
           _set(CarVoiceState.thinking);
@@ -195,8 +223,7 @@ class CarVoiceController extends ChangeNotifier {
             p, action, action == CarCommand.capture ? idea : null);
       }
     } catch (_) {
-      reply = tr('Could not capture the idea. Please try again.',
-          'No se pudo guardar la idea. Inténtalo de nuevo.');
+      reply = strings.carCaptureFailed;
       _set(CarVoiceState.error);
     }
     if (_closed) return '';
@@ -217,8 +244,7 @@ class CarVoiceController extends ChangeNotifier {
     final api = worker;
     if (api != null) {
       try {
-        final prompt = tr('Reply in English in at most two short sentences.',
-            'Responde en español con dos frases cortas como máximo.');
+        final prompt = strings.carInstructions;
         final result = await api.request('/chat', data: {
           'projectId': p.id,
           'flow': 'chat',
@@ -231,16 +257,18 @@ class CarVoiceController extends ChangeNotifier {
         // Keep local capture available even if the Worker cannot respond.
       }
     }
-    final prefix = tr('Offline.', 'Sin conexión.');
+    final prefix = strings.carOffline;
     final saved = prefs.getString(_key(p));
+    final name = p.id == 'root' && (p.name.isEmpty || p.name == 'My project')
+        ? strings.myProject
+        : p.name;
     final local = switch (action) {
-      CarCommand.status => tr('${p.name} has ${p.assets.length} assets',
-          '${p.name} tiene ${p.assets.length} archivos'),
-      CarCommand.capture => tr('Idea saved on this device', 'Idea guardada en este dispositivo'),
-      CarCommand.question => tr('Who will use the app?', '¿Quién usará la aplicación?'),
+      CarCommand.status => strings.carAssetCount(name, p.assets.length),
+      CarCommand.capture => strings.carSaved,
+      CarCommand.question => strings.carSampleQuestion,
       CarCommand.summary => saved == null
-          ? tr('No local idea yet', 'Todavía no hay una idea local')
-          : tr('Latest idea: $saved', 'Última idea: $saved'),
+          ? strings.carNoIdea
+          : strings.carIdeaSummary(saved),
     };
     return drivingReply('$prefix $local');
   }
@@ -248,6 +276,7 @@ class CarVoiceController extends ChangeNotifier {
   @override
   void dispose() {
     _closed = true;
+    locales?.removeListener(_followAppLanguage);
     bridge.detach(this);
     super.dispose();
   }
@@ -260,63 +289,65 @@ class CarVoiceModeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = controller;
-    final tr = c.tr;
     return ListenableBuilder(
       listenable: c,
-      builder: (context, _) => Scaffold(
-        appBar: AppBar(title: Text(c.title)),
-        body: SafeArea(
-          child: ListView(padding: const EdgeInsets.all(16), children: [
-            ListTile(
-              leading: const Icon(Icons.directions_car_outlined),
-              title: Text(c.platform ?? tr('Bridge unavailable', 'Conexión no disponible')),
-              trailing: IconButton(
-                tooltip: tr('Refresh', 'Actualizar'),
-                onPressed: c.busy ? null : c.refresh,
-                icon: const Icon(Icons.refresh),
-              ),
-            ),
-            Text(tr('Voice language', 'Idioma de voz')),
-            const SizedBox(height: 8),
-            SegmentedButton<String>(
-              segments: [
-                ButtonSegment(value: 'en', label: Text(tr('English', 'Inglés'))),
-                ButtonSegment(value: 'es', label: Text(tr('Spanish', 'Español'))),
-              ],
-              selected: {c.locale},
-              onSelectionChanged: c.busy ? null : (s) => c.language(s.single),
-            ),
-            SwitchListTile(
-              title: Text(tr('Auto-read replies', 'Leer respuestas en voz alta')),
-              value: c.autoRead,
-              onChanged: c.busy ? null : c.readAloud,
-            ),
-            Card(child: ListTile(
-              title: Text(switch (c.state) {
-                CarVoiceState.idle => tr('Ready', 'Listo'),
-                CarVoiceState.listening => tr('Listening', 'Escuchando'),
-                CarVoiceState.thinking => tr('Thinking', 'Pensando'),
-                CarVoiceState.speaking => tr('Speaking', 'Hablando'),
-                CarVoiceState.error => tr('Voice error', 'Error de voz'),
-              }),
-              subtitle: c.reply.isEmpty ? null : Text(c.reply),
-            )),
-            FilledButton.icon(
-              onPressed: c.busy ? null : () => c.run('listen'),
-              icon: const Icon(Icons.mic),
-              label: Text(tr('Speak a command', 'Di un comando')),
-            ),
-            for (final action in CarCommand.values)
+      builder: (context, _) {
+        final strings = c.strings;
+        return Scaffold(
+          appBar: AppBar(title: Text(c.title)),
+          body: SafeArea(
+            child: ListView(padding: const EdgeInsets.all(16), children: [
               ListTile(
-                title: Text(action.label(c.locale)),
-                trailing: const Icon(Icons.play_arrow),
-                onTap: c.busy ? null : () => c.run(action.name),
+                leading: const Icon(Icons.directions_car_outlined),
+                title: Text(c.platform ?? strings.carBridgeUnavailable),
+                trailing: IconButton(
+                  tooltip: strings.refresh,
+                  onPressed: c.busy ? null : c.refresh,
+                  icon: const Icon(Icons.refresh),
+                ),
               ),
-            if (c.lastIdea case final String idea)
-              ListTile(title: Text(tr('Latest idea', 'Última idea')), subtitle: Text(idea)),
-          ]),
-        ),
-      ),
+              Text(strings.carLanguage),
+              const SizedBox(height: 8),
+              SegmentedButton<String>(
+                segments: [
+                  ButtonSegment(value: 'en', label: Text(strings.carEnglish)),
+                  ButtonSegment(value: 'es', label: Text(strings.carSpanish)),
+                ],
+                selected: {c.locale},
+                onSelectionChanged: c.busy ? null : (s) => c.language(s.single),
+              ),
+              SwitchListTile(
+                title: Text(strings.carAutoRead),
+                value: c.autoRead,
+                onChanged: c.busy ? null : c.readAloud,
+              ),
+              Card(child: ListTile(
+                title: Text(switch (c.state) {
+                  CarVoiceState.idle => strings.carReady,
+                  CarVoiceState.listening => strings.carListening,
+                  CarVoiceState.thinking => strings.carThinking,
+                  CarVoiceState.speaking => strings.carSpeaking,
+                  CarVoiceState.error => strings.carError,
+                }),
+                subtitle: c.reply.isEmpty ? null : Text(c.reply),
+              )),
+              FilledButton.icon(
+                onPressed: c.busy ? null : () => c.run('listen'),
+                icon: const Icon(Icons.mic),
+                label: Text(strings.carSpeak),
+              ),
+              for (final action in CarCommand.values)
+                ListTile(
+                  title: Text(action.label(c.locale)),
+                  trailing: const Icon(Icons.play_arrow),
+                  onTap: c.busy ? null : () => c.run(action.name),
+                ),
+              if (c.lastIdea case final String idea)
+                ListTile(title: Text(strings.carLatestIdea), subtitle: Text(idea)),
+            ]),
+          ),
+        );
+      },
     );
   }
 }

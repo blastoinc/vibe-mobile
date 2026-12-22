@@ -24,6 +24,8 @@ class FirebasePush implements PushAdapter {
         'title': m.notification?.title,
         'body': m.notification?.body,
         'id': m.messageId,
+        if (m.sentTime != null)
+          'sentTime': m.sentTime!.toUtc().toIso8601String(),
         ...m.data
       }, opened: opened);
     }
@@ -65,6 +67,8 @@ Future<void> updateBadge(int count) async {
 enum PageTab { workspace, assets, vcs, notifications, settings }
 
 class Notice {
+  DateTime? get sentTime =>
+      DateTime.tryParse(data['sentTime']?.toString() ?? '')?.toLocal();
   Notice(this.data);
   final Json data;
   String get id => data['id'];

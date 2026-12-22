@@ -1,6 +1,10 @@
 {
-  "spec": "Blasto v5",
+  "version": 5,
+  "kind": "service",
   "service": "vibe-app",
+  "repo": "blastoinc/vibe-app",
+  "revision": 1,
+  "spec": "Blasto v5",
   "owner": "Blasto Inc",
   "repository": "blastoinc/vibe-app",
   "carVoice": {
@@ -21,5 +25,182 @@
     "maxSentences": 2,
     "worker": "POST /api/chat",
     "offline": "Local project and latest idea, sample question"
-  }
+  },
+  "purpose": "Blasto Vibe for iOS and Android: a thin Flutter client that delegates durable storage, source control credentials and AI execution to the Blasto Vibe Worker API.",
+  "runtime": ["flutter", "dart", "ios", "android"],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": [
+      "Ignore unknown additive response fields safely",
+      "Never require backend fields without graceful fallback",
+      "Support offline Demo mode when disconnected"
+    ]
+  },
+  "architecture": {
+    "boundaries": [
+      "Thin Flutter mobile client for Blasto Vibe.",
+      "All durable database and blob storage, VCS credentials and AI execution are delegated to the Blasto Vibe Worker API."
+    ],
+    "storage": {
+      "durable_backends": ["delegated_to_vibe_worker"],
+      "blob_backends": ["delegated_to_vibe_worker"],
+      "worker_local_rules": [
+        "Thin-client storage delegation: never connect directly to D1, Hyperdrive, R2, S3, Azure Blob, or GCS",
+        "Only local preferences, cached project trees, and session state live on device; bearer tokens stay in memory"
+      ]
+    },
+    "auth": {
+      "mechanisms": ["bearer", "email_password", "github_oauth", "cloudflare_access"],
+      "rbac_scopes": ["vibe", "project"],
+      "mfa_methods": ["totp", "webauthn", "passkey"],
+      "invariants": [
+        "Verify /api/health before saving a server origin",
+        "Keep bearer tokens in memory only"
+      ]
+    },
+    "vcs_providers": ["github", "bitbucket", "origin"],
+    "client_parity": {
+      "counterpart_repo": "blastoinc/vibe",
+      "rules": [
+        "Keep Flutter screens and API clients in sync with Blasto Vibe web features whenever features or APIs change",
+        "Always display resolved model, family, and speed on messages and pickers"
+      ]
+    }
+  },
+  "invariants": [
+    {
+      "id": "thin-client-storage",
+      "rule": "Durable and blob storage are delegated to the Blasto Vibe Worker; the app never connects to a database or blob store directly.",
+      "severity": "must"
+    },
+    {
+      "id": "backward-compatible-parsing",
+      "rule": "JSON parsing ignores unknown fields and defaults missing ones, so un-updated apps keep working against newer servers.",
+      "severity": "must"
+    },
+    {
+      "id": "vcs-merge-confirmation",
+      "rule": "Merge only an open, mergeable, conflict-free pull request with passing checks, after the user confirms target and method.",
+      "severity": "must"
+    },
+    {
+      "id": "visible-resolved-model",
+      "rule": "The resolved model, family and speed are always visible on messages and pickers, including when selection is auto.",
+      "severity": "must"
+    },
+    {
+      "id": "idea-and-planning-parity",
+      "rule": "The interactive Idea Generator and Planning Worksheets stay in parity with Blasto Vibe web.",
+      "severity": "must"
+    },
+    {
+      "id": "bot-activity-and-marking",
+      "rule": "Bot activity updates and item or milestone marks are displayed with server attribution that clearly tells bots from humans.",
+      "severity": "must"
+    },
+    {
+      "id": "guided-setup-and-email-preferences",
+      "rule": "Users have a guided setup walkthrough and can manage their email preferences.",
+      "severity": "must"
+    },
+    {
+      "id": "blasto-branding",
+      "rule": "User-facing surfaces and docs use only Blasto branding: Blasto, Blasto Core, Blasto Vibe, Blasto Bots, Blasto Inc, blastoinc, blasto.dev.",
+      "severity": "must"
+    }
+  ],
+  "provides": [],
+  "consumes": [
+    {
+      "service": "vibe",
+      "interface": "vibe.workspace.v1",
+      "api_version": "v1",
+      "required_capabilities": ["health", "auth", "chat", "code", "voice_ws", "model_picker", "sub_projects", "project_assets", "push_notifications"],
+      "required_endpoints": [
+        { "method": "GET", "path": "/api/health" },
+        { "method": "GET", "path": "/api/capabilities" },
+        { "method": "POST", "path": "/api/auth/login" },
+        { "method": "POST", "path": "/api/auth/verify" },
+        { "method": "POST", "path": "/api/chat" },
+        { "method": "POST", "path": "/api/code" },
+        { "method": "WS", "path": "/api/voice" },
+        { "method": "POST", "path": "/api/assets" },
+        { "method": "POST", "path": "/api/assets/remove" },
+        { "method": "POST", "path": "/api/push/register" },
+        { "method": "POST", "path": "/api/push/unregister" }
+      ],
+      "fallback_behavior": "Keep Demo / Offline mode available, report failed requests and never report an unsent message, asset or push registration as done."
+    },
+    {
+      "service": "vibe",
+      "interface": "vibe.vcs.v1",
+      "api_version": "v1",
+      "required_capabilities": ["vcs_github", "vcs_bitbucket", "vcs_origin", "pipelines", "pulls", "merge_guardrails"],
+      "required_endpoints": [
+        { "method": "GET", "path": "/api/vcs/{provider}/repos/{owner}/{repo}/pipelines" },
+        { "method": "POST", "path": "/api/vcs/{provider}/repos/{owner}/{repo}/pipelines/{runId}/rerun" },
+        { "method": "GET", "path": "/api/vcs/{provider}/repos/{owner}/{repo}/pulls" },
+        { "method": "POST", "path": "/api/vcs/{provider}/repos/{owner}/{repo}/pulls/{number}/comments" },
+        { "method": "POST", "path": "/api/vcs/{provider}/repos/{owner}/{repo}/pulls/{number}/merge" }
+      ],
+      "fallback_behavior": "Report that repository data or the action is unavailable; never report a failed re-run, review or merge as done."
+    },
+    {
+      "service": "vibe",
+      "interface": "vibe.ideas.v1",
+      "api_version": "v1",
+      "required_capabilities": ["interactive_idea_generator", "idea_promotion"],
+      "required_endpoints": [
+        { "method": "POST", "path": "/api/idea-generator/sessions" },
+        { "method": "POST", "path": "/api/idea-generator/sessions/{id}/message" },
+        { "method": "GET", "path": "/api/idea-generator/sessions/{id}" },
+        { "method": "POST", "path": "/api/idea-generator/sessions/{id}/promote" }
+      ],
+      "fallback_behavior": "Show the Idea Generator as unavailable without blocking the workspace; never report an unsaved promotion as done."
+    },
+    {
+      "service": "vibe",
+      "interface": "vibe.planning.v1",
+      "api_version": "v1",
+      "required_capabilities": ["structured_clarifying_prompts", "planning_worksheets", "worksheet_jump_nav", "worksheet_one_click_apply"],
+      "required_endpoints": [
+        { "method": "POST", "path": "/api/prompts/clarify" },
+        { "method": "GET", "path": "/api/worksheets" },
+        { "method": "GET", "path": "/api/worksheets/{id}" },
+        { "method": "PATCH", "path": "/api/worksheets/{id}" },
+        { "method": "POST", "path": "/api/worksheets/{id}/apply" }
+      ],
+      "fallback_behavior": "Keep free-form prompting available; never report an unsaved or unapplied worksheet as done."
+    },
+    {
+      "service": "vibe",
+      "interface": "vibe.context.v1",
+      "api_version": "v1",
+      "required_capabilities": ["system_learned_context", "bidirectional_sync", "context_pin", "context_forget"],
+      "required_endpoints": [
+        { "method": "GET", "path": "/api/context/system" },
+        { "method": "PUT", "path": "/api/context/system" },
+        { "method": "POST", "path": "/api/context/system/{id}/pin" },
+        { "method": "DELETE", "path": "/api/context/system/{id}" }
+      ],
+      "fallback_behavior": "Show learned context as unsynced; never report an unsaved edit, pin or forget as applied."
+    },
+    {
+      "service": "vibe",
+      "interface": "vibe.collaboration.v1",
+      "api_version": "v1",
+      "required_capabilities": ["per_user_tenant_isolation", "project_sharing_rbac", "bot_activity_updates", "bot_item_marking", "guided_setup_wizard", "email_preferences"],
+      "required_endpoints": [
+        { "method": "GET", "path": "/api/projects/{id}/shares" },
+        { "method": "POST", "path": "/api/projects/{id}/shares" },
+        { "method": "GET", "path": "/api/projects/{id}/activity" },
+        { "method": "GET", "path": "/api/onboarding/status" },
+        { "method": "GET", "path": "/api/email/preferences" },
+        { "method": "PUT", "path": "/api/email/preferences" }
+      ],
+      "fallback_behavior": "Fail closed on shared-project access, show setup status and activity as unavailable and never report an unsaved share or preference as done."
+    }
+  ]
 }

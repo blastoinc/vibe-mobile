@@ -1,0 +1,16 @@
+{
+  "version": 5,
+  "supported_languages": ["en", "es"],
+  "default_language": "en",
+  "intl_locales": {"en": "en-US", "es": "es-ES"},
+  "catalogs": ["lib/l10n/app_en.arb", "lib/l10n/app_es.arb"],
+  "invariants": [
+    "Localize all user-facing copy with AppLocalizations. No hardcoded UI copy.",
+    "Require 100% key and placeholder parity, non-empty translations and every referenced key in both catalogs.",
+    "Normalize BCP-47 primary subtags. Prefer an explicit account or user preference, then device languages or Accept-Language by descending q and original order, excluding q=0. Fall back to en.",
+    "Persist System Default, English or Español. Apply changes immediately to text, dates and request language.",
+    "Use intl DateFormat through lib/core/i18n/date_time_format.dart for English and Spanish dates and times. No hardcoded English-only dates, clocks, month or weekday names, or raw ISO timestamps in UI.",
+    "Keep Core/Vibe API changes backward-compatible. Only add optional locale and preferred_language fields and Accept-Language. Missing preferences must not prevent use."
+  ],
+  "checks": ["flutter gen-l10n", "flutter analyze", "flutter test"]
+}

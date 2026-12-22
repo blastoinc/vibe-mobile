@@ -38,6 +38,30 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  testWidgets('language changes immediately, persists and follows system',
+      (t) async {
+    await launch(t);
+    await tap(t, find.byIcon(Icons.settings_outlined));
+    await tap(t, find.text('System Default'));
+    await tap(t, find.text('Español').last);
+    expect(find.text('Mi proyecto'), findsOneWidget);
+    expect(box.prefs.getString('preferred_language'), 'es');
+    await t.pumpWidget(const SizedBox());
+    await launch(t);
+    expect(find.text('Mi proyecto'), findsOneWidget);
+    await tap(t, find.byIcon(Icons.settings_outlined));
+    await tap(t, find.text('Español'));
+    await tap(t, find.text('Predeterminado del sistema').last);
+    expect(find.text('My project'), findsOneWidget);
+    addTearDown(t.platformDispatcher.clearLocalesTestValue);
+    t.platformDispatcher.localesTestValue = const [
+      Locale('fr'),
+      Locale('es', 'MX')
+    ];
+    await t.pumpAndSettle();
+    expect(find.text('Mi proyecto'), findsOneWidget);
+  });
+
   testWidgets('setup, normalization, email and MFA', (t) async {
     await launch(t, demo: false);
     await t.enterText(find.byType(TextField), 'http://unsafe.dev');
@@ -186,5 +210,79 @@ void main() {
     expect(tree.binding, isNull);
     expect(tree.subprojects.single.binding!.repo, 'blastoinc/bots');
     expect(tree.subprojects.single.binding!.defaultBranch, 'develop');
+  });
+
+  testWidgets('linked bot context and demo notes', (t) async {
+    await launch(t);
+    await tap(t, find.text('Context'));
+    expect(find.text('Linked Bot Conversations'), findsOneWidget);
+    expect(find.text('Planner · launch'), findsOneWidget);
+    expect(find.text('Synced Context Timeline'), findsOneWidget);
+    expect(find.text('Bots'), findsOneWidget);
+    expect(find.text('Launch checklist ready'), findsOneWidget);
+    await tap(t, find.text('Add context note'));
+    await t.enterText(find.byType(TextField), 'Ship today');
+    await tap(t, find.text('Add note'));
+    expect(find.text('Vibe'), findsOneWidget);
+    expect(find.text('Ship today'), findsOneWidget);
+  });
+
+  testWidgets('remote storage changes fields by provider', (t) async {
+    await launch(t);
+    await tap(t, find.byIcon(Icons.settings_outlined));
+    await tap(t, find.text('Server Storage & Database (Remote)'));
+    expect(find.textContaining('No cloud credentials'), findsOneWidget);
+    await tap(t, find.text('Test Server Config'));
+    expect(find.textContaining('Demo validation passed'), findsOneWidget);
+    for (final option in {
+      'Cloudflare R2': 'Binding',
+      'S3-compatible': 'Secret key env var',
+      'Azure Blob Storage': 'Container',
+      'Google Cloud Storage (GCS)': 'Project ID'
+    }.entries) {
+      await tap(t, find.byType(DropdownButtonFormField<ObjectStorageProvider>));
+      await tap(t, find.text(option.key).last);
+      expect(find.text(option.value), findsOneWidget);
+      expect(t.takeException(), isNull);
+    }
+    expect(find.text('Container'), findsNothing);
+    await tap(t, find.text('Test Server Config'));
+    expect(find.text('Required'), findsWidgets);
+  });
+
+  testWidgets('server project selection scopes linked threads and note writes',
+      (t) async {
+    await Servers(box.prefs).select('vibe.blasto.dev');
+    final posts = <http.Request>[];
+    await t.pumpWidget(VibeApp(box, () async => null,
+        factory: (url) =>
+            Worker(url, token: 'session', client: MockClient((r) async {
+              if (r.method == 'POST') {
+                posts.add(r);
+                return http.Response(
+                    '{"entry":{"summary":"Accepted note"}}', 201);
+              }
+              return switch (r.url.path) {
+                '/api/vibe/projects' => http.Response(
+                    '{"projects":[{"id":"p","name":"Launch","linked_threads":["review"],"bot_id":"planner"}]}',
+                    200),
+                '/api/vibe/projects/p/context' => http.Response(
+                    '{"context_entries":[{"id":"1","origin":"bots","summary":"Ready"}]}',
+                    200),
+                _ => http.Response('Missing', 404)
+              };
+            }))));
+    await t.pumpAndSettle();
+    await tap(t, find.text('Context'));
+    await tap(t, find.byType(DropdownButtonFormField<String>));
+    await tap(t, find.text('Launch').last);
+    expect(find.text('planner · review'), findsOneWidget);
+    expect(find.text('Ready'), findsOneWidget);
+    await tap(t, find.text('Add context note'));
+    await t.enterText(find.byType(TextField), 'Review');
+    await tap(t, find.text('Add note'));
+    expect(posts.single.url.path, '/api/vibe/projects/p/context');
+    expect(jsonDecode(posts.single.body)['summary'], 'Review');
+    expect(find.text('Accepted note'), findsOneWidget);
   });
 }

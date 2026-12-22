@@ -1,0 +1,377 @@
+{
+  "@@locale": "es",
+  "projectSharing": "Compartir proyecto",
+  "activity": "Actividad",
+  "projectContext": "Contexto",
+  "forgotPassword": "Olvidé mi contraseña",
+  "resetPassword": "Restablecer contraseña",
+  "verifyEmail": "Verificar correo electrónico",
+  "sharedWithMe": "Compartido conmigo",
+  "ideaGenerator": "Generador de ideas de Vibe",
+  "planningWorksheets": "Hojas de planificación",
+  "learnedContext": "Contexto aprendido en todo el sistema",
+  "appName": "Blasto Vibe",
+  "connectWorkspace": "Conecta tu espacio de trabajo de Cloudflare",
+  "urlLabel": "URL de Cloudflare",
+  "urlHint": "https://vibe.blasto.dev",
+  "connect": "Conectar",
+  "testConnection": "Probar conexión",
+  "serverHealthy": "El servidor funciona correctamente",
+  "healthFailed": "Falló la comprobación del servidor",
+  "accessFailed": "No se pudo completar la solicitud. Comprueba tu conexión y tus credenciales.",
+  "invalidHost": "Introduce un servidor HTTPS válido, como vibe.blasto.dev",
+  "unsupportedLogin": "No hay métodos de acceso compatibles",
+  "tokenLabel": "Token de portador o de sesión",
+  "useToken": "Usar token",
+  "enterToken": "Introduce un token",
+  "email": "Correo electrónico",
+  "password": "Contraseña",
+  "signIn": "Iniciar sesión",
+  "pasteToken": "Pega el token de sesión que te devolvió el servidor.",
+  "twoFactor": "Autenticación de dos factores",
+  "authenticator": "Aplicación de autenticación",
+  "passkey": "Clave de acceso o llave de seguridad",
+  "currentCode": "Código actual de 6 dígitos",
+  "verify": "Verificar",
+  "usePasskey": "Usar clave de acceso",
+  "sixDigits": "Introduce seis dígitos",
+  "back": "Volver",
+  "emailPreferencesTitle": "Preferencias de notificaciones por correo",
+  "emailAdminTitle": "Cloudflare Email · Administración",
+  "guidedSetup": "Configuración guiada",
+  "switchServer": "Cambiar de servidor",
+  "offline": "Demo sin conexión",
+  "newProject": "Nuevo subproyecto",
+  "name": "Nombre",
+  "cancel": "Cancelar",
+  "create": "Crear",
+  "deletePrompt": "¿Eliminar {project}?",
+  "@deletePrompt": {
+    "placeholders": {
+      "project": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteWarning": "Incluye los proyectos anidados y las referencias a recursos locales.",
+  "delete": "Eliminar",
+  "manage": "Gestionar {project}",
+  "@manage": {
+    "placeholders": {
+      "project": {
+        "type": "String"
+      }
+    }
+  },
+  "addProject": "Añadir subproyecto",
+  "repos": "Control de versiones / Repositorios",
+  "projects": "Proyectos",
+  "myProject": "Mi proyecto",
+  "addAsset": "Añadir recurso",
+  "remove": "Quitar",
+  "markRead": "Marcar todo como leído",
+  "noNotifications": "Sin notificaciones",
+  "appearance": "Apariencia",
+  "pushNotifications": "Notificaciones push",
+  "connectPush": "Conecta un servidor para activar las notificaciones",
+  "automatic": "automático",
+  "chat": "Chat",
+  "code": "Código",
+  "voice": "Voz",
+  "stop": "Detener",
+  "start": "Iniciar",
+  "unmute": "Activar micrófono",
+  "mute": "Silenciar",
+  "demoTranscript": "Transcripción en directo · Demo",
+  "transcript": "Transcripción en directo",
+  "addTranscript": "Añadir transcripción de prueba",
+  "message": "Enviar mensaje a {project}",
+  "@message": {
+    "placeholders": {
+      "project": {
+        "type": "String"
+      }
+    }
+  },
+  "send": "Enviar",
+  "workspace": "Espacio de trabajo",
+  "assets": "Recursos",
+  "vcs": "VCS",
+  "notifications": "Notificaciones",
+  "settings": "Ajustes",
+  "demo": "Demo",
+  "inbox": "Bandeja de entrada",
+  "repository": "Repositorio",
+  "ownerRepo": "propietario/repositorio",
+  "enterRepo": "Introduce propietario/repositorio",
+  "defaultBranch": "Rama predeterminada",
+  "enterBranch": "Introduce una rama",
+  "save": "Guardar",
+  "repoError": "Falló la solicitud. Comprueba el estado del repositorio antes de volver a intentarlo.",
+  "mergePrompt": "¿Fusionar #{number}?",
+  "@mergePrompt": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "mergeMethod": "Método de fusión",
+  "confirmMerge": "Confirmar fusión",
+  "reviewTitle": "Revisar #{number}",
+  "@reviewTitle": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "reviewComment": "Comentario de revisión",
+  "enterComment": "Escribe un comentario",
+  "submit": "Enviar",
+  "rerun": "Volver a ejecutar",
+  "comments": "Comentarios ({count})",
+  "@comments": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "review": "Revisar",
+  "merge": "Fusionar",
+  "connectRepo": "Conectar repositorio",
+  "pullRequests": "Solicitudes de cambio",
+  "pipelines": "Flujos de CI / Acciones",
+  "refresh": "Actualizar",
+  "loadError": "No se pudieron cargar los datos del repositorio. Actualiza para volver a intentarlo.",
+  "noPulls": "Sin solicitudes de cambio",
+  "noPipelines": "Sin flujos de CI",
+  "language": "Idioma",
+  "systemDefault": "Predeterminado del sistema",
+  "english": "English",
+  "spanish": "Español",
+  "systemTheme": "sistema",
+  "lightTheme": "claro",
+  "darkTheme": "oscuro",
+  "pendingPermission": "Sin solicitar",
+  "granted": "Permitido",
+  "denied": "Denegado",
+  "requestFailed": "Falló la solicitud. Comprueba el servidor y los permisos del dispositivo.",
+  "microphone": "Falló la solicitud. Se requiere acceso al micrófono.",
+  "pushError": "Falló la solicitud. Token de notificaciones no disponible.",
+  "fast": "rápido",
+  "standard": "estándar",
+  "deep": "profundo",
+  "manual": "manual",
+  "image": "imagen",
+  "audio": "audio",
+  "video": "vídeo",
+  "file": "archivo",
+  "checks": "Comprobaciones: {status}",
+  "@checks": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "conflicts": "Conflictos",
+  "blocked": "Fusión bloqueada",
+  "mergeOption": "fusionar",
+  "squash": "combinar commits",
+  "rebase": "reaplicar commits",
+  "comment": "Comentar",
+  "approve": "Aprobar",
+  "requestChanges": "Solicitar cambios",
+  "buildTest": "Compilar y probar",
+  "preview": "Vista previa",
+  "navigation": "Mejorar la navegación del proyecto",
+  "search": "Añadir búsqueda",
+  "sampleComment": "Sam: Me parece bien.",
+  "yourReview": "Tú · {action} {body}",
+  "@yourReview": {
+    "placeholders": {
+      "action": {
+        "type": "String"
+      },
+      "body": {
+        "type": "String"
+      }
+    }
+  },
+  "passed": "correcto",
+  "running": "en curso",
+  "queued": "en cola",
+  "open": "abierta",
+  "draft": "borrador",
+  "merged": "fusionada",
+  "closed": "cerrada",
+  "failed": "fallido",
+  "unknown": "desconocido",
+  "pending": "pendiente",
+  "cancelled": "cancelado",
+  "success": "éxito",
+  "minutes": "{value} min",
+  "@minutes": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "seconds": "{value} s",
+  "@seconds": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "hours": "{value} h",
+  "@hours": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "ago": "hace {elapsed}",
+  "@ago": {
+    "placeholders": {
+      "elapsed": {
+        "type": "String"
+      }
+    }
+  },
+  "inTime": "dentro de {elapsed}",
+  "@inTime": {
+    "placeholders": {
+      "elapsed": {
+        "type": "String"
+      }
+    }
+  },
+  "days": "{value} d",
+  "@days": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "peerUrls": "URL de servicios vinculados",
+  "blastoService": "Blasto {service}",
+  "@blastoService": {
+    "placeholders": {
+      "service": {
+        "type": "String"
+      }
+    }
+  },
+  "allCategories": "Todas las categorías",
+  "content": "Contenido",
+  "autoLearn": "Aprendizaje automático",
+  "syncNow": "Sincronizar ahora",
+  "addContext": "Añadir contexto",
+  "searchContext": "Buscar contexto",
+  "includeForgotten": "Incluir olvidados",
+  "retry": "Reintentar",
+  "noMatchingContext": "No hay contexto que coincida",
+  "edit": "Editar",
+  "forget": "Olvidar",
+  "restore": "Restaurar",
+  "refinementFeedback": "Comentarios para mejorar la idea",
+  "refine": "Mejorar",
+  "createVibeProject": "Crear proyecto de Blasto Vibe",
+  "continueAction": "Continuar",
+  "generateIdeas": "Generar ideas",
+  "noSharedProjects": "Aún no han compartido proyectos contigo.",
+  "projectOwner": "Propietario · {userId}",
+  "@projectOwner": {
+    "placeholders": {
+      "userId": {
+        "type": "String"
+      }
+    }
+  },
+  "emailOrUserId": "Correo electrónico o ID de usuario",
+  "addCollaborator": "Añadir colaborador",
+  "noCollaborators": "Aún no hay colaboradores.",
+  "removeShare": "Dejar de compartir",
+  "markActivity": "Marcar actividad",
+  "optionalLabel": "Etiqueta (opcional)",
+  "mark": "Marcar",
+  "activityUpdate": "Actualización de actividad",
+  "markedOnly": "Solo marcadas",
+  "postUpdate": "Publicar actualización",
+  "offlinePreview": "Vista previa sin conexión",
+  "chooseOption": "Elige una opción",
+  "clearSelection": "Borrar selección",
+  "useAnswers": "Usar respuestas",
+  "resetWithToken": "¿Ya tienes un token? Restablecer contraseña",
+  "dismissWalkthrough": "Ocultar guía",
+  "reopenWalkthrough": "Desactiva esta opción para volver a ver los pasos.",
+  "securityEmailsAlwaysEnabled": "Las alertas de seguridad y los correos de restablecimiento de contraseña siempre están activados.",
+  "addContextNote": "Añadir nota de contexto",
+  "summary": "Resumen",
+  "addNote": "Añadir nota",
+  "noteSyncFailed": "No se pudo sincronizar la nota. Actualiza antes de volver a intentarlo.",
+  "serverProject": "Proyecto del servidor",
+  "linkedBotConversations": "Conversaciones vinculadas con bots",
+  "noLinkedConversations": "No hay conversaciones vinculadas",
+  "syncedContextTimeline": "Cronología del contexto sincronizado",
+  "noContextYet": "Aún no hay contexto",
+  "remoteConfigNotice": "Solo para configurar el servidor remoto. Usa nombres de variables de entorno del servidor, nunca valores secretos. No se almacenan credenciales de la nube en este dispositivo.",
+  "testServerConfig": "Probar configuración del servidor",
+  "newWorksheet": "Nueva hoja de trabajo",
+  "copyMarkdown": "Copiar Markdown",
+  "jumpToSection": "Ir a la sección",
+  "carActive": "El modo de voz y coche está activo.",
+  "carStatus": "Estado del proyecto",
+  "carCapture": "Capturar nueva idea",
+  "carQuestion": "Leer siguiente pregunta",
+  "carSummary": "Leer resumen de hoja de trabajo",
+  "carTitle": "Voz y modo coche",
+  "carSpeak": "Di un comando",
+  "carWait": "Espera un momento.",
+  "carEndConversation": "Termina primero la conversación de voz.",
+  "carUnavailable": "Comando no disponible. Revisa el micrófono o inténtalo de nuevo.",
+  "carIdeaPrompt": "¿Cuál es tu idea de aplicación?",
+  "carCaptureFailed": "No se pudo guardar la idea. Inténtalo de nuevo.",
+  "carInstructions": "Responde en español con dos frases cortas como máximo.",
+  "carOffline": "Sin conexión.",
+  "carAssetCount": "{name} tiene {count} archivos",
+  "@carAssetCount": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "carSaved": "Idea guardada en este dispositivo",
+  "carSampleQuestion": "¿Quién usará la aplicación?",
+  "carNoIdea": "Todavía no hay una idea local",
+  "carIdeaSummary": "Última idea: {idea}",
+  "@carIdeaSummary": {
+    "placeholders": {
+      "idea": {
+        "type": "String"
+      }
+    }
+  },
+  "carBridgeUnavailable": "Conexión no disponible",
+  "carLanguage": "Idioma de voz",
+  "carEnglish": "Inglés",
+  "carSpanish": "Español",
+  "carAutoRead": "Leer respuestas en voz alta",
+  "carReady": "Listo",
+  "carListening": "Escuchando",
+  "carThinking": "Pensando",
+  "carSpeaking": "Hablando",
+  "carError": "Error de voz",
+  "carLatestIdea": "Última idea"
+}
