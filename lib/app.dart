@@ -9,9 +9,9 @@ import 'push.dart';
 
 ThemeData palette(bool dark) {
   final bg = Color(dark ? 0xff1f1e1d : 0xfff7f6f2);
-  final card = Color(dark ? 0xff292725 : 0xffffffff);
+  final card = Color(dark ? 0xff282725 : 0xfffffefa);
   final ink = Color(dark ? 0xfff7f6f2 : 0xff1f1e1d);
-  final accent = Color(dark ? 0xffd46b48 : 0xffad4828);
+  final accent = Color(dark ? 0xfff29a75 : 0xffad4828);
   final line = Color(dark ? 0xff3b3835 : 0xffe4e1d8);
   final colors = ColorScheme.fromSeed(
           seedColor: accent,
