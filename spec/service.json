@@ -3,10 +3,32 @@
   "kind": "service",
   "service": "vibe-app",
   "repo": "blastoinc/vibe-app",
-  "revision": 1,
+  "revision": 2,
   "spec": "Blasto v5",
   "owner": "Blasto Inc",
   "repository": "blastoinc/vibe-app",
+  "help": {
+    "release": "2026-12-22",
+    "languages": ["en", "es"],
+    "articles": ["start", "core", "planning", "git", "apps", "support"],
+    "service": "vibe",
+    "optional_endpoints": [
+      {
+        "method": "GET", "path": "/api/help/docs",
+        "query": ["lang"],
+        "response": ["app_version", "language", "articles"],
+        "fallback": "Use bundled articles for missing data, other releases or other languages."
+      },
+      {
+        "method": "POST", "path": "/api/help/ask",
+        "request": ["messages", "language", "platform", "page"],
+        "platform": "mobile",
+        "response": ["answer", "citations", "ai_configured", "provider", "model"],
+        "fallback": "Use local keyword search and cite bundled articles in Demo or on failure."
+      }
+    ],
+    "history": "Keep up to 24 messages of 4000 characters each in memory only. Discard on Help close, locale change or session replacement. Only Vibe resolves personal Blasto Core credentials."
+  },
   "carVoice": {
     "channel": "dev.blasto.vibe_app/car_voice",
     "requiresActiveWorkspace": true,

@@ -20,3 +20,11 @@ analysis and tests to GitHub Actions. Validate native integrations on signed bui
 - Use lib/core/i18n/date_time_format.dart with the active locale for all displayed dates and times. Never hardcode English formats, calendar names, AM/PM or ISO timestamps in UI.
 - Preserve System Default, English and Español, device and weighted Accept-Language negotiation, and English fallback. Keep locale and preferred_language optional and additive.
 - GitHub Actions runs flutter gen-l10n, flutter analyze and flutter test. The i18n parity and date checks in test/i18n_test.dart must pass.
+
+## Help & Docs
+
+Keep the six article IDs and release in lib/help_docs.dart and spec/service.json
+aligned with the Blasto Vibe help API. Update both ARB snapshots and
+test/help_test.dart together. Preserve offline search and citation links.
+Keep Help history in memory within the active session. Send questions through
+the authenticated Worker only. Blasto Core credentials stay on the server.
