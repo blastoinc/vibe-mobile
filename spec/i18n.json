@@ -6,6 +6,7 @@
   "catalogs": ["lib/l10n/app_en.arb", "lib/l10n/app_es.arb"],
   "invariants": [
     "Localize all user-facing copy with AppLocalizations. No hardcoded UI copy.",
+    "Use plain, neutral Latin American Spanish with formal usted throughout the app, bundled Help, voice prompts, native strings and fallbacks. Reserve em dashes for empty values.",
     "Require 100% key and placeholder parity, non-empty translations and every referenced key in both catalogs.",
     "Normalize BCP-47 primary subtags. Prefer an explicit account or user preference, then device languages or Accept-Language by descending q and original order, excluding q=0. Fall back to en.",
     "Persist System Default, English or Español. Apply changes immediately to text, dates and request language.",

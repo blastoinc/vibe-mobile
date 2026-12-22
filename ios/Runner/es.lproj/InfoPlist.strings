@@ -1,3 +1,3 @@
-"NSMicrophoneUsageDescription" = "Usa el micrófono para conversaciones, comandos e ideas.";
-"NSSpeechRecognitionUsageDescription" = "Reconoce comandos e ideas de aplicaciones.";
-"NSSiriUsageDescription" = "Consulta proyectos y captura ideas con Siri en Blasto Vibe.";
+"NSMicrophoneUsageDescription" = "Use el micrófono para conversaciones, comandos e ideas.";
+"NSSpeechRecognitionUsageDescription" = "Permita que Blasto Vibe reconozca comandos e ideas de aplicaciones.";
+"NSSiriUsageDescription" = "Consulte proyectos y capture ideas con Siri en Blasto Vibe.";

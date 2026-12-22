@@ -126,7 +126,7 @@ void main() {
     final data = jsonDecode(sent.body) as Map;
     expect(data['projectId'], 'p');
     expect(data['message'], contains('Estado del proyecto'));
-    expect(await c.run('summary'), 'Espera un momento.');
+    expect(await c.run('summary'), 'Espere un momento.');
     pending.complete(http.Response('{"reply":"Uno. Dos. Tres."}', 200));
     expect(await answer, 'Uno. Dos.');
     expect(states, [
@@ -207,7 +207,7 @@ void main() {
     expect(prefs.getString('car.locale'), 'es');
     expect(prefs.getBool('car.read'), isFalse);
     expect(find.text('Voz y modo coche'), findsOneWidget);
-    await tap(find.text('Di un comando'));
+    await tap(find.text('Diga un comando'));
     expect(find.textContaining('Sin conexión.'), findsOneWidget);
     expect(calls.where((call) => call.method == 'speak'), isEmpty);
     await tap(find.text('Leer siguiente pregunta'));

@@ -63,7 +63,7 @@ internal class VoiceScreen(context: CarContext) : Screen(context), DefaultLifecy
     override fun onGetTemplate(): Template {
         val data = CarLink.data
         val spanish = (data?.get("locale") ?: Locale.getDefault().language) == "es"
-        val offline = if (spanish) "Abre Blasto Vibe al estacionar" else "Open Blasto Vibe when parked"
+        val offline = if (spanish) "Abra Blasto Vibe al estacionar" else "Open Blasto Vibe when parked"
         val rows = ItemList.Builder()
         fun action(id: String, label: String) {
             rows.addItem(Row.Builder().setTitle(label).setOnClickListener {

@@ -31,9 +31,123 @@ Iterable<File> get sources =>
         f.path.endsWith('.dart') &&
         !f.path.contains('/l10n/app_localizations'));
 
+// Help articles, offline replies and phone/car templates all use the ARB.
+Iterable<(String, String)> spanishCopy() sync* {
+  for (final entry in catalog('es').entries) {
+    if (!entry.key.startsWith('@')) yield (entry.key, entry.value as String);
+  }
+
+  final translation = RegExp(r'=\s*"((?:\\.|[^"\\])*)"\s*;');
+  final ios =
+      Directory('ios/Runner').listSync(recursive: true).whereType<File>();
+  for (final file in ios.where((f) =>
+      f.path.contains('/es.lproj/') && f.path.endsWith('.strings'))) {
+    for (final match in translation.allMatches(file.readAsStringSync())) {
+      yield (file.path, match[1]!);
+    }
+  }
+
+  // Match quoted values in Spanish branches and maps (including Android
+  // Auto's fallback), plus standalone literals with Spanish wording.
+  final literal = RegExp(
+      r'''(?:(["']es["']\s*(?:[:?]|=>)|\b(?:isSpanish|spanish)\s*\?|'''
+      r'''\bif\s*\(\s*spanish\s*\))\s*)?(["'])((?:\\.|(?!\2).)*)\2''');
+  final spanishWords = RegExp(
+      r'[¿¡áéíóúñü]|(?<![\p{L}\p{N}_])(?:tu|tus|contigo|puedes|quieres|'
+      r'tienes|necesitas|debes|sabes|haces|abre|crea|prueba|consulta|'
+      r'descarga|capturar|para|el|la|los|las|un|una|proyecto|cuenta|'
+      r'hola|inicio|bienvenido)(?![\p{L}\p{N}_])',
+      caseSensitive: false,
+      unicode: true);
+  final android = Directory('android/app/src/main')
+      .listSync(recursive: true)
+      .whereType<File>();
+  for (final file in [
+    ...sources,
+    ...ios.where((f) => f.path.endsWith('.swift')),
+    ...android.where((f) => f.path.endsWith('.kt')),
+  ]) {
+    for (final match in literal.allMatches(file.readAsStringSync())) {
+      final value = match[3]!;
+      if (match[1] != null || spanishWords.hasMatch(value)) {
+        yield (file.path, value);
+      }
+    }
+  }
+
+  final service = jsonDecode(File('spec/service.json').readAsStringSync());
+  final commands = service['carVoice']['commands'] as Map;
+  for (final pair in commands.values) {
+    yield ('carVoice.commands', pair[1] as String);
+  }
+  final guide = File('docs/CAR_VOICE.md');
+  for (final line in guide.readAsLinesSync()) {
+    if (line.startsWith('|')) yield (guide.path, line.split('|')[2].trim());
+    for (final phrase in RegExp('“([^”]+)”').allMatches(line)) {
+      if (spanishWords.hasMatch(phrase[1]!)) yield (guide.path, phrase[1]!);
+    }
+  }
+}
+
+final informal = RegExp(
+    r'(?<![\p{L}\p{N}_])(?:tú|tu|tus|ti|contigo|tuy[oa]s?|te|puedes|quieres|'
+    r'tienes|decides|necesitas|debes|sabes|haces|eliges|cambias|cambiáis|'
+    r'digas|puedas|quieras|tengas|hagas|necesites|pegues|suscribes|'
+    r'inténtalo|pruébalo|conviértela|hazlo|haz|pon|di)(?![\p{L}\p{N}_])',
+    caseSensitive: false,
+    unicode: true);
+
+// Check commands in context so nouns and third-person descriptions are valid.
+final command = RegExp(
+    r'(?:^|[.!?¡:·,\n]|\s[yeo](?=\s))\s*(?:empieza|crea|elige|configura|contacta|'
+    r'instala|abre|selecciona|escribe|revisa|guarda|pulsa|usa|vuelve|lee|'
+    r'descubre|conoce|conecta|activa|desactiva|cambia|añade|agrega|envía|'
+    r'ejecuta|conserva|toma|observa|espera|termina|ahorra|inicia|comprueba|'
+    r'introduce|pega|actualiza|responde|evita|anota|describe|verifica|pide|'
+    r'registra|comparte|prepara|resuelve|confirma|accede|diagnostica|elimina|'
+    r'reconoce|captura|ve(?=\s+a)|pregunta(?=\s+(?:sobre|cómo))|'
+    r'(?:prueba|descarga|consulta)(?=\s+(?:el|la|los|las|un|una|este|esta|'
+    r'con|su|sus|ahora|Blasto|proyectos)(?![\p{L}\p{N}_])))'
+    r'(?![\p{L}\p{N}_])',
+    caseSensitive: false,
+    unicode: true);
+
+bool formalSpanish(String text) {
+  final copy = text.replaceAll(RegExp(r'\$?\{\{?\w+\}\}?|\$\w+'), '');
+  return !informal.hasMatch(copy) &&
+      !command.hasMatch(copy) &&
+      !copy.replaceFirst(RegExp(r'(?:^|·)\s*—\s*$'), '').contains('—');
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(initializeDates);
+
+  test('Spanish copy uses formal usted and no prose em dashes', () {
+    for (final (source, text) in spanishCopy()) {
+      expect(formalSpanish(text), isTrue, reason: '$source: $text');
+    }
+    for (final text in [
+      '¿TÚ?',
+      'Para ti',
+      'Prueba con menos palabras.',
+      'Descarga la app',
+      'Consulta el estado',
+      'Blasto — Inicio',
+    ]) {
+      expect(formalSpanish(text), isFalse, reason: text);
+    }
+    for (final text in [
+      'Prueba gratuita',
+      'Prueba activa',
+      'La consulta',
+      'Descarga completada',
+      '{label} · —',
+      'Túnel',
+    ]) {
+      expect(formalSpanish(text), isTrue, reason: text);
+    }
+  });
 
   test('complete bilingual ARBs, including every referenced message', () {
     final en = catalog('en'), es = catalog('es');
