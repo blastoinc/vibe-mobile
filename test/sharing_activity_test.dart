@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:vibe_app/collaboration.dart';
-import 'package:vibe_app/server.dart';
+import 'package:vibe_mobile/collaboration.dart';
+import 'package:vibe_mobile/server.dart';
 
 void main() {
   test('missing fields and unknown roles default to read-only access', () {

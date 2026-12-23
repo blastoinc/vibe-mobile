@@ -7,7 +7,7 @@ If your team already runs Blasto Vibe, ask for the workspace URL and an account,
 This is the deployment layout the mobile client expects. The example hosts belong to the Blasto deployment. Use domains you control for a separate installation.
 
 ```text
-vibe-app (Android or iOS)
+vibe-mobile (Android or iOS)
     | HTTPS /api/* and secure WebSocket /api/voice
     v
 Blasto Vibe (vibe.blasto.dev) ---- Blasto Core (core.blasto.dev)
@@ -29,7 +29,7 @@ The phone stores one active origin. Blasto Vibe must serve or forward the mobile
 
 ## Connect the app
 
-1. Install Flutter stable and prepare an Android device or iOS simulator. From the `vibe-app` directory run `flutter pub get`, then `flutter run`. See the [README](../README.md) for platform requirements and release builds.
+1. Install Flutter stable and prepare an Android device or iOS simulator. From the `vibe-mobile` directory run `flutter pub get`, then `flutter run`. See the [README](../README.md) for platform requirements and release builds.
 2. Open **Guided setup** for a preview. Go back, enter `vibe.blasto.dev`, choose **Test connection**, then **Connect**. The app adds HTTPS and saves the origin after a successful health check.
 3. Sign in with email and password, complete any second factor, or paste a session token. Tokens stay in memory, so sign in again after restarting.
 4. Open **Settings → Guided setup**. The six steps cover connection, account, verification, Core pairing, email and optional Bots in the preview. The server supplies live titles, descriptions and progress. **Complete** means done, **pending** needs attention and **optional** can be skipped. Tap **Refresh** after making changes. Turn **Dismiss walkthrough** on to hide the steps and off to reopen them.
@@ -67,7 +67,7 @@ Successful writes may return an empty 2xx response or a JSON object. Adapt [the 
 
 ## Troubleshooting
 
-- **Health check fails** — Enter the bare hostname without a path. Check DNS, TLS and Cloudflare Access rules. A browser login page cannot satisfy the JSON check. On a phone, localhost refers to the phone.
-- **Health succeeds but sign-in fails** — Check the Vibe-to-Core binding, service authorization and account environment. For 401 or 403 responses, sign in again and verify the role required by the action.
-- **Preview or unavailable feature** — Older Workers may lack these routes. Existing sign-in and workspace features remain usable. Upgrade the relevant Worker, check route forwarding and refresh.
-- **Mail missing** — Check spam, the sender domain, recipient restrictions and the sending Worker's delivery logs. Verify the notification category. For expired or used tokens, request a fresh message from the same workspace. Keep passwords, tokens and message links out of support logs.
+- **Health check fails.** Enter the bare hostname without a path. Check DNS, TLS and Cloudflare Access rules. A browser login page cannot satisfy the JSON check. On a phone, localhost refers to the phone.
+- **Health succeeds but sign-in fails.** Check the Vibe-to-Core binding, service authorization and account environment. For 401 or 403 responses, sign in again and verify the role required by the action.
+- **Preview or unavailable feature.** Older Workers may lack these routes. Existing sign-in and workspace features remain usable. Upgrade the relevant Worker, check route forwarding and refresh.
+- **Mail missing.** Check spam, the sender domain, recipient restrictions and the sending Worker's delivery logs. Verify the notification category. For expired or used tokens, request a fresh message from the same workspace. Keep passwords, tokens and message links out of support logs.

@@ -2,11 +2,11 @@
   "version": 5,
   "kind": "service",
   "service": "vibe-app",
-  "repo": "blastoinc/vibe-app",
-  "revision": 2,
+  "repo": "blastoinc/vibe-mobile",
+  "revision": 3,
   "spec": "Blasto v5",
   "owner": "Blasto Inc",
-  "repository": "blastoinc/vibe-app",
+  "repository": "blastoinc/vibe-mobile",
   "help": {
     "release": "2026-12-22",
     "languages": ["en", "es"],
@@ -57,7 +57,8 @@
     "rules": [
       "Ignore unknown additive response fields safely",
       "Never require backend fields without graceful fallback",
-      "Support offline Demo mode when disconnected"
+      "Support offline Demo mode when disconnected",
+      "Servers should accept both vibe-mobile and the existing vibe-app service ID for the same mobile client"
     ]
   },
   "architecture": {

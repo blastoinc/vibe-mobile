@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:vibe_app/domain.dart';
-import 'package:vibe_app/server.dart';
+import 'package:vibe_mobile/domain.dart';
+import 'package:vibe_mobile/server.dart';
 
 void main() {
   test('legacy projects and versioned capabilities', () {

@@ -4,11 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:vibe_app/core/i18n/date_time_format.dart';
-import 'package:vibe_app/help.dart';
-import 'package:vibe_app/help_docs.dart';
-import 'package:vibe_app/l10n/app_localizations.dart';
-import 'package:vibe_app/server.dart';
+import 'package:vibe_mobile/core/i18n/date_time_format.dart';
+import 'package:vibe_mobile/help.dart';
+import 'package:vibe_mobile/help_docs.dart';
+import 'package:vibe_mobile/l10n/app_localizations.dart';
+import 'package:vibe_mobile/server.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
