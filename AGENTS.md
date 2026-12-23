@@ -19,7 +19,7 @@ Validate from the repo root, with `BLASTO`, `VIBE` and `CORE` pointing at checko
 node "$BLASTO/spec/contracts.mjs" check spec/service.blastospec
 
 # Cross-repo contracts
-node "$BLASTO/spec/contracts.mjs" check spec/service.blastospec "$VIBE/spec/service.json" "$CORE/spec/service.json" --strict-all
+node "$BLASTO/spec/contracts.mjs" check spec/service.blastospec "$VIBE/spec/service.blastospec" "$CORE/spec/service.blastospec" --strict-all
 
 # Breaking changes against main (skip only while main has no spec)
 # The fallback covers a main branch that still has the old .json name
