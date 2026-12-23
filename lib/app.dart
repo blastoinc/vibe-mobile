@@ -14,6 +14,7 @@ import 'l10n/app_localizations.dart';
 import 'project_panel.dart';
 import 'push.dart';
 import 'questions.dart';
+import 'schedules.dart';
 import 'server.dart';
 import 'setup_email.dart';
 import 'shared.dart';
@@ -354,6 +355,12 @@ class _WorkspaceState extends State<Workspace> {
                   if (!wide) Navigator.pop(context);
                   if (s == 'add') {
                     create(p);
+                  } else if (s == 'schedules') {
+                    Navigator.push<void>(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) =>
+                                SchedulesView(api, projectId: p.id)));
                   } else if (s == 'sharing' || s == 'activity') {
                     openPanel(ProjectPanel.values.byName(s), p);
                   } else if (s == 'vcs') {
@@ -368,6 +375,8 @@ class _WorkspaceState extends State<Workspace> {
                           value: 'add', child: Text(strings.addProject)),
                       PopupMenuItem(value: 'vcs', child: Text(strings.repos)),
                       if (api != null) ...[
+                        PopupMenuItem(
+                            value: 'schedules', child: Text(strings.schedules)),
                         PopupMenuItem(
                             value: 'sharing',
                             child: Text(strings.projectSharing)),
@@ -408,6 +417,8 @@ class _WorkspaceState extends State<Workspace> {
                 },
         );
     return [
+      link(strings.schedules, Icons.schedule,
+          SchedulesView(api, projectId: active)),
       link(strings.ideaGenerator, Icons.lightbulb_outline, IdeaGenerator(api)),
       link(strings.planningWorksheets, Icons.checklist,
           Worksheets(api, demoSheets)),

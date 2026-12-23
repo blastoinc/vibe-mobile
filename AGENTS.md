@@ -48,6 +48,11 @@ Use only: Blasto, Blasto Core, Blasto Vibe, Blasto Bots, Blasto Inc, blastoinc, 
 - Never run Playwright or browser smoke tests locally; rely on GitHub Actions CI.
 - Work on a separate branch and open a ready-for-review PR. Never push directly to `main`.
 
+## Scheduled tasks
+
+Follow [spec/schedules.blasto.json](spec/schedules.blasto.json) for project schedules.
+Use the authenticated Vibe Worker and leave scheduling to Blasto Core.
+
 ## Voice and car integrations
 
 Keep phone, Apple CarPlay, Siri AppIntents and Android Auto commands in parity.

@@ -1,0 +1,36 @@
+{
+  "spec_version": 5,
+  "name": "Blasto Vibe Mobile Scheduled Tasks",
+  "api_version": "v1",
+  "discovery": "GET /api/capabilities must advertise capabilities.schedules true and capabilities.schedules_api_version v1. Show an unavailable state otherwise. Demo makes no requests.",
+  "capabilities": ["schedules", "schedules_api_version"],
+  "dependencies": {
+    "vibe.workspace.v1": "Use the active Worker session, workspace and language for discovery and GET /api/projects. Match the current project by ID or require an explicit selection.",
+    "vibe.schedules.v1": "Blasto Vibe enforces ownership and project access. Only editors and admins see write actions. Blasto Core owns persistence, deadlines and job submission."
+  },
+  "envelope": {"success": ["ok", "api_version"], "failure": ["ok", "code", "error"]},
+  "contracts": {
+    "Input": "Optional name, repo, task (prompt string or object with prompt, optional kind code, research or plan and repo), prompt shorthand, trigger and preset. Use daily_bug_review with the project repository or ask for one. The server supplies the localized task and default daily time in UTC.",
+    "Trigger": "Daily time HH:MM and optional IANA timezone, interval every_seconds >= 60 or every_minutes >= 1, or event_type with optional filter for future use. Omit an unchanged trigger on PATCH to preserve the deadline.",
+    "Schedule": ["id", "name", "project", "owner_user_id", "task", "source", "trigger", "status", "next_run_at", "created_at", "updated_at", "last_run"],
+    "Source": ["kind", "vibe_project_id", "repo"],
+    "Run": ["run_id", "schedule_id", "job_id", "triggered_by", "status", "started_at", "error", "job_status", "findings"]
+  },
+  "routes": {
+    "GET /api/schedules": "List schedules with optional project_id and status filters.",
+    "GET /api/projects/{projectId}/schedules": "List project schedules and recent runs with findings.",
+    "POST /api/projects/{projectId}/schedules": "Create from task and trigger or preset. Return 201 and schedule.",
+    "PATCH /api/projects/{projectId}/schedules/{scheduleId}": "Edit and return schedule.",
+    "POST /api/projects/{projectId}/schedules/{scheduleId}/pause": "Return paused schedule.",
+    "POST /api/projects/{projectId}/schedules/{scheduleId}/resume": "Return active schedule.",
+    "POST /api/projects/{projectId}/schedules/{scheduleId}/run": "Return schedule and run without moving the deadline. Submission is distinct from job completion.",
+    "DELETE /api/projects/{projectId}/schedules/{scheduleId}": "Confirm deletion of the schedule and history. Require deleted true and matching id. Existing jobs continue.",
+    "GET /api/projects/{projectId}/schedules/{scheduleId}/runs": "Show runs with findings, newest first. Pass next_offset as offset until null."
+  },
+  "invariants": [
+    "Expose Schedules directly in the project workspace. Refresh after writes. Never retry a mutation automatically.",
+    "Use only the authenticated Vibe Worker. No device scheduler, local run store, direct Core calls or copies in shared activity.",
+    "Match recent findings by schedule and run ID. Render reports as plain text. Prefer job_status over submission status.",
+    "Localize controls and statuses in English and Spanish. Format daily wall times and local run timestamps through lib/core/i18n/date_time_format.dart."
+  ]
+}

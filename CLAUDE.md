@@ -4,6 +4,11 @@
 
 Read `spec/service.json` before making any change.
 
+## Scheduled tasks
+
+Follow [spec/schedules.blasto.json](spec/schedules.blasto.json) for project schedules.
+Use the authenticated Vibe Worker and leave scheduling to Blasto Core.
+
 ## Voice and car integrations
 
 Keep phone, Apple CarPlay, Siri AppIntents and Android Auto commands in parity.

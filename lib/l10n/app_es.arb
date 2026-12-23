@@ -2,6 +2,118 @@
   "@@locale": "es",
   "projectSharing": "Compartir proyecto",
   "activity": "Actividad",
+  "schedules": "Tareas programadas",
+  "scheduleDailyAt": "Todos los días a las {time} ({zone})",
+  "@scheduleDailyAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "zone": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleOnEvent": "Evento · {event}",
+  "@scheduleOnEvent": {
+    "placeholders": {
+      "event": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleEveryMinutes": "Cada {count} min",
+  "@scheduleEveryMinutes": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleEverySeconds": "Cada {count} s",
+  "@scheduleEverySeconds": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleError": "No se pudo confirmar el cambio. Actualice la lista antes de volver a intentarlo.",
+  "scheduleForbidden": "Verifique su cuenta y revise sus permisos del proyecto.",
+  "scheduleInvalidRequest": "Revise la tarea, el repositorio y la programación.",
+  "scheduleUnavailable": "Los detalles de la programación o del trabajo no están disponibles en Blasto Core.",
+  "schedulePrompt": "Instrucciones de la tarea",
+  "scheduleDaily": "Todos los días",
+  "scheduleInterval": "Intervalo",
+  "scheduleEvent": "Evento",
+  "scheduleTrigger": "Frecuencia",
+  "scheduleTime": "Hora",
+  "scheduleTimezone": "Zona horaria",
+  "scheduleSeconds": "Intervalo en segundos",
+  "scheduleMinutes": "Intervalo en minutos",
+  "scheduleSubmitted": "Enviada",
+  "scheduleRunning": "En ejecución",
+  "scheduleReview": "Lista para revisión",
+  "scheduleCompleted": "Completada",
+  "scheduleFailed": "Fallida",
+  "scheduleBlocked": "Bloqueada",
+  "scheduleStopped": "Detenida",
+  "scheduleNeedsHuman": "Requiere su intervención",
+  "scheduleLast": "Última ejecución · {date}",
+  "@scheduleLast": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleFindings": "Hallazgos",
+  "scheduleActive": "Programación activa",
+  "schedulePaused": "En pausa",
+  "scheduleNext": "Próxima ejecución · {date}",
+  "@scheduleNext": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleNone": "Sin programar",
+  "scheduleNever": "Aún no hay ejecuciones",
+  "scheduleMore": "Ejecuciones anteriores",
+  "runHistory": "Historial de ejecuciones",
+  "scheduleResume": "Reanudar",
+  "schedulePause": "Pausar",
+  "runNow": "Ejecutar ahora",
+  "scheduleConfirm": "¿Desea eliminar “{name}” y su historial de ejecuciones? Los trabajos en curso continuarán.",
+  "@scheduleConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleEmpty": "Este proyecto aún no tiene tareas programadas.",
+  "dailyBugReview": "Revisión diaria de errores",
+  "newSchedule": "Nueva tarea programada",
+  "scheduleSelectProject": "Seleccione un proyecto",
+  "scheduleNoProjects": "Cree un proyecto en la versión web de Blasto Vibe para programar tareas.",
+  "scheduleLoadError": "No se pudieron cargar las tareas programadas. Revise su conexión y actualice la lista.",
+  "scheduleOffline": "Conéctese a un servidor para gestionar las tareas programadas.",
+  "scheduleUnsupported": "Este servidor no admite tareas programadas.",
+  "scheduleEdit": "Editar tarea programada",
+  "scheduleRequired": "Campo obligatorio",
+  "scheduleRepo": "Repositorio (opcional)",
+  "scheduleIntervalError": "Introduzca un intervalo de al menos un minuto.",
+  "scheduleEventType": "Tipo de evento",
+  "scheduleEventNotice": "Los eventos se guardan para uso futuro. Aún no inician ejecuciones.",
+  "scheduleUnnamed": "Tarea sin nombre",
+  "scheduleQueued": "En cola",
+  "scheduleCancelled": "Cancelada",
+  "scheduleJobUnavailable": "Trabajo no disponible",
+  "scheduleTaskKind": "Tipo de tarea",
+  "scheduleResearch": "Investigación",
+  "schedulePlan": "Planificación",
   "projectContext": "Contexto",
   "forgotPassword": "Olvidé mi contraseña",
   "resetPassword": "Restablecer contraseña",
