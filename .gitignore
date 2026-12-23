@@ -53,3 +53,5 @@ pubspec_overrides.yaml
 google-services.json
 GoogleService-Info.plist
 /lib/l10n/app_localizations*.dart
+
+docs/blastospec-drift.md

@@ -40,4 +40,4 @@ Google requires a [supported category](https://developer.android.com/training/ca
 
 ## Bridge contract
 
-The workspace owns `dev.blasto.vibe_app/car_voice`. Native clients request `getTemplates` or receive `templates` with locale, listening label and four ID/title pairs. They send `voiceCommand` with source, command and optional idea. Flutter returns a string and uses `listen` for prompted recognition or `speak` for playback. Siri supplies dictation and owns its dialog. Workspace disposal sends `disconnect`. Keep [the service spec](../spec/service.json) and mock channel tests in sync.
+The workspace owns `dev.blasto.vibe_app/car_voice`. Native clients request `getTemplates` or receive `templates` with locale, listening label and four ID/title pairs. They send `voiceCommand` with source, command and optional idea. Flutter returns a string and uses `listen` for prompted recognition or `speak` for playback. Siri supplies dictation and owns its dialog. Workspace disposal sends `disconnect`. Keep [the service spec](../spec/service.blastospec) and mock channel tests in sync.
