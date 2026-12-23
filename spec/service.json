@@ -3,7 +3,7 @@
   "kind": "service",
   "service": "vibe-app",
   "repo": "blastoinc/vibe-mobile",
-  "revision": 3,
+  "revision": 4,
   "spec": "Blasto v5",
   "owner": "Blasto Inc",
   "repository": "blastoinc/vibe-mobile",
@@ -94,6 +94,11 @@
   },
   "invariants": [
     {
+      "id": "project-schedules",
+      "rule": "Follow spec/schedules.blasto.json for personal project schedules and findings. Use the authenticated Vibe Worker only. Blasto Core owns timing and execution.",
+      "severity": "must"
+    },
+    {
       "id": "thin-client-storage",
       "rule": "Durable and blob storage are delegated to the Blasto Vibe Worker; the app never connects to a database or blob store directly.",
       "severity": "must"
@@ -144,6 +149,7 @@
       "required_endpoints": [
         { "method": "GET", "path": "/api/health" },
         { "method": "GET", "path": "/api/capabilities" },
+        { "method": "GET", "path": "/api/projects" },
         { "method": "POST", "path": "/api/auth/login" },
         { "method": "POST", "path": "/api/auth/verify" },
         { "method": "POST", "path": "/api/chat" },
@@ -224,6 +230,24 @@
         { "method": "PUT", "path": "/api/email/preferences" }
       ],
       "fallback_behavior": "Fail closed on shared-project access, show setup status and activity as unavailable and never report an unsaved share or preference as done."
+    },
+    {
+      "service": "vibe",
+      "interface": "vibe.schedules.v1",
+      "api_version": "v1",
+      "required_capabilities": ["schedules", "schedules_api_version"],
+      "required_endpoints": [
+        { "method": "GET", "path": "/api/schedules" },
+        { "method": "GET", "path": "/api/projects/{projectId}/schedules" },
+        { "method": "POST", "path": "/api/projects/{projectId}/schedules" },
+        { "method": "PATCH", "path": "/api/projects/{projectId}/schedules/{scheduleId}" },
+        { "method": "POST", "path": "/api/projects/{projectId}/schedules/{scheduleId}/pause" },
+        { "method": "POST", "path": "/api/projects/{projectId}/schedules/{scheduleId}/resume" },
+        { "method": "POST", "path": "/api/projects/{projectId}/schedules/{scheduleId}/run" },
+        { "method": "DELETE", "path": "/api/projects/{projectId}/schedules/{scheduleId}" },
+        { "method": "GET", "path": "/api/projects/{projectId}/schedules/{scheduleId}/runs" }
+      ],
+      "fallback_behavior": "Enable schedules only after v1 discovery. Keep the workspace usable offline or without support. Report failures and never schedule locally."
     }
   ]
 }

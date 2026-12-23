@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'collaboration.dart';
 import 'domain.dart';
+import 'schedule.dart';
 
 const invalidHostMessage = 'Enter a valid HTTPS host, such as vibe.blasto.dev';
 String normalize(String input) {
@@ -313,4 +314,114 @@ extension SetupEmailApi on Worker {
 
   Future<Json> sendTestEmail(String to) =>
       _call('/email/test', data: {if (to.isNotEmpty) 'to': to});
+}
+
+extension SchedulesApi on Worker {
+  Future<bool> supportsSchedules() async {
+    final data = await request('/capabilities', allowMissing: true);
+    final flags = data['capabilities'];
+    return flags is Json &&
+        flags['schedules'] == true &&
+        flags['schedules_api_version'] == 'v1';
+  }
+
+  Future<List<ScheduleProject>> scheduleProjects() =>
+      _list('/projects', 'projects', ScheduleProject.read);
+
+  String _schedules(String projectId, [String? id]) {
+    final path = '${_project(projectId)}/schedules';
+    return id == null ? path : '$path/${Uri.encodeComponent(id)}';
+  }
+
+  Future<Json> _scheduleRequest(String path,
+      {String? method, Json? data}) async {
+    final result = await request(path, method: method, data: data);
+    if (result['ok'] != true || result['api_version'] != 'v1') {
+      throw const FormatException();
+    }
+    return result;
+  }
+
+  Future<List<Schedule>> listSchedules(
+      {String? projectId, String? status}) async {
+    final query = Uri(queryParameters: {
+      if (projectId != null) 'project_id': projectId,
+      if (status != null) 'status': status,
+    }).query;
+    final data = await _scheduleRequest(
+        query.isEmpty ? '/schedules' : '/schedules?$query');
+    return Schedule.list(data['schedules']);
+  }
+
+  Future<({List<Schedule> schedules, List<ScheduleRun> runs})> projectSchedules(
+      String projectId) async {
+    final data = await _scheduleRequest(_schedules(projectId));
+    return (
+      schedules: Schedule.list(data['schedules']),
+      runs: ScheduleRun.list(data['runs'])
+    );
+  }
+
+  Future<({List<ScheduleRun> runs, int? nextOffset})> scheduleRuns(
+      String projectId, String id,
+      {int offset = 0}) async {
+    final data = await _scheduleRequest(
+        '${_schedules(projectId, id)}/runs?offset=$offset');
+    final next = data['next_offset'];
+    return (
+      runs: ScheduleRun.list(data['runs']),
+      nextOffset: next is int && next > offset ? next : null
+    );
+  }
+
+  Schedule _saved(Json data, [String? id]) {
+    final row = data['schedule'];
+    if (row is! Json) throw const FormatException();
+    final schedule = Schedule.read(row);
+    if (schedule.id.isEmpty || id != null && schedule.id != id) {
+      throw const FormatException();
+    }
+    return schedule;
+  }
+
+  Future<Schedule> createSchedule(String projectId, Json input) async =>
+      _saved(await _scheduleRequest(_schedules(projectId), data: input));
+
+  Future<Schedule> dailyBugReview(String projectId, {String? repo}) =>
+      createSchedule(projectId, {
+        'preset': 'daily_bug_review',
+        if (repo != null) 'repo': repo,
+      });
+
+  Future<Schedule> updateSchedule(
+          String projectId, String id, Json changes) async =>
+      _saved(
+          await _scheduleRequest(_schedules(projectId, id),
+              method: 'PATCH', data: changes),
+          id);
+
+  Future<Schedule> pauseSchedule(String projectId, String id) async => _saved(
+      await _scheduleRequest('${_schedules(projectId, id)}/pause', data: {}),
+      id);
+
+  Future<Schedule> resumeSchedule(String projectId, String id) async => _saved(
+      await _scheduleRequest('${_schedules(projectId, id)}/resume', data: {}),
+      id);
+
+  Future<({Schedule schedule, ScheduleRun run})> runSchedule(
+      String projectId, String id) async {
+    final data =
+        await _scheduleRequest('${_schedules(projectId, id)}/run', data: {});
+    final run = data['run'];
+    if (run is! Json || run['schedule_id'] != id) throw const FormatException();
+    return (schedule: _saved(data, id), run: ScheduleRun.read(run));
+  }
+
+  Future<void> deleteSchedule(String projectId, String id) async {
+    final data =
+        await _scheduleRequest(_schedules(projectId, id), method: 'DELETE');
+    if (data['deleted'] != true || data['id'] != id) {
+      throw const FormatException();
+    }
+  }
 }

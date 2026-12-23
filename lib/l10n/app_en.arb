@@ -2,6 +2,118 @@
   "@@locale": "en",
   "projectSharing": "Project sharing",
   "activity": "Activity",
+  "schedules": "Schedules",
+  "scheduleDailyAt": "Daily at {time} ({zone})",
+  "@scheduleDailyAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "zone": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleOnEvent": "Event · {event}",
+  "@scheduleOnEvent": {
+    "placeholders": {
+      "event": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleEveryMinutes": "Every {count} min",
+  "@scheduleEveryMinutes": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleEverySeconds": "Every {count} s",
+  "@scheduleEverySeconds": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleError": "Could not confirm the change. Refresh before trying again.",
+  "scheduleForbidden": "Verify your account and check your project permissions.",
+  "scheduleInvalidRequest": "Check the task, repository and schedule settings.",
+  "scheduleUnavailable": "Schedule or job details are unavailable from Blasto Core.",
+  "schedulePrompt": "Task instructions",
+  "scheduleDaily": "Daily",
+  "scheduleInterval": "Interval",
+  "scheduleEvent": "Event",
+  "scheduleTrigger": "Frequency",
+  "scheduleTime": "Time",
+  "scheduleTimezone": "Time zone",
+  "scheduleSeconds": "Interval in seconds",
+  "scheduleMinutes": "Interval in minutes",
+  "scheduleSubmitted": "Submitted",
+  "scheduleRunning": "Running",
+  "scheduleReview": "Ready for review",
+  "scheduleCompleted": "Completed",
+  "scheduleFailed": "Failed",
+  "scheduleBlocked": "Blocked",
+  "scheduleStopped": "Stopped",
+  "scheduleNeedsHuman": "Needs your input",
+  "scheduleLast": "Last run · {date}",
+  "@scheduleLast": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleFindings": "Findings",
+  "scheduleActive": "Active",
+  "schedulePaused": "Paused",
+  "scheduleNext": "Next run · {date}",
+  "@scheduleNext": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleNone": "Not scheduled",
+  "scheduleNever": "No runs yet",
+  "scheduleMore": "Older runs",
+  "runHistory": "Run history",
+  "scheduleResume": "Resume",
+  "schedulePause": "Pause",
+  "runNow": "Run now",
+  "scheduleConfirm": "Delete “{name}” and its run history? Existing jobs will continue.",
+  "@scheduleConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleEmpty": "No schedules for this project yet.",
+  "dailyBugReview": "Daily bug review",
+  "newSchedule": "New schedule",
+  "scheduleSelectProject": "Select a project",
+  "scheduleNoProjects": "Create a project in Blasto Vibe on the web to schedule tasks.",
+  "scheduleLoadError": "Could not load schedules. Check your connection and refresh.",
+  "scheduleOffline": "Connect to a server to manage schedules.",
+  "scheduleUnsupported": "This server does not support schedules.",
+  "scheduleEdit": "Edit schedule",
+  "scheduleRequired": "Required",
+  "scheduleRepo": "Repository (optional)",
+  "scheduleIntervalError": "Enter an interval of at least one minute.",
+  "scheduleEventType": "Event type",
+  "scheduleEventNotice": "Event triggers are saved for future use. They do not start runs yet.",
+  "scheduleUnnamed": "Untitled schedule",
+  "scheduleQueued": "Queued",
+  "scheduleCancelled": "Cancelled",
+  "scheduleJobUnavailable": "Job unavailable",
+  "scheduleTaskKind": "Task type",
+  "scheduleResearch": "Research",
+  "schedulePlan": "Plan",
   "projectContext": "Context",
   "forgotPassword": "Forgot password",
   "resetPassword": "Reset password",
