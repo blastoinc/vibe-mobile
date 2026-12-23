@@ -3,7 +3,7 @@
   "kind": "service",
   "service": "vibe-app",
   "repo": "blastoinc/vibe-mobile",
-  "revision": 4,
+  "revision": 5,
   "spec": "Blasto v5",
   "owner": "Blasto Inc",
   "repository": "blastoinc/vibe-mobile",
@@ -95,7 +95,7 @@
   "invariants": [
     {
       "id": "project-schedules",
-      "rule": "Follow spec/schedules.blasto.json for personal project schedules and findings. Use the authenticated Vibe Worker only. Blasto Core owns timing and execution.",
+      "rule": "Follow spec/schedules.blasto.blastospec for personal project schedules and findings. Use the authenticated Vibe Worker only. Blasto Core owns timing and execution.",
       "severity": "must"
     },
     {
@@ -136,6 +136,11 @@
     {
       "id": "blasto-branding",
       "rule": "User-facing surfaces and docs use only Blasto branding: Blasto, Blasto Core, Blasto Vibe, Blasto Bots, Blasto Inc, blastoinc, blasto.dev.",
+      "severity": "must"
+    },
+    {
+      "id": "compiled-only-distribution",
+      "rule": "Customer builds are Flutter release builds (flutter build with --release). Ship only compiled output: no source checkout, raw source, source maps, tests or specs. A release must not ship if its artifact includes source files or source maps. Keep installation easy.",
       "severity": "must"
     }
   ],
@@ -185,6 +190,10 @@
         { "method": "POST", "path": "/api/idea-generator/sessions" },
         { "method": "POST", "path": "/api/idea-generator/sessions/{id}/message" },
         { "method": "GET", "path": "/api/idea-generator/sessions/{id}" },
+        { "method": "POST", "path": "/api/idea-generator/sessions/{id}/answer" },
+        { "method": "POST", "path": "/api/idea-generator/sessions/{id}/generate" },
+        { "method": "POST", "path": "/api/idea-generator/sessions/{id}/refine" },
+        { "method": "POST", "path": "/api/idea-generator/sessions/{id}/create-project" },
         { "method": "POST", "path": "/api/idea-generator/sessions/{id}/promote" }
       ],
       "fallback_behavior": "Show the Idea Generator as unavailable without blocking the workspace; never report an unsaved promotion as done."
@@ -211,6 +220,7 @@
       "required_endpoints": [
         { "method": "GET", "path": "/api/context/system" },
         { "method": "PUT", "path": "/api/context/system" },
+        { "method": "PUT", "path": "/api/context/system/settings" },
         { "method": "POST", "path": "/api/context/system/{id}/pin" },
         { "method": "DELETE", "path": "/api/context/system/{id}" }
       ],
