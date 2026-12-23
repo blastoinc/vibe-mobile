@@ -3,9 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:vibe_app/domain.dart';
-import 'package:vibe_app/server.dart';
-import 'package:vibe_app/push.dart';
+import 'package:vibe_mobile/domain.dart';
+import 'package:vibe_mobile/server.dart';
+import 'package:vibe_mobile/push.dart';
 
 class FakePush implements PushAdapter {
   Permission result = Permission.granted;

@@ -7,12 +7,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:vibe_app/app.dart';
-import 'package:vibe_app/car_voice.dart';
-import 'package:vibe_app/core/i18n/locale_controller.dart';
-import 'package:vibe_app/domain.dart';
-import 'package:vibe_app/push.dart';
-import 'package:vibe_app/server.dart';
+import 'package:vibe_mobile/app.dart';
+import 'package:vibe_mobile/car_voice.dart';
+import 'package:vibe_mobile/core/i18n/locale_controller.dart';
+import 'package:vibe_mobile/domain.dart';
+import 'package:vibe_mobile/push.dart';
+import 'package:vibe_mobile/server.dart';
 
 import 'domain_test.dart' show FakePush;
 

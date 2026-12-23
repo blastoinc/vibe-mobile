@@ -5,16 +5,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:vibe_app/app.dart';
-import 'package:vibe_app/push.dart';
+import 'package:vibe_mobile/app.dart';
+import 'package:vibe_mobile/push.dart';
 import 'domain_test.dart' show FakePush;
-import 'package:vibe_app/context.dart';
-import 'package:vibe_app/domain.dart';
-import 'package:vibe_app/ideas.dart';
-import 'package:vibe_app/questions.dart';
-import 'package:vibe_app/l10n/app_localizations.dart';
-import 'package:vibe_app/server.dart';
-import 'package:vibe_app/worksheets.dart';
+import 'package:vibe_mobile/context.dart';
+import 'package:vibe_mobile/domain.dart';
+import 'package:vibe_mobile/ideas.dart';
+import 'package:vibe_mobile/questions.dart';
+import 'package:vibe_mobile/l10n/app_localizations.dart';
+import 'package:vibe_mobile/server.dart';
+import 'package:vibe_mobile/worksheets.dart';
 
 Future<void> tap(WidgetTester t, String title) async {
   final target = find.text(title).first;

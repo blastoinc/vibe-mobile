@@ -6,11 +6,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:vibe_app/core/i18n/date_time_format.dart';
-import 'package:vibe_app/core/i18n/languages.dart';
-import 'package:vibe_app/core/i18n/locale_controller.dart';
-import 'package:vibe_app/l10n/app_localizations.dart';
-import 'package:vibe_app/server.dart';
+import 'package:vibe_mobile/core/i18n/date_time_format.dart';
+import 'package:vibe_mobile/core/i18n/languages.dart';
+import 'package:vibe_mobile/core/i18n/locale_controller.dart';
+import 'package:vibe_mobile/l10n/app_localizations.dart';
+import 'package:vibe_mobile/server.dart';
 
 Map<String, dynamic> catalog(String language) {
   final data = jsonDecode(File('lib/l10n/app_$language.arb').readAsStringSync())
