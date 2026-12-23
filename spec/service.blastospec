@@ -3,7 +3,7 @@
   "kind": "service",
   "service": "vibe-app",
   "repo": "blastoinc/vibe-mobile",
-  "revision": 5,
+  "revision": 6,
   "spec": "Blasto v5",
   "owner": "Blasto Inc",
   "repository": "blastoinc/vibe-mobile",
@@ -96,7 +96,7 @@
   "invariants": [
     {
       "id": "project-schedules",
-      "rule": "Follow spec/schedules.blasto.json for personal project schedules and findings. Use the authenticated Vibe Worker only. Blasto Core owns timing and execution.",
+      "rule": "Follow spec/schedules.blasto.blastospec for personal project schedules and findings. Use the authenticated Vibe Worker only. Blasto Core owns timing and execution.",
       "severity": "must"
     },
     {
@@ -142,6 +142,11 @@
     {
       "id": "blasto-branding",
       "rule": "User-facing surfaces and docs use only Blasto branding: Blasto, Blasto Core, Blasto Vibe, Blasto Bots, Blasto Inc, blastoinc, blasto.dev.",
+      "severity": "must"
+    },
+    {
+      "id": "compiled-only-distribution",
+      "rule": "Customer builds are Flutter release builds (flutter build with --release). Ship only compiled output: no source checkout, raw source, source maps, tests or specs. A release must not ship if its artifact includes source files or source maps. Keep installation easy.",
       "severity": "must"
     }
   ],
@@ -204,6 +209,10 @@
         { "method": "POST", "path": "/api/idea-generator/sessions" },
         { "method": "POST", "path": "/api/idea-generator/sessions/{id}/message" },
         { "method": "GET", "path": "/api/idea-generator/sessions/{id}" },
+        { "method": "POST", "path": "/api/idea-generator/sessions/{id}/answer" },
+        { "method": "POST", "path": "/api/idea-generator/sessions/{id}/generate" },
+        { "method": "POST", "path": "/api/idea-generator/sessions/{id}/refine" },
+        { "method": "POST", "path": "/api/idea-generator/sessions/{id}/create-project" },
         { "method": "POST", "path": "/api/idea-generator/sessions/{id}/promote" }
       ],
       "fallback_behavior": "Show the Idea Generator as unavailable without blocking the workspace; never report an unsaved promotion as done."
@@ -218,7 +227,9 @@
         { "method": "GET", "path": "/api/worksheets" },
         { "method": "GET", "path": "/api/worksheets/{id}" },
         { "method": "PATCH", "path": "/api/worksheets/{id}" },
-        { "method": "POST", "path": "/api/worksheets/{id}/apply" }
+        { "method": "POST", "path": "/api/worksheets/{id}/apply" },
+        { "method": "POST", "path": "/api/worksheets" },
+        { "method": "POST", "path": "/api/worksheets/{id}/submit" }
       ],
       "fallback_behavior": "Keep free-form prompting available; never report an unsaved or unapplied worksheet as done."
     },
@@ -230,8 +241,12 @@
       "required_endpoints": [
         { "method": "GET", "path": "/api/context/system" },
         { "method": "PUT", "path": "/api/context/system" },
+        { "method": "PUT", "path": "/api/context/system/settings" },
         { "method": "POST", "path": "/api/context/system/{id}/pin" },
-        { "method": "DELETE", "path": "/api/context/system/{id}" }
+        { "method": "DELETE", "path": "/api/context/system/{id}" },
+        { "method": "POST", "path": "/api/context/system/learn" },
+        { "method": "PATCH", "path": "/api/context/system/{id}" },
+        { "method": "POST", "path": "/api/context/system/sync" }
       ],
       "fallback_behavior": "Show learned context as unsynced; never report an unsaved edit, pin or forget as applied."
     },
@@ -245,8 +260,18 @@
         { "method": "POST", "path": "/api/projects/{id}/shares" },
         { "method": "GET", "path": "/api/projects/{id}/activity" },
         { "method": "GET", "path": "/api/onboarding/status" },
-        { "method": "GET", "path": "/api/email/preferences" },
-        { "method": "PUT", "path": "/api/email/preferences" }
+        { "method": "GET", "path": "/api/notifications/email/preferences" },
+        { "method": "PUT", "path": "/api/notifications/email/preferences" },
+        { "method": "DELETE", "path": "/api/projects/{id}/shares/{userId}" },
+        { "method": "POST", "path": "/api/projects/{id}/activity" },
+        { "method": "PATCH", "path": "/api/projects/{id}/activity/{activityId}/mark" },
+        { "method": "GET", "path": "/api/projects/shared" },
+        { "method": "GET", "path": "/api/vibe/capabilities" },
+        { "method": "GET", "path": "/api/vibe/projects" },
+        { "method": "GET", "path": "/api/vibe/projects/{id}/context" },
+        { "method": "POST", "path": "/api/vibe/projects/{id}/context" },
+        { "method": "GET", "path": "/api/setup/walkthrough" },
+        { "method": "POST", "path": "/api/setup/walkthrough/progress" }
       ],
       "fallback_behavior": "Fail closed on shared-project access, show setup status and activity as unavailable and never report an unsaved share or preference as done."
     },
@@ -267,6 +292,27 @@
         { "method": "GET", "path": "/api/projects/{projectId}/schedules/{scheduleId}/runs" }
       ],
       "fallback_behavior": "Enable schedules only after v1 discovery. Keep the workspace usable offline or without support. Report failures and never schedule locally."
+    },
+    {
+      "service": "vibe",
+      "interface": "vibe.setup.v1",
+      "api_version": "v1",
+      "required_endpoints": [
+        { "method": "GET", "path": "/api/storage/config" },
+        { "method": "PUT", "path": "/api/storage/config" },
+        { "method": "POST", "path": "/api/storage/test" },
+        { "method": "POST", "path": "/api/auth/forgot-password" },
+        { "method": "POST", "path": "/api/auth/reset-password" },
+        { "method": "POST", "path": "/api/auth/verify-email/request" },
+        { "method": "POST", "path": "/api/auth/verify-email/confirm" },
+        { "method": "GET", "path": "/api/email/status" },
+        { "method": "POST", "path": "/api/email/test" }
+      ],
+      "optional_endpoints": [
+        { "method": "GET", "path": "/api/preferences", "notes": "Account language preference. Older Workers may not expose it, and the app keeps the local choice." },
+        { "method": "POST", "path": "/api/preferences", "notes": "Account language preference. Older Workers may not expose it, and the app keeps the local choice." }
+      ],
+      "fallback_behavior": "Show storage setup, password reset, email verification and email setup as unavailable on older Workers, and never report a failed save, test or email as done."
     }
   ]
 }

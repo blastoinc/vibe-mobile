@@ -75,7 +75,7 @@ Iterable<(String, String)> spanishCopy() sync* {
     }
   }
 
-  final service = jsonDecode(File('spec/service.json').readAsStringSync());
+  final service = jsonDecode(File('spec/service.blastospec').readAsStringSync());
   final commands = service['carVoice']['commands'] as Map;
   for (final pair in commands.values) {
     yield ('carVoice.commands', pair[1] as String);
