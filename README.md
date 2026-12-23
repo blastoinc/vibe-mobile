@@ -27,7 +27,7 @@ Open **VCS** or choose **VCS / Repos** from a project menu. Select GitHub, Bitbu
 
 Enter an origin such as `https://vibe.yourdomain.workers.dev` or `https://vibe.blasto.dev`. A bare hostname defaults to HTTPS. HTTP is allowed only for localhost and 127.0.0.1, which refer to the device itself. Connect checks `GET /api/health` before saving. Allow this endpoint through Cloudflare Access and return a successful JSON object such as `{"ok":true}`.
 
-Use a bearer token, email and password, or open the provider in your browser and paste the returned token. Bearer tokens stay in memory. Sign in again after restarting. Saved servers, local trees and notification history use shared preferences. Local data is scoped by origin, shared across accounts on that origin. Disable push before signing out or retiring a server so the old registration can be removed.
+If the workspace uses Blasto Core, choose **Sign in with Blasto Core**. The system browser shares one Core login across Blasto apps, and **Settings → Sign out of all Blasto apps** ends it everywhere. You can also use a bearer token, email and password, or open the provider in your browser and paste the returned token. Bearer tokens stay in memory. Sign in again after restarting. Saved servers, local trees and notification history use shared preferences. Local data is scoped by origin, shared across accounts on that origin. Signing out removes the push registration when the server is reachable. Disable push before retiring a server.
 
 ### Expected integration contract
 
@@ -39,10 +39,14 @@ The following routes are client assumptions to verify against your deployment. S
 | --- | --- |
 | POST /api/auth/login | Send email and password. Return token or sessionToken, or challengeId and methods drawn from totp, passkey and webauthn. |
 | POST /api/auth/verify | Send challengeId, method and a current six-digit code or credential. The server verifies TOTP. The passkey hook calls passkey on dev.blasto.vibe/mobile with origin and challenge. Supply a native WebAuthn handler and associated domains for your relying party. |
+| GET /api/auth/status or /api/auth/session | Return sso_enabled. When true, also return sso_login_url as /api/auth/sso/login, which redirects to /authorize on the Core origin. Core sign-in stays hidden otherwise. |
+| POST /api/auth/logout | End the session of the bearer token. With a Core access token, end the Core session too. |
 | GET /api/auth/github or /api/auth/cloudflare | Start browser sign-in. The provider flow must offer a session token on completion. |
 | POST /api/chat or /api/code | Send projectId, flow, model and message. Return a reply string in a JSON object. |
 | POST /api/assets | Multipart file, id and projectId. Remove via POST /api/assets/remove with id and projectId. The project tree itself is local. |
 | WebSocket /api/voice | Send projectId, flow, model and voice in the first JSON frame, then mono 24 kHz PCM16 audio. Return transcript lines as text frames. Mute suspends audio transmission. The client displays text replies and does not play synthesized audio. |
+
+For Core sign-in, register a public client in Core with the ID `vibe-mobile`, the app `vibe`, and `blasto-vibe://auth/callback` as both a redirect URI and a post-logout redirect URI. The app uses Authorization Code with PKCE S256 and sends the Core access token to the workspace as a bearer token. The workspace must accept it.
 
 The VCS client in lib/vcs.dart uses `/api/vcs/{github|bitbucket|origin}/repos/{owner}/{repo}` with the following suffixes. The Worker should recheck permissions and merge readiness at submission.
 

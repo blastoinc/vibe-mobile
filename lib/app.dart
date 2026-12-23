@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -5,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'access.dart';
 import 'car_voice.dart';
 import 'context.dart';
+import 'core_sso.dart';
 import 'core/i18n/date_time_format.dart';
 import 'core/i18n/locale_controller.dart';
 import 'domain.dart';
@@ -57,15 +59,17 @@ ThemeData palette(bool dark) {
 }
 
 class VibeApp extends StatefulWidget {
-  const VibeApp(this.inbox, this.pick, {super.key, this.factory = Worker.new});
+  const VibeApp(this.inbox, this.pick,
+      {super.key, this.factory = Worker.new, this.browse = openBrowser});
   final Inbox inbox;
   final Future<Asset?> Function() pick;
   final Worker Function(String) factory;
+  final Future<bool> Function(Uri) browse;
   @override
   State<VibeApp> createState() => _VibeAppState();
 }
 
-class _VibeAppState extends State<VibeApp> {
+class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
   late final servers = Servers(widget.inbox.prefs);
   late ThemeMode theme =
       ThemeMode.values.byName(servers.prefs.getString('theme') ?? 'system');
@@ -74,15 +78,84 @@ class _VibeAppState extends State<VibeApp> {
       ? null
       : widget.factory(servers.active!);
   late final locales = LocaleController(servers.prefs);
+  final navigator = GlobalKey<NavigatorState>();
+  final coreCallbacks = StreamController<Uri>.broadcast();
 
   @override
   void initState() {
     super.initState();
+    // Registered before the navigator, which would treat a callback as a route.
+    WidgetsBinding.instance.addObserver(this);
     locales.addListener(refresh);
     locales.attach(worker);
   }
 
   void refresh() => setState(() {});
+
+  @override
+  Future<bool> didPushRouteInformation(
+      RouteInformation routeInformation) async {
+    if (!isCoreCallback(routeInformation.uri)) return false;
+    coreCallbacks.add(routeInformation.uri);
+    return true;
+  }
+
+  void signedIn({String? token, CoreSession? core}) {
+    final old = worker!;
+    final next = Worker(old.origin,
+        client: old.client,
+        userId: old.userId,
+        workspaceId: old.workspaceId,
+        token: token,
+        core: core);
+    core?.onEnded = () {
+      if (!mounted || worker != next) return;
+      signedOut();
+      next.client.close();
+    };
+    setState(() => worker = next);
+    locales.attach(next);
+  }
+
+  /// Returns to the sign-in screen without closing the old worker.
+  void signedOut() {
+    navigator.currentState?.popUntil((route) => route.isFirst);
+    setState(() => worker = widget.factory(worker!.origin));
+    locales.attach(worker);
+  }
+
+  Future<void> signOut() async {
+    final old = worker!;
+    if (widget.inbox.enabled) {
+      try {
+        await widget.inbox.disable(old).timeout(const Duration(seconds: 10));
+      } catch (_) {
+        // The registration stays saved for a retry. Sign-out must not wait.
+      }
+    }
+    if (!mounted || worker != old) return;
+    signedOut();
+    final ended = await old.signOut();
+    old.client.close();
+    // The browser holds the Core cookie that other Blasto apps share.
+    final page = old.core?.logoutUrl;
+    var opened = false;
+    if (page != null) {
+      try {
+        opened = await widget.browse(page);
+      } catch (_) {
+        opened = false;
+      }
+    }
+    if (!ended && !opened) warnSignOut();
+  }
+
+  void warnSignOut() {
+    final context = navigator.currentContext;
+    if (context == null) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(AppLocalizations.of(context)!.signOutUnconfirmed)));
+  }
 
   Future<void> connect(String? url) async {
     if (url == '') {
@@ -106,6 +179,9 @@ class _VibeAppState extends State<VibeApp> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    coreCallbacks.close();
+    worker?.core?.close();
     locales.dispose();
     worker?.client.close();
     super.dispose();
@@ -113,6 +189,7 @@ class _VibeAppState extends State<VibeApp> {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
+      navigatorKey: navigator,
       locale: Locale(locales.language),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
@@ -130,16 +207,12 @@ class _VibeAppState extends State<VibeApp> {
                       factory: widget.factory,
                       worker: worker,
                       onAccount: locales.applyAccount,
-                      login: setup
-                          ? null
-                          : (token) {
-                              setState(() => worker = Worker(worker!.origin,
-                                  client: worker!.client,
-                                  userId: worker!.userId,
-                                  workspaceId: worker!.workspaceId,
-                                  token: token));
-                              locales.attach(worker);
-                            })));
+                      browse: widget.browse,
+                      coreCallbacks: coreCallbacks.stream,
+                      coreLogin:
+                          setup ? null : (session) => signedIn(core: session),
+                      login:
+                          setup ? null : (token) => signedIn(token: token))));
         }
         return Workspace(
             key: ObjectKey(worker),
@@ -151,6 +224,7 @@ class _VibeAppState extends State<VibeApp> {
               servers.prefs.setString('theme', t.name);
               setState(() => theme = t);
             },
+            signOut: signOut,
             switchServer: () => setState(() => setup = true));
       }));
 }
@@ -163,12 +237,14 @@ class Workspace extends StatefulWidget {
       required this.worker,
       required this.theme,
       required this.changeTheme,
+      required this.signOut,
       required this.switchServer});
   final LocaleController locales;
   final VibeApp app;
   final Worker? worker;
   final ThemeMode theme;
   final ValueChanged<ThemeMode> changeTheme;
+  final Future<void> Function() signOut;
   final VoidCallback switchServer;
   @override
   State<Workspace> createState() => _WorkspaceState();
@@ -531,6 +607,13 @@ class _WorkspaceState extends State<Workspace> {
             title: Text(api?.origin ?? strings.offline),
             subtitle: Text(strings.switchServer),
             onTap: busy ? null : widget.switchServer),
+        if (api != null)
+          ListTile(
+              leading: const Icon(Icons.logout),
+              title: Text(api?.core == null
+                  ? strings.signOut
+                  : strings.signOutEverywhere),
+              onTap: busy ? null : () => run(widget.signOut)),
         DropdownButtonFormField<String>(
             decoration: InputDecoration(labelText: strings.language),
             isExpanded: true,

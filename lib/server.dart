@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'collaboration.dart';
+import 'core_sso.dart';
 import 'domain.dart';
 import 'schedule.dart';
 
@@ -55,11 +56,20 @@ const native = MethodChannel('dev.blasto.vibe/mobile');
 
 class Worker {
   Worker(this.origin,
-      {this.token, this.userId, this.workspaceId, http.Client? client})
-      : client = client ?? http.Client();
+      {String? token,
+      this.core,
+      this.userId,
+      this.workspaceId,
+      http.Client? client})
+      : _token = token,
+        client = client ?? http.Client();
   final String origin;
   String language = 'en';
-  final String? token, userId, workspaceId;
+  final String? _token, userId, workspaceId;
+
+  /// Set after Blasto Core sign-in. It renews the bearer token.
+  final CoreSession? core;
+  String? get token => core?.accessToken ?? _token;
   final http.Client client;
   Future<Json> registerPushToken(Json device) =>
       request("/push/register", data: device);
@@ -69,6 +79,22 @@ class Worker {
     try {
       final response = await request('/health');
       return response['ok'] != false && response['status'] != 'error';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Ends the session on the server, and with Core in every Blasto app.
+  /// False means that the server did not confirm it.
+  Future<bool> signOut() async {
+    core?.close();
+    try {
+      await request('/auth/logout', data: {})
+          .timeout(const Duration(seconds: 10));
+      return true;
+    } on WorkerError catch (error) {
+      // Older servers have no sign-out, or already ended the session.
+      return core == null && [401, 404, 405].contains(error.status);
     } catch (_) {
       return false;
     }
@@ -210,6 +236,8 @@ class Worker {
       String? method,
       bool allowMissing = false,
       bool validation = false}) async {
+    final session = core;
+    if (session != null) await session.ensureFresh();
     final uri = Uri.parse('$origin/api$path');
     final http.BaseRequest req;
     if (upload != null) {
@@ -244,6 +272,14 @@ class Worker {
         ...jsonDecode(utf8.decode(response.bodyBytes)) as Json,
         'ok': false
       };
+    }
+    if (response.statusCode == 401 && session != null) {
+      try {
+        // Core tells whether the person signed out in another Blasto app.
+        await session.refresh();
+      } on Exception {
+        // The request still fails with its own status.
+      }
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw WorkerError(response.statusCode);
