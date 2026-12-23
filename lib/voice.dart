@@ -13,6 +13,7 @@ class Conversation {
     if (!await recorder.hasPermission()) {
       throw StateError('Microphone access required');
     }
+    await worker.core?.ensureFresh();
     final url = worker.origin.replaceFirst('http', 'ws');
     final ws = await WebSocket.connect('$url/api/voice', headers: {
       'Accept-Language': worker.language,

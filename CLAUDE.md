@@ -9,6 +9,16 @@ Read `spec/service.blastospec` before making any change.
 Follow [spec/schedules.blasto.blastospec](spec/schedules.blasto.blastospec) for project schedules.
 Use the authenticated Vibe Worker and leave scheduling to Blasto Core.
 
+## Blasto Core sign-in
+
+Keep the OIDC client in lib/core_sso.dart and follow the core-sso invariant in
+spec/service.json. Offer it only when the workspace reports sso_enabled. Use the
+system browser, PKCE S256 and blasto-vibe://auth/callback, declared in Info.plist
+and AndroidManifest.xml. Keep tokens in memory and send them only to the
+workspace origin. Sign-out must end the Core session in every Blasto app.
+Password, token, GitHub and Cloudflare sign-in must keep working without Core.
+Update test/core_sso_test.dart with every change.
+
 ## Voice and car integrations
 
 Keep phone, Apple CarPlay, Siri AppIntents and Android Auto commands in parity.

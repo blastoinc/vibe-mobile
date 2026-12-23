@@ -1,16 +1,25 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'core_sso.dart';
 import 'domain.dart';
 import 'l10n/app_localizations.dart';
 import 'server.dart';
 import 'setup_email.dart';
+
+Future<bool> openBrowser(Uri url) =>
+    launchUrl(url, mode: LaunchMode.externalApplication);
 
 class Access extends StatefulWidget {
   const Access(this.servers, this.connect,
       {super.key,
       this.worker,
       this.login,
+      this.coreLogin,
+      this.coreCallbacks,
+      this.browse = openBrowser,
       this.onAccount,
       this.factory = Worker.new});
   final ValueChanged<Json>? onAccount;
@@ -19,6 +28,9 @@ class Access extends StatefulWidget {
   final Worker Function(String) factory;
   final Future<void> Function(String?) connect;
   final void Function(String)? login;
+  final void Function(CoreSession)? coreLogin;
+  final Stream<Uri>? coreCallbacks;
+  final Future<bool> Function(Uri) browse;
   @override
   State<Access> createState() => _AccessState();
 }
@@ -30,8 +42,54 @@ class _AccessState extends State<Access> {
   Json? challenge;
   bool busy = false;
   String status = '';
+  bool core = false;
+  CoreSignIn? coreSignIn;
+  StreamSubscription<Uri>? callbacks;
+  @override
+  void initState() {
+    super.initState();
+    if (widget.coreLogin == null) return;
+    callbacks = widget.coreCallbacks?.listen((uri) {
+      if (coreSignIn != null) run(() => finishCore(uri));
+    });
+    findCore();
+  }
+
+  Future<void> findCore() async {
+    final api = widget.worker!;
+    try {
+      final found = await usesCore(api.origin, api.client);
+      if (mounted) setState(() => core = found);
+    } catch (_) {
+      // The other sign-in methods stay available.
+    }
+  }
+
+  Future<void> startCore() async {
+    final api = widget.worker!;
+    coreSignIn = null;
+    final provider = await CoreProvider.find(api.origin, api.client);
+    if (!mounted) return;
+    final attempt = coreSignIn = CoreSignIn(provider);
+    status = strings.coreContinue;
+    if (!await widget.browse(attempt.url)) {
+      coreSignIn = null;
+      throw const CoreSsoException('Browser unavailable');
+    }
+  }
+
+  Future<void> finishCore(Uri callback) async {
+    final attempt = coreSignIn!;
+    // A callback for another attempt throws here and leaves this one open.
+    final code = attempt.code(callback);
+    coreSignIn = null;
+    final session = await attempt.exchange(code, widget.worker!.client);
+    if (mounted) widget.coreLogin!(session);
+  }
+
   @override
   void dispose() {
+    callbacks?.cancel();
     host.dispose();
     super.dispose();
   }
@@ -47,6 +105,8 @@ class _AccessState extends State<Access> {
       if (!mounted) return;
       status =
           e.message == invalidHostMessage ? strings.invalidHost : e.message;
+    } on CoreSsoException {
+      if (mounted) status = strings.coreSignInFailed;
     } catch (_) {
       if (mounted) status = strings.accessFailed;
     }
@@ -152,6 +212,10 @@ class _AccessState extends State<Access> {
                       ] else if (challenge == null) ...[
                         Text(widget.worker!.origin,
                             textAlign: TextAlign.center),
+                        if (core) ...[
+                          button(strings.coreSignIn, startCore),
+                          const Divider(),
+                        ],
                         TextField(
                             obscureText: true,
                             onChanged: (v) => token = v,

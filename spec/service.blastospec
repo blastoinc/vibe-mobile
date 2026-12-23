@@ -75,12 +75,13 @@
       ]
     },
     "auth": {
-      "mechanisms": ["bearer", "email_password", "github_oauth", "cloudflare_access"],
+      "mechanisms": ["bearer", "email_password", "github_oauth", "cloudflare_access", "core_oidc_pkce"],
       "rbac_scopes": ["vibe", "project"],
       "mfa_methods": ["totp", "webauthn", "passkey"],
       "invariants": [
         "Verify /api/health before saving a server origin",
-        "Keep bearer tokens in memory only"
+        "Keep bearer tokens in memory only",
+        "Use Blasto Core sign-in only when the workspace reports sso_enabled, and keep every older sign-in method"
       ]
     },
     "vcs_providers": ["github", "bitbucket", "origin"],
@@ -96,6 +97,11 @@
     {
       "id": "project-schedules",
       "rule": "Follow spec/schedules.blasto.blastospec for personal project schedules and findings. Use the authenticated Vibe Worker only. Blasto Core owns timing and execution.",
+      "severity": "must"
+    },
+    {
+      "id": "core-sso",
+      "rule": "Offer Blasto Core sign-in only when GET /api/auth/status or GET /api/auth/session returns sso_enabled true with sso_login_url /api/auth/sso/login. Take the Core origin from that URL's redirect to /authorize and require HTTPS, an exact issuer match and same-origin endpoints in /.well-known/openid-configuration. Open the system browser with the public client vibe-mobile, Authorization Code, PKCE S256, scope openid profile email, state, nonce and redirect URI blasto-vibe://auth/callback. Reject callbacks with another state, an error or no single code. Keep Core tokens in memory, send the access token only to the workspace origin and share one renewal per single-use refresh token. Return to sign-in when Core ends the session. Sign-out calls POST /api/auth/logout and opens end_session_endpoint with id_token_hint, which ends the session in every Blasto app. Password, token, GitHub and Cloudflare sign-in stay unchanged.",
       "severity": "must"
     },
     {
@@ -166,6 +172,19 @@
         { "method": "POST", "path": "/api/push/unregister" }
       ],
       "fallback_behavior": "Keep Demo / Offline mode available, report failed requests and never report an unsent message, asset or push registration as done."
+    },
+    {
+      "service": "core",
+      "interface": "core.sso.v1",
+      "api_version": "v1",
+      "required_capabilities": [],
+      "required_endpoints": [
+        { "method": "GET", "path": "/.well-known/openid-configuration" },
+        { "method": "GET", "path": "/authorize" },
+        { "method": "POST", "path": "/token" },
+        { "method": "GET", "path": "/logout" }
+      ],
+      "fallback_behavior": "Used only when the workspace reports sso_enabled. Otherwise, or while Core is unavailable, keep password, token, GitHub and Cloudflare sign-in available and never report an unconfirmed sign-out as done."
     },
     {
       "service": "vibe",
