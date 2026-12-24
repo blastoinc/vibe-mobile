@@ -141,7 +141,9 @@ void main() {
     }
 
     await tap('Pull requests');
-    expect(find.textContaining('open · labels → main'), findsOneWidget);
+    expect(find.text('open'), findsOneWidget);
+    expect(find.text('draft'), findsOneWidget);
+    expect(find.textContaining('labels → main'), findsNWidgets(2));
     expect(find.textContaining('Checks: passed · 2/2'), findsNWidgets(2));
     expect(
         t

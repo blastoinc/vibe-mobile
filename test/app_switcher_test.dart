@@ -14,6 +14,7 @@ import 'package:vibe_mobile/l10n/app_localizations.dart';
 import 'package:vibe_mobile/push.dart';
 import 'package:vibe_mobile/server.dart';
 import 'package:vibe_mobile/switcher_view.dart';
+import 'package:vibe_mobile/theme.dart';
 
 import 'domain_test.dart' show FakePush;
 
@@ -341,7 +342,8 @@ void main() {
               w.position == DecorationPosition.foreground &&
               w.decoration is BoxDecoration &&
               (w.decoration as BoxDecoration).border ==
-                  Border.all(color: const Color.fromRGBO(169, 167, 157, 0.70)),
+                  Border.all(
+                      color: BlastoTokens.brightness(true).muted.withAlpha(179)),
         ),
         findsOneWidget,
       );

@@ -10,6 +10,7 @@ import 'context.dart';
 import 'core_sso.dart';
 import 'core/i18n/date_time_format.dart';
 import 'core/i18n/locale_controller.dart';
+import 'core/theme/theme_controller.dart';
 import 'domain.dart';
 import 'help.dart';
 import 'ideas.dart';
@@ -24,41 +25,10 @@ import 'shared.dart';
 import 'source.dart';
 import 'switcher_view.dart';
 import 'voice.dart';
+import 'theme.dart';
 import 'worksheets.dart';
 
-ThemeData palette(bool dark) {
-  final bg = Color(dark ? 0xff1f1e1d : 0xfff7f6f2);
-  final card = Color(dark ? 0xff282725 : 0xfffffefa);
-  final ink = Color(dark ? 0xfff7f6f2 : 0xff1f1e1d);
-  final accent = Color(dark ? 0xfff29a75 : 0xffad4828);
-  final line = Color(dark ? 0xff3b3835 : 0xffe4e1d8);
-  final colors = ColorScheme.fromSeed(
-          seedColor: accent,
-          brightness: dark ? Brightness.dark : Brightness.light)
-      .copyWith(
-          primary: accent,
-          onPrimary: dark ? bg : card,
-          surface: bg,
-          onSurface: ink,
-          surfaceContainer: card,
-          surfaceContainerLow: card,
-          outlineVariant: line);
-  return ThemeData(
-      colorScheme: colors,
-      scaffoldBackgroundColor: bg,
-      dividerColor: line,
-      cardColor: card,
-      cardTheme: CardThemeData(
-          color: card,
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: BorderSide(color: line))),
-      inputDecorationTheme: InputDecorationTheme(
-          filled: true,
-          fillColor: card,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(16))));
-}
+export 'theme.dart' show palette;
 
 class VibeApp extends StatefulWidget {
   const VibeApp(this.inbox, this.pick,
@@ -73,8 +43,7 @@ class VibeApp extends StatefulWidget {
 
 class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
   late final servers = Servers(widget.inbox.prefs);
-  late ThemeMode theme =
-      ThemeMode.values.byName(servers.prefs.getString('theme') ?? 'system');
+  late final themes = ThemeController(servers.prefs);
   late bool setup = !servers.demo && servers.active == null;
   late Worker? worker = servers.demo || servers.active == null
       ? null
@@ -89,7 +58,9 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
     // Registered before the navigator, which would treat a callback as a route.
     WidgetsBinding.instance.addObserver(this);
     locales.addListener(refresh);
+    themes.addListener(refresh);
     locales.attach(worker);
+    themes.attach(worker);
   }
 
   void refresh() => setState(() {});
@@ -117,6 +88,7 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
     };
     setState(() => worker = next);
     locales.attach(next);
+    themes.attach(next);
     unawaited(next.acknowledgePairing());
   }
 
@@ -126,6 +98,7 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
     navigator.currentState?.popUntil((route) => route.isFirst);
     setState(() => worker = widget.factory(worker!.origin));
     locales.attach(worker);
+    themes.attach(worker);
   }
 
   Future<void> signOut() async {
@@ -178,6 +151,7 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
     worker?.client.close();
     worker = url == null ? null : widget.factory(url);
     locales.attach(worker);
+    themes.attach(worker);
     widget.inbox.load();
     if (mounted) setState(() => setup = false);
   }
@@ -188,6 +162,7 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
     coreCallbacks.close();
     worker?.core?.close();
     locales.dispose();
+    themes.dispose();
     worker?.client.close();
     super.dispose();
   }
@@ -202,7 +177,7 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
       onGenerateTitle: (c) => AppLocalizations.of(c)!.appName,
       theme: palette(false),
       darkTheme: palette(true),
-      themeMode: theme,
+      themeMode: themes.mode,
       home: Builder(builder: (context) {
         if (setup || worker != null && worker!.token == null) {
           return Scaffold(
@@ -223,12 +198,8 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
             key: ObjectKey(worker),
             app: widget,
             locales: locales,
+            themes: themes,
             worker: worker,
-            theme: theme,
-            changeTheme: (t) {
-              servers.prefs.setString('theme', t.name);
-              setState(() => theme = t);
-            },
             signOut: signOut,
             switchServer: () => setState(() => setup = true));
       }));
@@ -239,16 +210,14 @@ class Workspace extends StatefulWidget {
       {super.key,
       required this.app,
       required this.locales,
+      required this.themes,
       required this.worker,
-      required this.theme,
-      required this.changeTheme,
       required this.signOut,
       required this.switchServer});
   final LocaleController locales;
+  final ThemeController themes;
   final VibeApp app;
   final Worker? worker;
-  final ThemeMode theme;
-  final ValueChanged<ThemeMode> changeTheme;
   final Future<void> Function() signOut;
   final VoidCallback switchServer;
   @override
@@ -657,19 +626,17 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             onChanged: widget.locales.select),
         ListTile(
             title: Text(strings.appearance),
-            trailing: DropdownButton<ThemeMode>(
-                value: widget.theme,
+            trailing: DropdownButton<String>(
+                value: widget.themes.preference,
                 items: [
-                  for (final t in ThemeMode.values)
-                    DropdownMenuItem(
-                        value: t,
-                        child: Text([
-                          strings.systemTheme,
-                          strings.lightTheme,
-                          strings.darkTheme
-                        ][t.index]))
+                  DropdownMenuItem(
+                      value: 'system', child: Text(strings.systemTheme)),
+                  DropdownMenuItem(
+                      value: 'light', child: Text(strings.lightTheme)),
+                  DropdownMenuItem(
+                      value: 'dark', child: Text(strings.darkTheme)),
                 ],
-                onChanged: (t) => widget.changeTheme(t!))),
+                onChanged: widget.themes.select)),
         ListTile(
             leading: const Icon(Icons.directions_car_outlined),
             title: Text(strings.carTitle),
@@ -968,9 +935,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             toolbarHeight: 56,
             titleSpacing: 4,
             backgroundColor: Theme.of(context).cardColor,
-            shape: Border(bottom: BorderSide(
-                color: Color(Theme.of(context).brightness == Brightness.dark
-                    ? 0xff3a3936 : 0xffd9d9cf))),
+            shape: Border(
+                bottom: BorderSide(color: Theme.of(context).dividerColor)),
             title: Row(children: [
               if (compact)
                 Flexible(child: SwitcherMark(switcher))
@@ -1026,7 +992,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                     StateError(message: 'Push token unavailable') =>
                       strings.pushError,
                     _ => strings.requestFailed
-                  }),
+                  },
+                      style: TextStyle(
+                          color: BlastoTokens.of(context)
+                              .status(StatusTone.danger)
+                              .text)),
                   trailing: IconButton(
                       onPressed: () => setState(() => error = null),
                       icon: const Icon(Icons.close))),

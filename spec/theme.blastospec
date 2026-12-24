@@ -1,0 +1,65 @@
+{
+  "version": 5,
+  "kind": "theme",
+  "name": "Blasto Vibe mobile appearance",
+  "owner": "Blasto Inc",
+  "repository": "blastoinc/vibe-mobile",
+  "themes": {
+    "light": "06-iridescent-horizon",
+    "dark": "03-dusk-atelier"
+  },
+  "theme_preference": {
+    "setting": "theme_preference",
+    "values": ["system", "light", "dark"],
+    "default": "system",
+    "resolution": "Employee or local choice, then operating system appearance, then light",
+    "local": "Persist theme_preference on device. Read the legacy theme key only when theme_preference is missing.",
+    "sync": "When a verified session exists, GET and PUT /api/profile/theme with theme_preference. Older Workers may omit the route. Keep the local choice and never report a failed save as done."
+  },
+  "tokens": {
+    "light": {
+      "canvas": "#F8F7FC",
+      "sunken": "#F0EEF9",
+      "surface": "#FFFFFF",
+      "alt": "#F6F5FC",
+      "ink": "#161529",
+      "muted": "#5B587A",
+      "line": "#E3E0F2",
+      "lineStrong": "#CDC8E8",
+      "accent": "#7C3AED",
+      "accentHover": "#6C23EB",
+      "accentSoft": "#F3ECFF",
+      "onAccent": "#FFFFFF"
+    },
+    "dark": {
+      "canvas": "#141318",
+      "sunken": "#1B1A22",
+      "surface": "#1E1D24",
+      "raised": "#262530",
+      "ink": "#F6F5FA",
+      "muted": "#A4A1B5",
+      "line": "#2E2C3A",
+      "lineStrong": "#3F3C50",
+      "accent": "#FF785A",
+      "accentPressed": "#FF896E",
+      "accentSoft": "rgba(255, 120, 90, 0.16)",
+      "onAccent": "#141318"
+    }
+  },
+  "radii": {
+    "button": "11px",
+    "input": "10px",
+    "card": "16px",
+    "sheet": "20px",
+    "pill": "999px"
+  },
+  "touchTarget": "44px",
+  "invariants": [
+    "Light mode is always 06 Iridescent Horizon and dark mode is always 03 Dusk Atelier.",
+    "Support theme_preference system, light and dark. Default to system and follow the operating system.",
+    "Keep local appearance available without Core. Sync theme_preference only for a verified account.",
+    "Use semantic status pills with a text label. Never encode status by color alone.",
+    "Keep 44px minimum touch targets and show loading, success and error action feedback.",
+    "Keep Demo / Offline appearance working without a Worker."
+  ]
+}

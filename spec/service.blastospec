@@ -3,7 +3,7 @@
   "kind": "service",
   "service": "vibe-app",
   "repo": "blastoinc/vibe-mobile",
-  "revision": 8,
+  "revision": 9,
   "spec": "Blasto v5",
   "owner": "Blasto Inc",
   "repository": "blastoinc/vibe-mobile",
@@ -147,6 +147,11 @@
     {
       "id": "blasto-branding",
       "rule": "User-facing surfaces and docs use only Blasto branding: Blasto, Blasto Core, Blasto Vibe, Blasto Bots, Blasto Inc, blastoinc, blasto.dev.",
+      "severity": "must"
+    },
+    {
+      "id": "appearance-and-feedback",
+      "rule": "Follow spec/theme.blastospec. Light mode is 06 Iridescent Horizon and dark mode is 03 Dusk Atelier. Support theme_preference system, light and dark, defaulting to the operating system. Persist the choice locally and sync GET and PUT /api/profile/theme when a verified Core profile is available. Keep local appearance without Core. Use 11px buttons, 10px inputs, 16px cards, 20px sheets and dialogs, 999px pills and 44px minimum touch targets. Show loading, success and error action feedback. Status uses labeled semantic pills.",
       "severity": "must"
     },
     {
@@ -315,7 +320,9 @@
       ],
       "optional_endpoints": [
         { "method": "GET", "path": "/api/preferences", "notes": "Account language preference. Older Workers may not expose it, and the app keeps the local choice." },
-        { "method": "POST", "path": "/api/preferences", "notes": "Account language preference. Older Workers may not expose it, and the app keeps the local choice." }
+        { "method": "POST", "path": "/api/preferences", "notes": "Account language preference. Older Workers may not expose it, and the app keeps the local choice." },
+        { "method": "GET", "path": "/api/profile/theme", "notes": "Verified account theme_preference. Older Workers may omit it, and the app keeps the local choice." },
+        { "method": "PUT", "path": "/api/profile/theme", "notes": "Save theme_preference for the verified account. Older Workers may omit it, and the app keeps the local choice." }
       ],
       "fallback_behavior": "Show storage setup, password reset, email verification and email setup as unavailable on older Workers, and never report a failed save, test or email as done."
     }

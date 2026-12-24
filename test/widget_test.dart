@@ -152,11 +152,11 @@ void main() {
             of: find.byType(Drawer), matching: find.text('My project')));
     expect(box.total, 0);
     await tap(t, find.byIcon(Icons.settings_outlined));
-    await tap(t, find.text('system'));
-    await tap(t, find.text('dark').last);
-    expect(box.prefs.getString('theme'), 'dark');
+    await tap(t, find.text('System'));
+    await tap(t, find.text('Dark').last);
+    expect(box.prefs.getString('theme_preference'), 'dark');
     expect(Theme.of(t.element(find.byType(Scaffold))).scaffoldBackgroundColor,
-        const Color(0xff1f1e1d));
+        const Color(0xFF141318));
   });
   testWidgets('notification opens Code and manual override stays visible',
       (t) async {

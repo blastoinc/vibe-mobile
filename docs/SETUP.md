@@ -58,6 +58,8 @@ Confirm these JSON shapes against the deployed Worker. Paths below include the `
 | POST /api/auth/reset-password | `{"token":"…","newPassword":"…"}` |
 | POST /api/auth/verify-email/request | `{"email":"user@example.com"}` |
 | POST /api/auth/verify-email/confirm | `{"token":"…"}` |
+| GET /api/profile/theme | Optional. `{"theme_preference":"system"}` with `system`, `light` or `dark`. |
+| PUT /api/profile/theme | Optional. Send `{"theme_preference":"dark"}`. Keep the local appearance if the route is missing. |
 | GET /api/notifications/email/preferences | Boolean category map, optionally inside `preferences` |
 | PUT /api/notifications/email/preferences | Flat map such as `{"builds":false,"security":true,"passwordReset":true}` |
 | GET /api/email/status | `{"configured":true,"enabled":true,"from":"hello@blasto.dev"}` |

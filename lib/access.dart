@@ -8,6 +8,7 @@ import 'domain.dart';
 import 'l10n/app_localizations.dart';
 import 'server.dart';
 import 'setup_email.dart';
+import 'theme.dart';
 
 Future<bool> openBrowser(Uri url) =>
     launchUrl(url, mode: LaunchMode.externalApplication);
@@ -42,6 +43,7 @@ class _AccessState extends State<Access> {
   Json? challenge;
   bool busy = false;
   String status = '';
+  StatusTone statusTone = StatusTone.info;
   bool core = false;
   CoreSignIn? coreSignIn;
   StreamSubscription<Uri>? callbacks;
@@ -72,6 +74,7 @@ class _AccessState extends State<Access> {
     if (!mounted) return;
     final attempt = coreSignIn = CoreSignIn(provider);
     status = strings.coreContinue;
+    statusTone = StatusTone.info;
     if (!await widget.browse(attempt.url)) {
       coreSignIn = null;
       throw const CoreSsoException('Browser unavailable');
@@ -98,17 +101,26 @@ class _AccessState extends State<Access> {
     setState(() {
       busy = true;
       status = '';
+      statusTone = StatusTone.info;
     });
     try {
       await action();
+      if (mounted && status.isEmpty) statusTone = StatusTone.success;
     } on FormatException catch (e) {
       if (!mounted) return;
       status =
           e.message == invalidHostMessage ? strings.invalidHost : e.message;
+      statusTone = StatusTone.danger;
     } on CoreSsoException {
-      if (mounted) status = strings.coreSignInFailed;
+      if (mounted) {
+        status = strings.coreSignInFailed;
+        statusTone = StatusTone.danger;
+      }
     } catch (_) {
-      if (mounted) status = strings.accessFailed;
+      if (mounted) {
+        status = strings.accessFailed;
+        statusTone = StatusTone.danger;
+      }
     }
     if (mounted) {
       setState(() {
@@ -125,6 +137,7 @@ class _AccessState extends State<Access> {
       final ok = await api.healthy();
       if (!mounted) return;
       status = ok ? strings.serverHealthy : strings.healthFailed;
+      statusTone = ok ? StatusTone.success : StatusTone.danger;
       if (ok && save) await widget.connect(url);
     } finally {
       api.client.close();
@@ -271,6 +284,7 @@ class _AccessState extends State<Access> {
                                           throw StateError('Browser');
                                         }
                                         status = strings.pasteToken;
+                                        statusTone = StatusTone.info;
                                       }),
                               child: Text(provider)),
                       ] else ...[
@@ -316,7 +330,12 @@ class _AccessState extends State<Access> {
                                     context, login ? widget.worker : null),
                             child: Text(strings.guidedSetup)),
                       if (busy) const LinearProgressIndicator(),
-                      if (status.isNotEmpty) Text(status),
+                      if (status.isNotEmpty)
+                        Text(status,
+                            style: TextStyle(
+                                color: BlastoTokens.of(context)
+                                    .status(statusTone)
+                                    .text)),
                       if (login)
                         TextButton(
                             onPressed: busy
