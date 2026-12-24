@@ -51,7 +51,7 @@ class Fake {
   Map<String, dynamic> config = configuration();
   String location = '$core/authorize?client_id=vibe';
   Map<String, dynamic> claims = {};
-  int expiresIn = 300, issued = 0, workspaceStatus = 200;
+  int expiresIn = 300, issued = 0, workspaceStatus = 200, pairingStatus = 200;
   String? tokenError;
   final requests = <http.Request>[];
 
@@ -85,6 +85,7 @@ class Fake {
       coreLoginPath => http.Response('', 302, headers: {'location': location}),
       '/api/auth/login' => json({'token': 'legacy'}),
       '/api/auth/logout' => json({'ok': true}),
+      '/api/setup/walkthrough/progress' => json({'ok': true}, pairingStatus),
       _ => json({'ok': true}, workspaceStatus),
     };
   });
@@ -438,6 +439,14 @@ void main() {
         fake.to('/api/preferences').first.headers['Authorization'],
         'Bearer access-1',
       );
+      expect(
+        jsonDecode(fake.to('/api/setup/walkthrough/progress').single.body),
+        {'client': 'vibe-mobile'},
+      );
+      expect(
+        fake.to('/api/setup/walkthrough/progress').single.headers['Authorization'],
+        'Bearer access-1',
+      );
 
       await t.tap(find.byIcon(Icons.settings_outlined));
       await t.pumpAndSettle();
@@ -452,6 +461,19 @@ void main() {
 
       await receive(t, coreRedirectUri);
       expect(find.text('Sign in with Blasto Core'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('pairing acknowledgment errors never block Core sign-in',
+        (t) async {
+      fake.pairingStatus = 404;
+      await launch(t);
+      await tap(t, 'Sign in with Blasto Core');
+      final query = opened.single.queryParameters;
+      fake.claims = {'nonce': query['nonce']};
+      await receive(t, '$coreRedirectUri?code=abc&state=${query['state']}');
+      expect(find.text('claude/haiku'), findsOneWidget);
+      expect(fake.to('/api/setup/walkthrough/progress'), hasLength(1));
       expect(t.takeException(), isNull);
     });
 
@@ -479,6 +501,10 @@ void main() {
         expect(
           fake.to('/api/preferences').first.headers['Authorization'],
           'Bearer legacy',
+        );
+        expect(
+          jsonDecode(fake.to('/api/setup/walkthrough/progress').single.body),
+          {'client': 'vibe-mobile'},
         );
 
         await t.tap(find.byIcon(Icons.settings_outlined));
