@@ -1,0 +1,106 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "vibe-mobile-ideas",
+  "repo": "blastoinc/vibe-mobile",
+  "revision": 1,
+  "purpose": "Run the interactive Idea Generator: clarifying answers, generated ideas, refinement, project creation and promotion, with Demo samples when offline.",
+  "runtime": [
+    "flutter",
+    "dart",
+    "ios",
+    "android"
+  ],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": [
+      "Ignore unknown additive response fields safely",
+      "Never require backend fields without graceful fallback",
+      "Support offline Demo mode when disconnected"
+    ]
+  },
+  "invariants": [
+    {
+      "id": "idea-parity",
+      "rule": "The interactive Idea Generator stays in parity with Blasto Vibe web.",
+      "severity": "must"
+    },
+    {
+      "id": "session-flow",
+      "rule": "Start a session, answer structured questions, generate ideas, refine with feedback, then create a project from a chosen idea.",
+      "severity": "must"
+    },
+    {
+      "id": "empty-generate",
+      "rule": "If generate returns no ideas, show an error and do not invent a saved project.",
+      "severity": "must"
+    },
+    {
+      "id": "demo-ideas",
+      "rule": "Demo uses local sample questions and ideas and never reports a Worker promotion as done.",
+      "severity": "must"
+    },
+    {
+      "id": "unavailable",
+      "rule": "Show the Idea Generator as unavailable without blocking the rest of the workspace.",
+      "severity": "must"
+    }
+  ],
+  "provides": [],
+  "consumes": [
+    {
+      "service": "vibe",
+      "interface": "vibe.ideas.v1",
+      "api_version": "v1",
+      "required_capabilities": [
+        "interactive_idea_generator",
+        "idea_promotion"
+      ],
+      "required_endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/idea-generator/sessions"
+        },
+        {
+          "method": "POST",
+          "path": "/api/idea-generator/sessions/{id}/message"
+        },
+        {
+          "method": "GET",
+          "path": "/api/idea-generator/sessions/{id}"
+        },
+        {
+          "method": "POST",
+          "path": "/api/idea-generator/sessions/{id}/answer"
+        },
+        {
+          "method": "POST",
+          "path": "/api/idea-generator/sessions/{id}/generate"
+        },
+        {
+          "method": "POST",
+          "path": "/api/idea-generator/sessions/{id}/refine",
+          "required_request_fields": [
+            "idea_id",
+            "feedback"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/idea-generator/sessions/{id}/create-project",
+          "required_request_fields": [
+            "idea_id",
+            "project_name"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/idea-generator/sessions/{id}/promote"
+        }
+      ],
+      "fallback_behavior": "Show the Idea Generator as unavailable without blocking the workspace; never report an unsaved promotion as done."
+    }
+  ]
+}

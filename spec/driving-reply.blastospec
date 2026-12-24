@@ -1,0 +1,70 @@
+{
+  "version": 2,
+  "operation": "vibe.mobile.voice.driving_reply.v1",
+  "revision": 1,
+  "purpose": "Keep a spoken car reply within two sentences and 220 characters, truncating longer text.",
+  "inputs": {
+    "sentences": {
+      "min": 0,
+      "max": 8,
+      "unit": "sentences"
+    },
+    "characters": {
+      "min": 0,
+      "max": 400,
+      "unit": "characters"
+    }
+  },
+  "output": {
+    "min": 0,
+    "max": 220,
+    "unit": "characters"
+  },
+  "examples": [
+    {
+      "id": "short",
+      "rule": "A one-sentence reply of 40 characters is spoken unchanged.",
+      "inputs": {
+        "sentences": 1,
+        "characters": 40
+      },
+      "expected": 40
+    },
+    {
+      "id": "two",
+      "rule": "Two sentences totaling 180 characters stay within the limit.",
+      "inputs": {
+        "sentences": 2,
+        "characters": 180
+      },
+      "expected": 180
+    },
+    {
+      "id": "three",
+      "rule": "A third sentence is dropped even when the first two fit.",
+      "inputs": {
+        "sentences": 3,
+        "characters": 90
+      },
+      "expected": 90
+    },
+    {
+      "id": "limit",
+      "rule": "A two-sentence reply of exactly 220 characters is spoken unchanged.",
+      "inputs": {
+        "sentences": 2,
+        "characters": 220
+      },
+      "expected": 220
+    },
+    {
+      "id": "over",
+      "rule": "A two-sentence reply of 221 characters is truncated to 220 including the ellipsis.",
+      "inputs": {
+        "sentences": 2,
+        "characters": 221
+      },
+      "expected": 220
+    }
+  ]
+}

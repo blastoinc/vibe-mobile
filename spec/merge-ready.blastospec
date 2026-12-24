@@ -1,0 +1,90 @@
+{
+  "version": 2,
+  "operation": "vibe.mobile.vcs.merge_ready.v1",
+  "revision": 1,
+  "purpose": "Allow merge only when a pull request is open, checks passed, mergeable and free of conflicts.",
+  "inputs": {
+    "status_open": {
+      "min": 0,
+      "max": 1,
+      "unit": "flag"
+    },
+    "checks_passed": {
+      "min": 0,
+      "max": 1,
+      "unit": "flag"
+    },
+    "mergeable": {
+      "min": 0,
+      "max": 1,
+      "unit": "flag"
+    },
+    "conflicts": {
+      "min": 0,
+      "max": 1,
+      "unit": "flag"
+    }
+  },
+  "output": {
+    "min": 0,
+    "max": 1,
+    "unit": "ready"
+  },
+  "examples": [
+    {
+      "id": "ready",
+      "rule": "An open pull request with passing checks, mergeable true and no conflicts is ready.",
+      "inputs": {
+        "status_open": 1,
+        "checks_passed": 1,
+        "mergeable": 1,
+        "conflicts": 0
+      },
+      "expected": 1
+    },
+    {
+      "id": "draft",
+      "rule": "A pull request that is not open is not ready.",
+      "inputs": {
+        "status_open": 0,
+        "checks_passed": 1,
+        "mergeable": 1,
+        "conflicts": 0
+      },
+      "expected": 0
+    },
+    {
+      "id": "checks",
+      "rule": "A pull request whose checks have not passed is not ready.",
+      "inputs": {
+        "status_open": 1,
+        "checks_passed": 0,
+        "mergeable": 1,
+        "conflicts": 0
+      },
+      "expected": 0
+    },
+    {
+      "id": "blocked",
+      "rule": "A pull request that is not mergeable is not ready.",
+      "inputs": {
+        "status_open": 1,
+        "checks_passed": 1,
+        "mergeable": 0,
+        "conflicts": 0
+      },
+      "expected": 0
+    },
+    {
+      "id": "conflicts",
+      "rule": "A pull request with conflicts is not ready.",
+      "inputs": {
+        "status_open": 1,
+        "checks_passed": 1,
+        "mergeable": 1,
+        "conflicts": 1
+      },
+      "expected": 0
+    }
+  ]
+}

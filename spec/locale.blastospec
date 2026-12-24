@@ -1,0 +1,80 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "vibe-mobile-locale",
+  "repo": "blastoinc/vibe-mobile",
+  "revision": 1,
+  "purpose": "Resolve English or Spanish from preference, device languages or Accept-Language, format dates with intl, and sync optional account language fields.",
+  "runtime": [
+    "flutter",
+    "dart",
+    "ios",
+    "android"
+  ],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": [
+      "Ignore unknown additive response fields safely",
+      "Never require backend fields without graceful fallback",
+      "Support offline Demo mode when disconnected"
+    ]
+  },
+  "invariants": [
+    {
+      "id": "supported-languages",
+      "rule": "Support English and Spanish. Default to English. Persist System Default, English or Spanish and apply changes immediately.",
+      "severity": "must"
+    },
+    {
+      "id": "normalize-bcp47",
+      "rule": "Normalize BCP-47 primary subtags. Prefer an explicit preference, then Accept-Language by descending q, excluding q=0, then device languages, then en.",
+      "severity": "must"
+    },
+    {
+      "id": "system-default-sync",
+      "rule": "An explicit System Default stays local and syncs the resolved device language because the account accepts en or es.",
+      "severity": "must"
+    },
+    {
+      "id": "optional-preferences",
+      "rule": "GET and POST /api/preferences are optional. Older Workers may omit them. Keep the local choice when sync fails.",
+      "severity": "must"
+    },
+    {
+      "id": "date-format",
+      "rule": "Use intl DateFormat through lib/core/i18n/date_time_format.dart. Do not hardcode English-only dates, clocks or raw ISO timestamps in UI.",
+      "severity": "must"
+    },
+    {
+      "id": "arb-parity",
+      "rule": "Put all UI copy in lib/l10n/app_en.arb and app_es.arb with 100 percent key and placeholder parity and non-empty values.",
+      "severity": "must"
+    }
+  ],
+  "provides": [],
+  "consumes": [
+    {
+      "service": "vibe",
+      "interface": "vibe.setup.v1",
+      "api_version": "v1",
+      "required_capabilities": [],
+      "required_endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/preferences"
+        },
+        {
+          "method": "POST",
+          "path": "/api/preferences",
+          "required_request_fields": [
+            "locale",
+            "preferred_language"
+          ]
+        }
+      ],
+      "fallback_behavior": "Keep the local language choice when preferences are missing or the save fails."
+    }
+  ]
+}

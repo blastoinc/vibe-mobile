@@ -1,0 +1,116 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "vibe-mobile-collab",
+  "repo": "blastoinc/vibe-mobile",
+  "revision": 1,
+  "purpose": "Share projects with roles, list projects shared with the user, and show activity with marks that tell bots from humans.",
+  "runtime": [
+    "flutter",
+    "dart",
+    "ios",
+    "android"
+  ],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": [
+      "Ignore unknown additive response fields safely",
+      "Never require backend fields without graceful fallback",
+      "Support offline Demo mode when disconnected"
+    ]
+  },
+  "invariants": [
+    {
+      "id": "tenant-isolation",
+      "rule": "Each user's tenant is isolated by default. Share projects only explicitly. Fail closed on shared-project access.",
+      "severity": "must"
+    },
+    {
+      "id": "roles",
+      "rule": "Roles are viewer, collaborator, editor and admin. Only admin manages shares. Viewers cannot contribute.",
+      "severity": "must"
+    },
+    {
+      "id": "share-identity",
+      "rule": "A share requires an email or user ID. Never report an unsaved share as done.",
+      "severity": "must"
+    },
+    {
+      "id": "bot-attribution",
+      "rule": "Bot activity updates and item or milestone marks display server attribution that clearly tells bots from humans.",
+      "severity": "must"
+    },
+    {
+      "id": "activity-kinds",
+      "rule": "Activity kinds are update, milestone, review, alert and decision. Marks can filter to marked items only.",
+      "severity": "must"
+    },
+    {
+      "id": "demo-collab",
+      "rule": "Collaboration screens require a signed-in Worker. Demo does not invent remote shares.",
+      "severity": "must"
+    }
+  ],
+  "provides": [],
+  "consumes": [
+    {
+      "service": "vibe",
+      "interface": "vibe.collaboration.v1",
+      "api_version": "v1",
+      "required_capabilities": [
+        "per_user_tenant_isolation",
+        "project_sharing_rbac",
+        "bot_activity_updates",
+        "bot_item_marking"
+      ],
+      "required_endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/projects/{id}/shares"
+        },
+        {
+          "method": "POST",
+          "path": "/api/projects/{id}/shares",
+          "required_request_fields": [
+            "role"
+          ]
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/projects/{id}/shares/{userId}"
+        },
+        {
+          "method": "GET",
+          "path": "/api/projects/shared"
+        },
+        {
+          "method": "GET",
+          "path": "/api/projects/{id}/activity"
+        },
+        {
+          "method": "POST",
+          "path": "/api/projects/{id}/activity",
+          "required_request_fields": [
+            "kind",
+            "message"
+          ]
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/projects/{id}/activity/{activityId}/mark"
+        },
+        {
+          "method": "GET",
+          "path": "/api/vibe/capabilities"
+        },
+        {
+          "method": "GET",
+          "path": "/api/vibe/projects"
+        }
+      ],
+      "fallback_behavior": "Fail closed on shared-project access, show activity as unavailable and never report an unsaved share as done."
+    }
+  ]
+}

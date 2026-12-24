@@ -1,0 +1,178 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "vibe-mobile-setup",
+  "repo": "blastoinc/vibe-mobile",
+  "revision": 1,
+  "purpose": "Guide storage, password reset, email verification, Cloudflare Email setup and email preferences without blocking older Workers.",
+  "runtime": [
+    "flutter",
+    "dart",
+    "ios",
+    "android"
+  ],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": [
+      "Ignore unknown additive response fields safely",
+      "Never require backend fields without graceful fallback",
+      "Support offline Demo mode when disconnected"
+    ]
+  },
+  "invariants": [
+    {
+      "id": "guided-setup",
+      "rule": "Users have a guided setup walkthrough and can manage email preferences.",
+      "severity": "must"
+    },
+    {
+      "id": "older-workers",
+      "rule": "Show storage setup, password reset, email verification and email setup as unavailable on older Workers.",
+      "severity": "must"
+    },
+    {
+      "id": "never-fake-save",
+      "rule": "Never report a failed save, test or email as done.",
+      "severity": "must"
+    },
+    {
+      "id": "email-prefs",
+      "rule": "Email preferences must include at least one boolean field. PUT replaces the saved preference object.",
+      "severity": "must"
+    },
+    {
+      "id": "walkthrough-steps",
+      "rule": "The walkthrough requires a non-empty steps list. Progress can record dismissed.",
+      "severity": "must"
+    },
+    {
+      "id": "demo-setup",
+      "rule": "Demo can open guided setup locally and does not send Worker email or storage requests.",
+      "severity": "must"
+    }
+  ],
+  "provides": [],
+  "consumes": [
+    {
+      "service": "vibe",
+      "interface": "vibe.setup.v1",
+      "api_version": "v1",
+      "required_capabilities": [
+        "guided_setup_wizard",
+        "email_preferences"
+      ],
+      "required_endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/storage/config"
+        },
+        {
+          "method": "PUT",
+          "path": "/api/storage/config"
+        },
+        {
+          "method": "POST",
+          "path": "/api/storage/test"
+        },
+        {
+          "method": "POST",
+          "path": "/api/auth/forgot-password",
+          "required_request_fields": [
+            "email"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/auth/reset-password",
+          "required_request_fields": [
+            "token",
+            "newPassword"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/auth/verify-email/request",
+          "required_request_fields": [
+            "email"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/auth/verify-email/confirm",
+          "required_request_fields": [
+            "token"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/email/status",
+          "required_response_fields": [
+            "configured"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/email/test"
+        },
+        {
+          "method": "GET",
+          "path": "/api/setup/walkthrough"
+        },
+        {
+          "method": "POST",
+          "path": "/api/setup/walkthrough/progress",
+          "required_request_fields": [
+            "dismissed"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/notifications/email/preferences"
+        },
+        {
+          "method": "PUT",
+          "path": "/api/notifications/email/preferences"
+        },
+        {
+          "method": "GET",
+          "path": "/api/onboarding/status"
+        }
+      ],
+      "fallback_behavior": "Show storage setup, password reset, email verification and email setup as unavailable on older Workers, and never report a failed save, test or email as done."
+    },
+    {
+      "service": "vibe",
+      "interface": "vibe.collaboration.v1",
+      "api_version": "v1",
+      "required_capabilities": [
+        "guided_setup_wizard",
+        "email_preferences"
+      ],
+      "required_endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/onboarding/status"
+        },
+        {
+          "method": "GET",
+          "path": "/api/setup/walkthrough"
+        },
+        {
+          "method": "POST",
+          "path": "/api/setup/walkthrough/progress"
+        },
+        {
+          "method": "GET",
+          "path": "/api/notifications/email/preferences"
+        },
+        {
+          "method": "PUT",
+          "path": "/api/notifications/email/preferences"
+        }
+      ],
+      "fallback_behavior": "Show setup status as unavailable and never report an unsaved preference as done."
+    }
+  ]
+}

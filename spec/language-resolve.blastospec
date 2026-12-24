@@ -1,0 +1,70 @@
+{
+  "version": 2,
+  "operation": "vibe.mobile.locale.resolve.v1",
+  "revision": 1,
+  "purpose": "Resolve the app language from an explicit preference, then device language, then English.",
+  "inputs": {
+    "preference": {
+      "min": 0,
+      "max": 2,
+      "unit": "language"
+    },
+    "device": {
+      "min": 0,
+      "max": 2,
+      "unit": "language"
+    }
+  },
+  "output": {
+    "min": 0,
+    "max": 1,
+    "unit": "language"
+  },
+  "examples": [
+    {
+      "id": "explicit-es",
+      "rule": "An explicit Spanish preference wins over an English device.",
+      "inputs": {
+        "preference": 2,
+        "device": 1
+      },
+      "expected": 1
+    },
+    {
+      "id": "explicit-en",
+      "rule": "An explicit English preference wins over a Spanish device.",
+      "inputs": {
+        "preference": 1,
+        "device": 2
+      },
+      "expected": 0
+    },
+    {
+      "id": "system-es",
+      "rule": "System Default with a Spanish device resolves to Spanish.",
+      "inputs": {
+        "preference": 0,
+        "device": 2
+      },
+      "expected": 1
+    },
+    {
+      "id": "system-en",
+      "rule": "System Default with an English device resolves to English.",
+      "inputs": {
+        "preference": 0,
+        "device": 1
+      },
+      "expected": 0
+    },
+    {
+      "id": "fallback",
+      "rule": "System Default with an unsupported device language falls back to English.",
+      "inputs": {
+        "preference": 0,
+        "device": 0
+      },
+      "expected": 0
+    }
+  ]
+}

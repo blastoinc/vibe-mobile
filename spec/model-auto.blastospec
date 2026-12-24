@@ -1,0 +1,80 @@
+{
+  "version": 2,
+  "operation": "vibe.mobile.model.auto.v1",
+  "revision": 1,
+  "purpose": "Resolve Auto model choice: Chat and Voice use haiku, Code uses sonnet, and the voice picker uses gpt-realtime-mini.",
+  "inputs": {
+    "flow": {
+      "min": 0,
+      "max": 2,
+      "unit": "flow"
+    },
+    "voice_picker": {
+      "min": 0,
+      "max": 1,
+      "unit": "flag"
+    },
+    "manual": {
+      "min": 0,
+      "max": 1,
+      "unit": "flag"
+    }
+  },
+  "output": {
+    "min": 0,
+    "max": 2,
+    "unit": "choice"
+  },
+  "examples": [
+    {
+      "id": "chat",
+      "rule": "Auto Chat uses claude/haiku, encoded as choice 0.",
+      "inputs": {
+        "flow": 0,
+        "voice_picker": 0,
+        "manual": 0
+      },
+      "expected": 0
+    },
+    {
+      "id": "code",
+      "rule": "Auto Code uses claude/sonnet, encoded as choice 1.",
+      "inputs": {
+        "flow": 1,
+        "voice_picker": 0,
+        "manual": 0
+      },
+      "expected": 1
+    },
+    {
+      "id": "voice-flow",
+      "rule": "Auto Voice conversation still uses the chat model claude/haiku.",
+      "inputs": {
+        "flow": 2,
+        "voice_picker": 0,
+        "manual": 0
+      },
+      "expected": 0
+    },
+    {
+      "id": "voice-picker",
+      "rule": "The separate voice picker Auto choice is openai/gpt-realtime-mini, encoded as 2.",
+      "inputs": {
+        "flow": 2,
+        "voice_picker": 1,
+        "manual": 0
+      },
+      "expected": 2
+    },
+    {
+      "id": "manual-code",
+      "rule": "A manual override keeps the chosen model even on Code.",
+      "inputs": {
+        "flow": 1,
+        "voice_picker": 0,
+        "manual": 1
+      },
+      "expected": 1
+    }
+  ]
+}

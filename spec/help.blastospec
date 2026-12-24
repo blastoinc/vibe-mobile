@@ -1,0 +1,93 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "vibe-mobile-help",
+  "repo": "blastoinc/vibe-mobile",
+  "revision": 1,
+  "purpose": "Show six bundled Help articles in English and Spanish, search them offline, and ask the authenticated Worker when Help is available.",
+  "runtime": [
+    "flutter",
+    "dart",
+    "ios",
+    "android"
+  ],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": [
+      "Ignore unknown additive response fields safely",
+      "Never require backend fields without graceful fallback",
+      "Support offline Demo mode when disconnected"
+    ]
+  },
+  "invariants": [
+    {
+      "id": "article-ids",
+      "rule": "Keep article IDs start, core, planning, git, apps and support, and release 2026-12-22, aligned with the Blasto Vibe help API.",
+      "severity": "must"
+    },
+    {
+      "id": "offline-search",
+      "rule": "Preserve offline keyword search and citation links. Use bundled articles for missing data, other releases or other languages.",
+      "severity": "must"
+    },
+    {
+      "id": "history-memory",
+      "rule": "Keep up to 24 messages of 4000 characters each in memory only. Discard on Help close, locale change or session replacement.",
+      "severity": "must"
+    },
+    {
+      "id": "worker-only",
+      "rule": "Send questions through the authenticated Worker only. Blasto Core credentials stay on the server.",
+      "severity": "must"
+    },
+    {
+      "id": "apps-body",
+      "rule": "Keep the bundled apps article body, which adds device sync instructions, even when the Worker returns another apps body.",
+      "severity": "must"
+    },
+    {
+      "id": "ask-fallback",
+      "rule": "On Demo or failure, use local keyword search and cite bundled articles. Never invent a remote answer.",
+      "severity": "must"
+    }
+  ],
+  "provides": [],
+  "consumes": [
+    {
+      "service": "vibe",
+      "interface": "vibe.workspace.v1",
+      "api_version": "v1",
+      "required_capabilities": [
+        "health"
+      ],
+      "required_endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/help/docs",
+          "required_response_fields": [
+            "app_version",
+            "language",
+            "articles"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/help/ask",
+          "required_request_fields": [
+            "messages",
+            "language",
+            "platform",
+            "page"
+          ],
+          "required_response_fields": [
+            "answer",
+            "citations"
+          ]
+        }
+      ],
+      "fallback_behavior": "Use bundled articles and local keyword search in Demo or on failure."
+    }
+  ]
+}

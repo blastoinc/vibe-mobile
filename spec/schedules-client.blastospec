@@ -1,0 +1,126 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "vibe-mobile-schedules",
+  "repo": "blastoinc/vibe-mobile",
+  "revision": 1,
+  "purpose": "List, create, pause, resume, run and delete personal project schedules through the authenticated Vibe Worker after v1 discovery.",
+  "runtime": [
+    "flutter",
+    "dart",
+    "ios",
+    "android"
+  ],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": [
+      "Ignore unknown additive response fields safely",
+      "Never require backend fields without graceful fallback",
+      "Support offline Demo mode when disconnected"
+    ]
+  },
+  "invariants": [
+    {
+      "id": "discovery",
+      "rule": "Enable schedules only after GET /api/capabilities advertises schedules true and schedules_api_version v1. Demo makes no schedule requests.",
+      "severity": "must"
+    },
+    {
+      "id": "worker-only",
+      "rule": "Use only the authenticated Vibe Worker. No device scheduler, local run store or direct Core calls. Blasto Core owns timing and execution.",
+      "severity": "must"
+    },
+    {
+      "id": "no-auto-retry",
+      "rule": "Refresh after writes. Never retry a mutation automatically. Never schedule locally.",
+      "severity": "must"
+    },
+    {
+      "id": "write-roles",
+      "rule": "Only editors and admins see write actions. Match recent findings by schedule and run ID. Prefer job_status over submission status.",
+      "severity": "must"
+    },
+    {
+      "id": "delete-confirm",
+      "rule": "Confirm deletion of the schedule and history. Require deleted true and matching id. Existing jobs continue.",
+      "severity": "must"
+    },
+    {
+      "id": "locale-times",
+      "rule": "Localize controls in English and Spanish. Format daily wall times and local run timestamps through lib/core/i18n/date_time_format.dart.",
+      "severity": "must"
+    }
+  ],
+  "provides": [],
+  "consumes": [
+    {
+      "service": "vibe",
+      "interface": "vibe.schedules.v1",
+      "api_version": "v1",
+      "required_capabilities": [
+        "schedules",
+        "schedules_api_version"
+      ],
+      "required_endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/schedules"
+        },
+        {
+          "method": "GET",
+          "path": "/api/projects/{projectId}/schedules"
+        },
+        {
+          "method": "POST",
+          "path": "/api/projects/{projectId}/schedules"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/projects/{projectId}/schedules/{scheduleId}"
+        },
+        {
+          "method": "POST",
+          "path": "/api/projects/{projectId}/schedules/{scheduleId}/pause"
+        },
+        {
+          "method": "POST",
+          "path": "/api/projects/{projectId}/schedules/{scheduleId}/resume"
+        },
+        {
+          "method": "POST",
+          "path": "/api/projects/{projectId}/schedules/{scheduleId}/run"
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/projects/{projectId}/schedules/{scheduleId}"
+        },
+        {
+          "method": "GET",
+          "path": "/api/projects/{projectId}/schedules/{scheduleId}/runs"
+        }
+      ],
+      "fallback_behavior": "Enable schedules only after v1 discovery. Keep the workspace usable offline or without support. Report failures and never schedule locally."
+    },
+    {
+      "service": "vibe",
+      "interface": "vibe.workspace.v1",
+      "api_version": "v1",
+      "required_capabilities": [
+        "health"
+      ],
+      "required_endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/capabilities"
+        },
+        {
+          "method": "GET",
+          "path": "/api/projects"
+        }
+      ],
+      "fallback_behavior": "Show schedules as unavailable when discovery fails."
+    }
+  ]
+}

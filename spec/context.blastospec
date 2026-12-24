@@ -1,0 +1,132 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "vibe-mobile-context",
+  "repo": "blastoinc/vibe-mobile",
+  "revision": 1,
+  "purpose": "Show, pin, edit, forget and sync system-wide learned context, and display shared project context from Blasto Vibe and Blasto Bots.",
+  "runtime": [
+    "flutter",
+    "dart",
+    "ios",
+    "android"
+  ],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": [
+      "Ignore unknown additive response fields safely",
+      "Never require backend fields without graceful fallback",
+      "Support offline Demo mode when disconnected"
+    ]
+  },
+  "invariants": [
+    {
+      "id": "unsynced-on-failure",
+      "rule": "Show learned context as unsynced when a load, edit, pin, forget or sync fails. Never report an unsaved change as applied.",
+      "severity": "must"
+    },
+    {
+      "id": "pin-sort",
+      "rule": "Pinned entries sort above unpinned entries. Forgotten entries stay hidden unless include forgotten is on.",
+      "severity": "must"
+    },
+    {
+      "id": "explicit-learn",
+      "rule": "Adding context sends explicit true. Empty content cannot be saved.",
+      "severity": "must"
+    },
+    {
+      "id": "peer-urls",
+      "rule": "Peer URLs for Blasto Core, Blasto Vibe and Blasto Bots must be valid HTTPS origins or empty.",
+      "severity": "must"
+    },
+    {
+      "id": "shared-notes",
+      "rule": "Shared project context distinguishes bots from humans and keeps server attribution.",
+      "severity": "must"
+    },
+    {
+      "id": "demo-context",
+      "rule": "Demo keeps learned context and shared notes on device and asks the user to connect before sync.",
+      "severity": "must"
+    }
+  ],
+  "provides": [],
+  "consumes": [
+    {
+      "service": "vibe",
+      "interface": "vibe.context.v1",
+      "api_version": "v1",
+      "required_capabilities": [
+        "system_learned_context",
+        "bidirectional_sync",
+        "context_pin",
+        "context_forget"
+      ],
+      "required_endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/context/system"
+        },
+        {
+          "method": "PUT",
+          "path": "/api/context/system"
+        },
+        {
+          "method": "PUT",
+          "path": "/api/context/system/settings",
+          "required_request_fields": [
+            "auto_learn",
+            "peers"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/context/system/{id}/pin"
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/context/system/{id}"
+        },
+        {
+          "method": "POST",
+          "path": "/api/context/system/learn",
+          "required_request_fields": [
+            "entry",
+            "explicit"
+          ]
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/context/system/{id}"
+        },
+        {
+          "method": "POST",
+          "path": "/api/context/system/sync"
+        }
+      ],
+      "fallback_behavior": "Show learned context as unsynced; never report an unsaved edit, pin or forget as applied."
+    },
+    {
+      "service": "vibe",
+      "interface": "vibe.collaboration.v1",
+      "api_version": "v1",
+      "required_capabilities": [
+        "bot_activity_updates"
+      ],
+      "required_endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/vibe/projects/{id}/context"
+        },
+        {
+          "method": "POST",
+          "path": "/api/vibe/projects/{id}/context"
+        }
+      ],
+      "fallback_behavior": "Show shared project context as unavailable and never report an unsaved note as done."
+    }
+  ]
+}

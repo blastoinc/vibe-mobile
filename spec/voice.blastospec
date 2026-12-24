@@ -1,0 +1,98 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "vibe-mobile-voice",
+  "repo": "blastoinc/vibe-mobile",
+  "revision": 1,
+  "purpose": "Run live Voice conversations and keep phone, CarPlay, Siri and Android Auto commands in English and Spanish with short spoken replies.",
+  "runtime": [
+    "flutter",
+    "dart",
+    "ios",
+    "android"
+  ],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": [
+      "Ignore unknown additive response fields safely",
+      "Never require backend fields without graceful fallback",
+      "Support offline Demo mode when disconnected"
+    ]
+  },
+  "invariants": [
+    {
+      "id": "surface-parity",
+      "rule": "Keep phone, Apple CarPlay, Siri AppIntents and Android Auto commands in parity for English and Spanish.",
+      "severity": "must"
+    },
+    {
+      "id": "speech-limits",
+      "rule": "Keep speech within two short sentences and 220 characters. Truncate longer replies and end with an ellipsis.",
+      "severity": "must"
+    },
+    {
+      "id": "car-channel",
+      "rule": "The workspace owns dev.blasto.vibe_app/car_voice. Native clients use getTemplates and voiceCommand. Flutter uses listen, speak and disconnect.",
+      "severity": "must"
+    },
+    {
+      "id": "active-workspace",
+      "rule": "Car and voice commands require an active workspace. Cold launches without one ask the user to open the app when parked.",
+      "severity": "must"
+    },
+    {
+      "id": "chat-timeout",
+      "rule": "Car commands send POST /api/chat with the selected project. After seven seconds or an invalid response, use local project metadata, a sample question and the latest local idea.",
+      "severity": "must"
+    },
+    {
+      "id": "offline-voice",
+      "rule": "Preserve offline behavior. Voice input may use the device speech service even in Demo. Capture stores the latest idea in device preferences for that origin and project.",
+      "severity": "must"
+    },
+    {
+      "id": "live-voice-ws",
+      "rule": "Live Voice connects to WS /api/voice, sends projectId, flow, model and voice, then mono 24 kHz PCM16 audio. Mute suspends audio. The client displays text replies and does not play synthesized audio.",
+      "severity": "must"
+    },
+    {
+      "id": "badge-boundary",
+      "rule": "Preserve the badge channel and authenticated workspace boundary. Do not send Worker tokens to native car surfaces.",
+      "severity": "must"
+    }
+  ],
+  "provides": [],
+  "consumes": [
+    {
+      "service": "vibe",
+      "interface": "vibe.workspace.v1",
+      "api_version": "v1",
+      "required_capabilities": [
+        "chat",
+        "voice_ws"
+      ],
+      "required_endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/chat",
+          "required_request_fields": [
+            "projectId",
+            "flow",
+            "model",
+            "message"
+          ],
+          "required_response_fields": [
+            "reply"
+          ]
+        },
+        {
+          "method": "WS",
+          "path": "/api/voice"
+        }
+      ],
+      "fallback_behavior": "Use local project metadata, a sample question and the latest local idea. Never report an unsent chat as done."
+    }
+  ]
+}

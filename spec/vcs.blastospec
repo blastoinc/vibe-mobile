@@ -1,0 +1,120 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "vibe-mobile-vcs",
+  "repo": "blastoinc/vibe-mobile",
+  "revision": 1,
+  "purpose": "Bind GitHub, Bitbucket or Origin repositories per project, list pipelines and pull requests, review, re-run and merge only after confirmation.",
+  "runtime": [
+    "flutter",
+    "dart",
+    "ios",
+    "android"
+  ],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": [
+      "Ignore unknown additive response fields safely",
+      "Never require backend fields without graceful fallback",
+      "Support offline Demo mode when disconnected"
+    ]
+  },
+  "invariants": [
+    {
+      "id": "providers",
+      "rule": "Support GitHub, Bitbucket and Origin. Store repository and default branch separately for each project or sub-project.",
+      "severity": "must"
+    },
+    {
+      "id": "repo-binding",
+      "rule": "A binding is valid only when the default branch is non-empty and the repository matches owner/name.",
+      "severity": "must"
+    },
+    {
+      "id": "merge-guardrails",
+      "rule": "Merge only an open, mergeable, conflict-free pull request with passing checks, after the user confirms target and method.",
+      "severity": "must"
+    },
+    {
+      "id": "merge-methods",
+      "rule": "Merge methods are merge, squash and rebase. Review actions are comment, approve and requestChanges.",
+      "severity": "must"
+    },
+    {
+      "id": "rerun-id",
+      "rule": "Reject empty pipeline run IDs and path traversal values before calling re-run.",
+      "severity": "must"
+    },
+    {
+      "id": "demo-vcs",
+      "rule": "Demo actions are simulated while the VCS view is open and never call the Worker.",
+      "severity": "must"
+    },
+    {
+      "id": "failed-actions",
+      "rule": "Never report a failed re-run, review or merge as done.",
+      "severity": "must"
+    }
+  ],
+  "provides": [],
+  "consumes": [
+    {
+      "service": "vibe",
+      "interface": "vibe.vcs.v1",
+      "api_version": "v1",
+      "required_capabilities": [
+        "vcs_github",
+        "vcs_bitbucket",
+        "vcs_origin",
+        "pipelines",
+        "pulls",
+        "merge_guardrails"
+      ],
+      "required_endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/vcs/{provider}/repos/{owner}/{repo}/pipelines",
+          "required_response_fields": [
+            "pipelines"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/vcs/{provider}/repos/{owner}/{repo}/pipelines/{runId}/rerun"
+        },
+        {
+          "method": "GET",
+          "path": "/api/vcs/{provider}/repos/{owner}/{repo}/pulls",
+          "required_response_fields": [
+            "pulls"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/vcs/{provider}/repos/{owner}/{repo}/pulls/{number}/comments",
+          "required_request_fields": [
+            "body",
+            "action"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/vcs/{provider}/repos/{owner}/{repo}/pulls/{number}/merge",
+          "required_request_fields": [
+            "method"
+          ]
+        }
+      ],
+      "fallback_behavior": "Report that repository data or the action is unavailable; never report a failed re-run, review or merge as done."
+    }
+  ],
+  "architecture": {
+    "vcs_providers": [
+      "github",
+      "bitbucket",
+      "origin"
+    ]
+  }
+}

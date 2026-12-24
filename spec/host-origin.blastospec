@@ -1,0 +1,80 @@
+{
+  "version": 2,
+  "operation": "vibe.mobile.access.host_origin.v1",
+  "revision": 1,
+  "purpose": "Accept a Worker origin only when it is HTTPS, or HTTP on localhost or 127.0.0.1.",
+  "inputs": {
+    "https": {
+      "min": 0,
+      "max": 1,
+      "unit": "flag"
+    },
+    "localhost": {
+      "min": 0,
+      "max": 1,
+      "unit": "flag"
+    },
+    "has_dot_host": {
+      "min": 0,
+      "max": 1,
+      "unit": "flag"
+    }
+  },
+  "output": {
+    "min": 0,
+    "max": 1,
+    "unit": "accepted"
+  },
+  "examples": [
+    {
+      "id": "https-host",
+      "rule": "An HTTPS host with a dotted name is accepted.",
+      "inputs": {
+        "https": 1,
+        "localhost": 0,
+        "has_dot_host": 1
+      },
+      "expected": 1
+    },
+    {
+      "id": "http-remote",
+      "rule": "HTTP is rejected for a remote host.",
+      "inputs": {
+        "https": 0,
+        "localhost": 0,
+        "has_dot_host": 1
+      },
+      "expected": 0
+    },
+    {
+      "id": "http-local",
+      "rule": "HTTP is accepted for localhost or 127.0.0.1.",
+      "inputs": {
+        "https": 0,
+        "localhost": 1,
+        "has_dot_host": 0
+      },
+      "expected": 1
+    },
+    {
+      "id": "https-local",
+      "rule": "HTTPS localhost is accepted.",
+      "inputs": {
+        "https": 1,
+        "localhost": 1,
+        "has_dot_host": 0
+      },
+      "expected": 1
+    },
+    {
+      "id": "bare-remote",
+      "rule": "A remote host without a dotted name is rejected.",
+      "inputs": {
+        "https": 1,
+        "localhost": 0,
+        "has_dot_host": 0
+      },
+      "expected": 0
+    }
+  ]
+}

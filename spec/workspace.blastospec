@@ -1,0 +1,161 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "vibe-mobile-workspace",
+  "repo": "blastoinc/vibe-mobile",
+  "revision": 1,
+  "purpose": "Hold the local project tree, assets, Chat, Code and model pickers, and send durable work to the authenticated Blasto Vibe Worker.",
+  "runtime": [
+    "flutter",
+    "dart",
+    "ios",
+    "android"
+  ],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": [
+      "Ignore unknown additive response fields safely",
+      "Never require backend fields without graceful fallback",
+      "Support offline Demo mode when disconnected"
+    ]
+  },
+  "invariants": [
+    {
+      "id": "thin-client-storage",
+      "rule": "The project tree stays on device. Durable and blob storage are delegated to the Worker. Never connect to D1, Hyperdrive, R2, S3, Azure Blob or GCS.",
+      "severity": "must"
+    },
+    {
+      "id": "chat-code-voice-flows",
+      "rule": "Chat, Code and Voice send projectId, flow, model and message. Voice also sends the selected voice. Return a reply string in a JSON object.",
+      "severity": "must"
+    },
+    {
+      "id": "visible-resolved-model",
+      "rule": "Always display resolved model, family and speed on messages and pickers, including when selection is auto.",
+      "severity": "must"
+    },
+    {
+      "id": "auto-models",
+      "rule": "Auto chooses claude/haiku for Chat and Voice, claude/sonnet for Code, and openai/gpt-realtime-mini for the separate voice picker.",
+      "severity": "must"
+    },
+    {
+      "id": "assets-multipart",
+      "rule": "Upload assets with multipart file, id and projectId. Remove with POST /api/assets/remove. Never report an unsent asset as done.",
+      "severity": "must"
+    },
+    {
+      "id": "local-tree",
+      "rule": "Create child projects, delete a subtree and keep Assets following the selected project. Unknown notification project IDs open as children of the root.",
+      "severity": "must"
+    },
+    {
+      "id": "demo-session",
+      "rule": "Demo keeps project and asset metadata on the device, displays messages locally and does not contact a model.",
+      "severity": "must"
+    },
+    {
+      "id": "backward-parse",
+      "rule": "JSON parsing ignores unknown fields and defaults missing ones so un-updated apps keep working.",
+      "severity": "must"
+    }
+  ],
+  "provides": [],
+  "consumes": [
+    {
+      "service": "vibe",
+      "interface": "vibe.workspace.v1",
+      "api_version": "v1",
+      "required_capabilities": [
+        "health",
+        "auth",
+        "chat",
+        "code",
+        "model_picker",
+        "sub_projects",
+        "project_assets"
+      ],
+      "required_endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/capabilities"
+        },
+        {
+          "method": "GET",
+          "path": "/api/projects"
+        },
+        {
+          "method": "POST",
+          "path": "/api/chat",
+          "required_request_fields": [
+            "projectId",
+            "flow",
+            "model",
+            "message"
+          ],
+          "required_response_fields": [
+            "reply"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/code",
+          "required_request_fields": [
+            "projectId",
+            "flow",
+            "model",
+            "message"
+          ],
+          "required_response_fields": [
+            "reply"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/assets",
+          "required_request_fields": [
+            "projectId",
+            "id"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/assets/remove",
+          "required_request_fields": [
+            "id",
+            "projectId"
+          ]
+        }
+      ],
+      "fallback_behavior": "Keep Demo / Offline mode available, report failed requests and never report an unsent message or asset as done."
+    }
+  ],
+  "architecture": {
+    "boundaries": [
+      "Thin Flutter mobile client for Blasto Vibe.",
+      "All durable database and blob storage, VCS credentials and AI execution are delegated to the Blasto Vibe Worker API."
+    ],
+    "storage": {
+      "durable_backends": [
+        "delegated_to_vibe_worker"
+      ],
+      "blob_backends": [
+        "delegated_to_vibe_worker"
+      ],
+      "worker_local_rules": [
+        "Thin-client storage delegation: never connect directly to D1, Hyperdrive, R2, S3, Azure Blob, or GCS",
+        "Only local preferences, cached project trees, and session state live on device; bearer tokens stay in memory"
+      ]
+    },
+    "client_parity": {
+      "counterpart_repo": "blastoinc/vibe",
+      "rules": [
+        "Keep Flutter screens and API clients in sync with Blasto Vibe web features whenever features or APIs change",
+        "Always display resolved model, family, and speed on messages and pickers"
+      ]
+    }
+  }
+}

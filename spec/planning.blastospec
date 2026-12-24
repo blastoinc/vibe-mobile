@@ -1,0 +1,99 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "vibe-mobile-planning",
+  "repo": "blastoinc/vibe-mobile",
+  "revision": 1,
+  "purpose": "Keep free-form prompting, structured clarifying questions and Planning Worksheets in parity with Blasto Vibe web, including jump navigation and apply.",
+  "runtime": [
+    "flutter",
+    "dart",
+    "ios",
+    "android"
+  ],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": [
+      "Ignore unknown additive response fields safely",
+      "Never require backend fields without graceful fallback",
+      "Support offline Demo mode when disconnected"
+    ]
+  },
+  "invariants": [
+    {
+      "id": "planning-parity",
+      "rule": "Planning Worksheets and structured clarifying prompts stay in parity with Blasto Vibe web.",
+      "severity": "must"
+    },
+    {
+      "id": "clarify-fallback",
+      "rule": "Keep free-form prompting available when clarifying questions or worksheets are missing from a reply.",
+      "severity": "must"
+    },
+    {
+      "id": "worksheet-progress",
+      "rule": "Show answered count, section jump navigation and Markdown export. Submit only after at least one answer, and never resubmit a submitted sheet.",
+      "severity": "must"
+    },
+    {
+      "id": "never-fake-apply",
+      "rule": "Never report an unsaved or unapplied worksheet as done.",
+      "severity": "must"
+    },
+    {
+      "id": "demo-worksheets",
+      "rule": "Demo stores worksheets locally for the session and does not call the Worker.",
+      "severity": "must"
+    }
+  ],
+  "provides": [],
+  "consumes": [
+    {
+      "service": "vibe",
+      "interface": "vibe.planning.v1",
+      "api_version": "v1",
+      "required_capabilities": [
+        "structured_clarifying_prompts",
+        "planning_worksheets",
+        "worksheet_jump_nav",
+        "worksheet_one_click_apply"
+      ],
+      "required_endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/prompts/clarify"
+        },
+        {
+          "method": "GET",
+          "path": "/api/worksheets"
+        },
+        {
+          "method": "GET",
+          "path": "/api/worksheets/{id}"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/worksheets/{id}"
+        },
+        {
+          "method": "POST",
+          "path": "/api/worksheets/{id}/apply"
+        },
+        {
+          "method": "POST",
+          "path": "/api/worksheets"
+        },
+        {
+          "method": "POST",
+          "path": "/api/worksheets/{id}/submit",
+          "required_request_fields": [
+            "answers"
+          ]
+        }
+      ],
+      "fallback_behavior": "Keep free-form prompting available; never report an unsaved or unapplied worksheet as done."
+    }
+  ]
+}

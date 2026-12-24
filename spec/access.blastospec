@@ -1,0 +1,178 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "vibe-mobile-access",
+  "repo": "blastoinc/vibe-mobile",
+  "revision": 1,
+  "purpose": "Connect Blasto Vibe mobile to a Worker origin, keep Demo available, and sign in with password, token, GitHub, Cloudflare or Blasto Core.",
+  "runtime": [
+    "flutter",
+    "dart",
+    "ios",
+    "android"
+  ],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": [
+      "Ignore unknown additive response fields safely",
+      "Never require backend fields without graceful fallback",
+      "Support offline Demo mode when disconnected"
+    ]
+  },
+  "invariants": [
+    {
+      "id": "health-before-save",
+      "rule": "Verify GET /api/health before saving a server origin. A bare hostname defaults to HTTPS. HTTP is allowed only for localhost and 127.0.0.1.",
+      "severity": "must"
+    },
+    {
+      "id": "tokens-in-memory",
+      "rule": "Keep bearer tokens in memory only. Sign in again after restarting. Saved servers and local trees use shared preferences scoped by origin.",
+      "severity": "must"
+    },
+    {
+      "id": "core-sso-gated",
+      "rule": "Offer Blasto Core sign-in only when GET /api/auth/status or GET /api/auth/session returns sso_enabled true with sso_login_url /api/auth/sso/login.",
+      "severity": "must"
+    },
+    {
+      "id": "core-pkce",
+      "rule": "Use the system browser, public client vibe-mobile, Authorization Code, PKCE S256, scope openid profile email, state, nonce and redirect URI blasto-vibe://auth/callback.",
+      "severity": "must"
+    },
+    {
+      "id": "core-callback",
+      "rule": "Reject callbacks with another state, an error or no single code. Keep Core tokens in memory and send the access token only to the workspace origin.",
+      "severity": "must"
+    },
+    {
+      "id": "legacy-signin",
+      "rule": "Password, token, GitHub and Cloudflare sign-in stay available when Core is off or unreachable. Never report an unconfirmed sign-out as done.",
+      "severity": "must"
+    },
+    {
+      "id": "mfa-methods",
+      "rule": "Accept totp, passkey and webauthn challenges. TOTP requires a current six-digit code. Passkey uses the native handler on dev.blasto.vibe/mobile.",
+      "severity": "must"
+    },
+    {
+      "id": "demo-offline",
+      "rule": "Demo / Offline stays available without credentials and makes no Worker sign-in requests.",
+      "severity": "must"
+    }
+  ],
+  "provides": [],
+  "consumes": [
+    {
+      "service": "vibe",
+      "interface": "vibe.workspace.v1",
+      "api_version": "v1",
+      "required_capabilities": [
+        "health",
+        "auth"
+      ],
+      "required_endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/health",
+          "required_response_fields": [
+            "ok"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/auth/login",
+          "required_request_fields": [
+            "email",
+            "password"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/auth/verify",
+          "required_request_fields": [
+            "challengeId",
+            "method"
+          ]
+        },
+        {
+          "method": "GET",
+          "path": "/api/auth/status"
+        },
+        {
+          "method": "GET",
+          "path": "/api/auth/session"
+        },
+        {
+          "method": "POST",
+          "path": "/api/auth/logout"
+        },
+        {
+          "method": "GET",
+          "path": "/api/auth/github"
+        },
+        {
+          "method": "GET",
+          "path": "/api/auth/cloudflare"
+        },
+        {
+          "method": "GET",
+          "path": "/api/auth/sso/login"
+        }
+      ],
+      "fallback_behavior": "Keep Demo / Offline available. Report failed health or sign-in and never save an origin that failed health."
+    },
+    {
+      "service": "core",
+      "interface": "core.sso.v1",
+      "api_version": "v1",
+      "required_capabilities": [],
+      "required_endpoints": [
+        {
+          "method": "GET",
+          "path": "/.well-known/openid-configuration"
+        },
+        {
+          "method": "GET",
+          "path": "/authorize"
+        },
+        {
+          "method": "POST",
+          "path": "/token"
+        },
+        {
+          "method": "GET",
+          "path": "/logout"
+        }
+      ],
+      "fallback_behavior": "Used only when the workspace reports sso_enabled. Otherwise keep password, token, GitHub and Cloudflare sign-in."
+    }
+  ],
+  "architecture": {
+    "auth": {
+      "mechanisms": [
+        "bearer",
+        "email_password",
+        "github_oauth",
+        "cloudflare_access",
+        "core_oidc_pkce"
+      ],
+      "rbac_scopes": [
+        "vibe",
+        "project"
+      ],
+      "mfa_methods": [
+        "totp",
+        "webauthn",
+        "passkey"
+      ],
+      "invariants": [
+        "Verify /api/health before saving a server origin",
+        "Keep bearer tokens in memory only",
+        "Use Blasto Core sign-in only when the workspace reports sso_enabled"
+      ]
+    }
+  }
+}

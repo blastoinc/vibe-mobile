@@ -1,0 +1,93 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "vibe-mobile-push",
+  "repo": "blastoinc/vibe-mobile",
+  "revision": 1,
+  "purpose": "Register device push tokens, keep a per-origin notification inbox, count unread items once, and update the app badge.",
+  "runtime": [
+    "flutter",
+    "dart",
+    "ios",
+    "android"
+  ],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": [
+      "Ignore unknown additive response fields safely",
+      "Never require backend fields without graceful fallback",
+      "Support offline Demo mode when disconnected"
+    ]
+  },
+  "invariants": [
+    {
+      "id": "permission-flow",
+      "rule": "Track notDetermined, granted and denied. After denial, the user must allow notifications in OS settings and retry.",
+      "severity": "must"
+    },
+    {
+      "id": "register-shape",
+      "rule": "Register and unregister with token, platform and deviceId. Persist permission, enabled flag, device ID and registered identifier.",
+      "severity": "must"
+    },
+    {
+      "id": "unregister-first",
+      "rule": "Disabling push unregisters before clearing local registration. Switching origins or entering Demo also unregisters. Failed unregister keeps the registration for retry.",
+      "severity": "must"
+    },
+    {
+      "id": "dedupe-ids",
+      "rule": "Repeated event IDs count once. Opening a project or notification clears that project's unread items. Mark all read clears counts on the current server.",
+      "severity": "must"
+    },
+    {
+      "id": "payload-routing",
+      "rule": "Use the local project ID. Tabs are workspace, assets, vcs, notifications and settings. Flows are chat, code and voice. Unknown project IDs open as children of the root.",
+      "severity": "must"
+    },
+    {
+      "id": "badge-channel",
+      "rule": "Send the unread total to setBadgeCount on dev.blasto.vibe_app/badges. Missing native handlers are tolerated.",
+      "severity": "must"
+    },
+    {
+      "id": "optional-firebase",
+      "rule": "The app can run without Firebase configuration. Never report a failed registration as done.",
+      "severity": "must"
+    }
+  ],
+  "provides": [],
+  "consumes": [
+    {
+      "service": "vibe",
+      "interface": "vibe.workspace.v1",
+      "api_version": "v1",
+      "required_capabilities": [
+        "push_notifications"
+      ],
+      "required_endpoints": [
+        {
+          "method": "POST",
+          "path": "/api/push/register",
+          "required_request_fields": [
+            "token",
+            "platform",
+            "deviceId"
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/push/unregister",
+          "required_request_fields": [
+            "token",
+            "platform",
+            "deviceId"
+          ]
+        }
+      ],
+      "fallback_behavior": "Keep the local inbox usable, report failed registration and never report an unsent register or unregister as done."
+    }
+  ]
+}
