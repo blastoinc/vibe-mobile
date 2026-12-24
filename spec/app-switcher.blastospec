@@ -1,0 +1,47 @@
+{
+  "version": 5,
+  "contract": "blastoinc/branding/contracts/app-switcher-v1.json",
+  "api_version": "1",
+  "switcher": {
+    "current_app": "vibe",
+    "revision": "nonnegative integer",
+    "entitled_apps": [
+      "id",
+      "name",
+      "icon_key",
+      "web_url",
+      "uri_scheme",
+      "sso_handoff"
+    ]
+  },
+  "refresh": "Fetch on authenticated workspace entry, resume after 60 seconds, or a higher entitlements_revision in a Worker response or push, or switcher.revision in a Worker response.",
+  "carplay_visible": false,
+  "files": [
+    "lib/app.dart",
+    "lib/app_switcher.dart",
+    "lib/switcher_view.dart",
+    "lib/server.dart",
+    "lib/push.dart",
+    "lib/l10n/app_en.arb",
+    "lib/l10n/app_es.arb",
+    "assets/repo-icons/",
+    "assets/fonts/",
+    "pubspec.yaml",
+    "ios/Runner/Info.plist",
+    "android/app/src/main/AndroidManifest.xml",
+    "test/app_switcher_test.dart",
+    "test/core_sso_test.dart"
+  ],
+  "optional_endpoints": [
+    {
+      "method": "GET",
+      "path": "/api/app-switcher",
+      "notes": "Authenticated appSwitcher v1."
+    },
+    {
+      "method": "GET",
+      "path": "/api/entitlements",
+      "notes": "Fallback when the dedicated switcher route is unavailable."
+    }
+  ]
+}
