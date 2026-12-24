@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -73,9 +75,18 @@ class _WorksheetsState extends State<Worksheets> with RequestState {
     );
   }
 
+  String topic = '';
+  bool existing = false;
+
   void open([Json? item]) => run(() async {
         final result = item == null
-            ? await api?.request('/worksheets', data: {..._template}) ??
+            ? await api?.request('/worksheets', data: {
+                  ..._template,
+                  'topic': topic.trim().isEmpty
+                      ? strings.newWorksheet
+                      : topic.trim(),
+                  'existing_repo': existing
+                }) ??
                 {..._template, 'id': newId()}
             : await api?.request(
                   '/worksheets/${Uri.encodeComponent(item['id'])}',
@@ -97,6 +108,15 @@ class _WorksheetsState extends State<Worksheets> with RequestState {
   @override
   Widget build(BuildContext context) =>
       page('Planning worksheets', api == null, [
+        if (api != null) ...[
+          TextField(
+              decoration: InputDecoration(labelText: strings.specProjectName),
+              onChanged: (value) => topic = value),
+          SwitchListTile(
+              title: Text(strings.specExisting),
+              value: existing,
+              onChanged: (value) => setState(() => existing = value)),
+        ],
         FilledButton.icon(
           onPressed: open,
           icon: const Icon(Icons.add),
@@ -127,7 +147,7 @@ class _WorksheetScreenState extends State<WorksheetScreen> with RequestState {
   void submit() => run(() async {
         await widget.api?.request(
           '/worksheets/${Uri.encodeComponent(sheet.id)}/submit',
-          data: {'answers': sheet.answers},
+          data: {'answers': sheet.requestAnswers},
         );
         sheet.status = 'submitted';
       });
@@ -176,6 +196,22 @@ class _WorksheetScreenState extends State<WorksheetScreen> with RequestState {
         onPressed: submitted || sheet.answered == 0 ? null : submit,
         child: Text(submitted ? 'Submitted' : 'Submit & Apply Decisions'),
       ),
+      if (widget.api != null && sheet.questions.any((q) => q.id == 'language'))
+        TextButton.icon(
+          icon: const Icon(Icons.copy),
+          label: Text(strings.copyBlastoSpec),
+          onPressed: () => run(() async {
+            final result = await widget.api!.request(
+              '/worksheets/${Uri.encodeComponent(sheet.id)}/export',
+              data: {'answers': sheet.requestAnswers},
+            );
+            final spec = result['blastospec'];
+            if (spec is! Json) throw const FormatException();
+            await Clipboard.setData(ClipboardData(
+                text: const JsonEncoder.withIndent('  ').convert(spec)));
+            if (mounted) notice(strings.copiedBlastoSpec);
+          }),
+        ),
       TextButton.icon(
         icon: const Icon(Icons.copy),
         onPressed: () => run(() async {

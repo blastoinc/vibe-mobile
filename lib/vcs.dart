@@ -22,7 +22,7 @@ class Pipeline {
         branch = j['branch'],
         commit = j['commit'],
         status = j['status'],
-        duration = j['duration'] ?? '—';
+        duration = j['duration'] ?? '–';
   final String id, name, branch, commit, status, duration;
 }
 
@@ -123,7 +123,7 @@ class VcsClient {
     if (worker == null) {
       _runs
           .firstWhere((r) => r['id'] == id)
-          .addAll({'status': 'queued', 'duration': '—'});
+          .addAll({'status': 'queued', 'duration': '–'});
       return;
     }
     await worker!

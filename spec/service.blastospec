@@ -3,7 +3,7 @@
   "kind": "service",
   "service": "vibe-app",
   "repo": "blastoinc/vibe-mobile",
-  "revision": 9,
+  "revision": 10,
   "spec": "Blasto v5",
   "owner": "Blasto Inc",
   "repository": "blastoinc/vibe-mobile",
@@ -95,6 +95,11 @@
   },
   "invariants": [
     {
+      "id": "blastospec-adoption",
+      "rule": "Use optional starter_briefs from GET /api/projects and starter_presets from Idea Generator sessions. Send starter_preset for idea projects. Worksheet creation supports topic and existing_repo. Copy the server export for unsaved answers and show the optional walkthrough rule_example. In Code, show a status pill for known GitHub repository scans and prefill an editable generation or coverage prompt without discarding the draft. Missing fields preserve existing controls and offline behavior.",
+      "severity": "must"
+    },
+    {
       "id": "cross-app-switcher",
       "rule": "Follow spec/app-switcher.blastospec. Use authenticated GET /api/app-switcher with GET /api/entitlements fallback in server order. No inference, locked rows or upsells. Keep the snapshot in active Worker memory only through transient errors. Clear it on logout or session replacement. HTTP 402 LICENSE_SUSPENDED blocks switching and shows renewal. Demo and zero or one app show a static mark. Probe only catalog schemes with open and no credentials. Fall back to a validated server HTTPS origin in an in-app browser. Allow HTTP only on localhost or 127.0.0.1 with BLASTO_LOCAL_MODE=true.",
       "severity": "must"
@@ -184,6 +189,17 @@
       "fallback_behavior": "Keep Demo / Offline mode available, report failed requests and never report an unsent message, asset or push registration as done."
     },
     {
+      "service": "vibe",
+      "interface": "vibe.coding.v1",
+      "api_version": "v1",
+      "required_capabilities": ["repository_status"],
+      "required_endpoints": [
+        { "method": "GET", "path": "/api/coding/repository-status",
+          "required_request_fields": ["project", "repo"] }
+      ],
+      "fallback_behavior": "Treat spec_status and blasto_status as unknown by default. Hide the pill and actions offline, without a binding, on errors or when spec_status is unknown. Use localized prompts even if spec, action or rules are absent."
+    },
+    {
       "service": "core",
       "interface": "core.sso.v1",
       "api_version": "v1",
@@ -239,6 +255,7 @@
         { "method": "PATCH", "path": "/api/worksheets/{id}" },
         { "method": "POST", "path": "/api/worksheets/{id}/apply" },
         { "method": "POST", "path": "/api/worksheets" },
+        { "method": "POST", "path": "/api/worksheets/{id}/export" },
         { "method": "POST", "path": "/api/worksheets/{id}/submit" }
       ],
       "fallback_behavior": "Keep free-form prompting available; never report an unsaved or unapplied worksheet as done."

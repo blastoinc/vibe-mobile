@@ -220,6 +220,19 @@ class Worker {
       StorageTestResult.read(await request('/storage/test',
           data: config.toJson(), validation: true));
 
+  Future<RepositoryStatus> repositoryStatus(String project, String repo) async {
+    final uri = Uri(path: '/coding/repository-status', queryParameters: {
+      'project': project,
+      'repo': repo,
+    });
+    try {
+      return RepositoryStatus.read(
+          await request(uri.toString(), allowMissing: true));
+    } catch (_) {
+      return RepositoryStatus.unknown;
+    }
+  }
+
   Future<Json> request(String path,
       {Json? data,
       Asset? upload,

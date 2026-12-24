@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'domain.dart';
 import 'l10n/app_localizations.dart';
@@ -181,9 +183,19 @@ class _SetupEmailPageState extends State<SetupEmailPage> {
                 ? null
                 : (value) => run(() async {
                       await api.saveProgress(value);
-                      guide = Walkthrough(steps: data.steps, dismissed: value);
+                      guide = Walkthrough(
+                          steps: data.steps,
+                          dismissed: value,
+                          ruleExample: data.ruleExample);
                     })),
       if (!data.dismissed) ...[
+        if (data.ruleExample case final example?)
+          ExpansionTile(title: Text(strings.specExample), children: [
+            Text(strings.specExampleRule),
+            SelectableText(
+                const JsonEncoder.withIndent('  ').convert(example['spec'])),
+            SelectableText(example['test'] ?? ''),
+          ]),
         for (final step in data.steps)
           ListTile(
               contentPadding: EdgeInsets.zero,
