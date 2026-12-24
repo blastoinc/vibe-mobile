@@ -3,6 +3,7 @@ import 'domain.dart';
 import 'core/i18n/date_time_format.dart';
 import 'l10n/app_localizations.dart';
 import 'server.dart';
+import 'theme.dart';
 import 'vcs.dart';
 
 class SourceView extends StatefulWidget {
@@ -220,7 +221,7 @@ class _SourceViewState extends State<SourceView> {
                 spacing: 8,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Chip(label: Text(status(p.status))),
+                  StatusPill(status(p.status), value: p.status),
                   TextButton.icon(
                       onPressed: busy ? null : () => run(() => api.rerun(p.id)),
                       icon: const Icon(Icons.replay),
@@ -232,9 +233,20 @@ class _SourceViewState extends State<SourceView> {
           child: Column(children: [
         ListTile(
             title: Text('#${p.number} ${p.title}'),
-            subtitle: Text(
-                '${status(p.status)} · ${p.branch} → ${p.base ?? binding.defaultBranch}\n${checks(p)}'
-                '${p.conflicts ? " · ${strings.conflicts}" : !p.mergeable && p.status == "open" ? " · ${strings.blocked}" : ""}')),
+            subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                      spacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        StatusPill(status(p.status), value: p.status),
+                        Text(
+                            '${p.branch} → ${p.base ?? binding.defaultBranch}'),
+                      ]),
+                  Text(
+                      '${checks(p)}${p.conflicts ? " · ${strings.conflicts}" : !p.mergeable && p.status == "open" ? " · ${strings.blocked}" : ""}'),
+                ])),
         ExpansionTile(
             key: PageStorageKey((binding, p.number)),
             title: Text(strings.comments(p.comments.length)),

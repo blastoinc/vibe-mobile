@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 
 import 'app_switcher.dart';
 import 'l10n/app_localizations.dart';
+import 'theme.dart';
 
 bool _dark(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark;
 
-Color _muted(BuildContext context) =>
-    Color(_dark(context) ? 0xffa9a79d : 0xff5b5c53);
+Color _muted(BuildContext context) => BlastoTokens.of(context).muted;
 
 Widget _icon(BuildContext context, String id) {
   final image = Image.asset(
@@ -21,7 +21,7 @@ Widget _icon(BuildContext context, String id) {
     position: DecorationPosition.foreground,
     decoration: BoxDecoration(
       borderRadius: BorderRadius.circular(5.25),
-      border: Border.all(color: const Color.fromRGBO(169, 167, 157, 0.70)),
+      border: Border.all(color: BlastoTokens.of(context).muted.withAlpha(179)),
     ),
     child: image,
   );
@@ -37,7 +37,7 @@ ButtonStyle _style(BuildContext context, bool pill) {
         : const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
     shape: pill
         ? const StadiumBorder()
-        : RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        : RoundedRectangleBorder(borderRadius: BorderRadius.circular(buttonRadius)),
   ).copyWith(
     overlayColor: WidgetStatePropertyAll(colors.onSurface.withAlpha(26)),
     side: WidgetStateProperty.resolveWith(
@@ -60,10 +60,10 @@ class SwitcherMark extends StatelessWidget {
       useSafeArea: true,
       backgroundColor: Theme.of(context).cardColor,
       barrierLabel: AppLocalizations.of(context)!.switcher_close,
-      barrierColor: Color(_dark(context) ? 0x8f000000 : 0x661f1e1d),
+      barrierColor: BlastoTokens.of(context).barrier,
       constraints: const BoxConstraints(maxWidth: 480),
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(sheetRadius)),
       ),
       sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
           ? AnimationStyle.noAnimation
@@ -186,7 +186,7 @@ class _Sheet extends StatelessWidget {
 
   Widget _row(BuildContext context, SwitcherApp app) {
     final current = app.id == 'vibe';
-    final active = Color(_dark(context) ? 0xff2e2521 : 0xfffff1e6);
+    final active = BlastoTokens.of(context).accentSoft;
     return Semantics(
       selected: current,
       child: TextButton(

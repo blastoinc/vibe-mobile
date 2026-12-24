@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'domain.dart';
 import 'l10n/app_localizations.dart';
 import 'server.dart';
+import 'theme.dart';
 
 enum EmailPage {
   setup,
@@ -192,7 +193,13 @@ class _SetupEmailPageState extends State<SetupEmailPage> {
                 StepStatus.optional => Icons.add_circle_outline,
               }),
               title: Text(step.title),
-              subtitle: Text('${step.status.name} · ${step.description}')),
+              subtitle: Wrap(
+                  spacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    StatusPill(step.status.name, value: step.status.name),
+                    Text(step.description),
+                  ])),
         if (widget.api?.token != null) ...testEmail(true),
       ],
     ];

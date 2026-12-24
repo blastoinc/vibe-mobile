@@ -5,6 +5,7 @@ import 'l10n/app_localizations.dart';
 import 'schedule.dart';
 import 'schedule_editor.dart';
 import 'server.dart';
+import 'theme.dart';
 
 String _summary(ScheduleTrigger trigger, AppLocalizations strings) {
   final seconds = trigger.seconds;
@@ -174,7 +175,7 @@ class _SchedulesViewState extends State<SchedulesView> {
                   children: [
                     Text(title(s),
                         style: Theme.of(context).textTheme.titleMedium),
-                    Chip(label: Text(status)),
+                    StatusPill(status, value: s.status),
                   ]),
               Text([_summary(s.trigger, strings), if (s.repo.isNotEmpty) s.repo]
                   .join(' · ')),
@@ -300,13 +301,21 @@ class _RunDetails extends StatelessWidget {
       _ => strings.unknown,
     };
     final started = run.startedAt;
-    final summary = [
-      if (started != null)
-        formatDateTime(started.toLocal(), strings.localeName),
-      state
-    ].join(' · ');
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(latest ? strings.scheduleLast(summary) : summary),
+      Wrap(
+          spacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(latest
+                ? strings.scheduleLast(started == null
+                    ? state
+                    : formatDateTime(started.toLocal(), strings.localeName))
+                : (started == null
+                    ? ''
+                    : formatDateTime(started.toLocal(), strings.localeName))),
+            StatusPill(state,
+                value: run.jobStatus.isEmpty ? run.status : run.jobStatus),
+          ]),
       if (run.findings.isNotEmpty) ...[
         const SizedBox(height: 8),
         Text(strings.scheduleFindings,

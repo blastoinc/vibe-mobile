@@ -15,7 +15,9 @@ flutter run
 
 Choose **Demo / Offline** to explore without credentials. Demo keeps project and asset metadata on the device, displays your messages locally and lets you type a simulated transcript. The simulated transcript does not contact a model or use the microphone. Messages are session-only. File picker paths can point to temporary files.
 
-On phones open the project drawer. At 840 logical pixels the tree stays on screen. Use the folder button to create a child of the selected project. Use a project's menu to add a child or delete a subtree. The Assets tab follows your selection. Settings controls language, theme, push and server switching.
+On phones open the project drawer. At 840 logical pixels the tree stays on screen. Use the folder button to create a child of the selected project. Use a project's menu to add a child or delete a subtree. The Assets tab follows your selection. Settings controls language, appearance, push and server switching.
+
+Appearance uses `theme_preference`: System (default, follows the device), Light (06 Iridescent Horizon) or Dark (03 Dusk Atelier). The app stores the choice locally. After sign-in it reads and writes optional `GET`/`PUT /api/profile/theme` when the Worker exposes Core profile sync. Older deployments can omit that route.
 
 Open **Settings → Voice & Car Mode** to try spoken commands in English or Spanish. Voice input uses the device speech service even in Demo. See [CarPlay, Siri and Android Auto setup](docs/CAR_VOICE.md).
 
@@ -32,6 +34,8 @@ If the workspace uses Blasto Core, choose **Sign in with Blasto Core**. The syst
 ### Expected integration contract
 
 Settings → Language saves System Default, English or Español locally. Requests carry Accept-Language. After login, the client reads optional preferred_language or locale from GET /api/preferences on the configured server. Changes use POST /api/preferences with both fields. An explicit System Default stays local and syncs the resolved device language because Core accepts en or es. Older deployments can omit this route.
+
+Settings → Appearance saves `theme_preference` as `system`, `light` or `dark`. After login, the client reads optional `theme_preference` from GET /api/profile/theme and writes changes with PUT /api/profile/theme. Older deployments can omit this route.
 
 The following routes are client assumptions to verify against your deployment. Server requests use JSON and authenticated requests carry an Authorization bearer header. Adjust the integration in lib/access.dart, lib/app.dart, lib/server.dart and lib/voice.dart if your deployment differs.
 
