@@ -71,6 +71,9 @@ class Worker {
   final CoreSession? core;
   String? get token => core?.accessToken ?? _token;
   final http.Client client;
+  void Function(Json)? onSuspended;
+  void Function(int)? onEntitlementRevision;
+  void Function()? onLogout;
   bool _pairingSent = false;
   Future<Json> registerPushToken(Json device) =>
       request("/push/register", data: device);
@@ -88,6 +91,7 @@ class Worker {
   /// Ends the session on the server, and with Core in every Blasto app.
   /// False means that the server did not confirm it.
   Future<bool> signOut() async {
+    onLogout?.call();
     core?.close();
     try {
       await request('/auth/logout', data: {})
@@ -283,10 +287,28 @@ class Worker {
       }
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
+      if (response.statusCode == 402) {
+        Object? body;
+        try {
+          body = jsonDecode(utf8.decode(response.bodyBytes));
+        } on FormatException {
+          // Preserve the HTTP error for non-JSON responses.
+        }
+        if (body is Json && body['code'] == 'LICENSE_SUSPENDED') {
+          onSuspended?.call(body);
+        }
+      }
       throw WorkerError(response.statusCode);
     }
     if (response.bodyBytes.isEmpty) return <String, dynamic>{};
-    return jsonDecode(utf8.decode(response.bodyBytes));
+    final body = jsonDecode(utf8.decode(response.bodyBytes));
+    if (body is Json && path != '/app-switcher' && path != '/entitlements') {
+      final block = body['switcher'];
+      final revision = body['entitlements_revision'] ??
+          (block is Json ? block['revision'] : null);
+      if (revision is int) onEntitlementRevision?.call(revision);
+    }
+    return body;
   }
 }
 

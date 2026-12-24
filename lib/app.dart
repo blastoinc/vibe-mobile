@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import 'access.dart';
+import 'app_switcher.dart';
 import 'car_voice.dart';
 import 'context.dart';
 import 'core_sso.dart';
@@ -21,6 +22,7 @@ import 'server.dart';
 import 'setup_email.dart';
 import 'shared.dart';
 import 'source.dart';
+import 'switcher_view.dart';
 import 'voice.dart';
 import 'worksheets.dart';
 
@@ -120,6 +122,7 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
 
   /// Returns to the sign-in screen without closing the old worker.
   void signedOut() {
+    worker?.onLogout?.call();
     navigator.currentState?.popUntil((route) => route.isFirst);
     setState(() => worker = widget.factory(worker!.origin));
     locales.attach(worker);
@@ -127,6 +130,7 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
 
   Future<void> signOut() async {
     final old = worker!;
+    old.onLogout?.call();
     if (widget.inbox.enabled) {
       try {
         await widget.inbox.disable(old).timeout(const Duration(seconds: 10));
@@ -251,7 +255,24 @@ class Workspace extends StatefulWidget {
   State<Workspace> createState() => _WorkspaceState();
 }
 
-class _WorkspaceState extends State<Workspace> {
+class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
+  late final switcher = AppSwitcher(api);
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(switcher.refresh(resumed: true));
+    }
+  }
+
+  void switcherChanged() {
+    if (switcher.suspended) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      stop();
+    }
+    setState(() {});
+  }
+
   AppLocalizations get strings => AppLocalizations.of(context)!;
   Inbox get inbox => widget.app.inbox;
   Worker? get api => widget.worker;
@@ -297,6 +318,10 @@ class _WorkspaceState extends State<Workspace> {
         scope: inbox.scope,
         locales: widget.locales,
         microphoneBusy: () => session != null);
+    WidgetsBinding.instance.addObserver(this);
+    inbox.onEntitlementRevision = switcher.revisionChanged;
+    switcher.addListener(switcherChanged);
+    unawaited(switcher.refresh());
     inbox.addListener(refresh);
     route();
   }
@@ -324,6 +349,9 @@ class _WorkspaceState extends State<Workspace> {
   void save() => inbox.prefs.setString(storage, jsonEncode(root));
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    inbox.onEntitlementRevision = null;
+    switcher.dispose();
     car.dispose();
     inbox.removeListener(refresh);
     stop();
@@ -890,7 +918,34 @@ class _WorkspaceState extends State<Workspace> {
       });
   @override
   Widget build(BuildContext context) {
-    final wide = MediaQuery.sizeOf(context).width >= 840;
+    final width = MediaQuery.sizeOf(context).width;
+    final wide = width >= 840;
+    final compact = width < 650 || MediaQuery.textScalerOf(context).scale(15) > 22;
+    void showContext() => openDetails(projectName(current),
+        ContextView(api, current, demoNotes.putIfAbsent(active, () => [])));
+
+    if (switcher.suspended) {
+      final renewal = switcher.renewal;
+      return Scaffold(
+          appBar: AppBar(
+              centerTitle: false,
+              titleSpacing: 4,
+              title: SwitcherMark(switcher)),
+          body: SafeArea(
+              child: ListView(padding: const EdgeInsets.all(24), children: [
+            Text(strings.billingTitle, style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 12),
+            Text(strings.billingBody),
+            if (renewal != null)
+              FilledButton(
+                  onPressed: () => widget.app.browse(renewal),
+                  child: Text(strings.billingRenew)),
+            TextButton(
+                onPressed: () => switcher.refresh(),
+                child: Text(strings.switcher_retry)),
+            TextButton(onPressed: widget.signOut, child: Text(strings.signOut))
+          ])));
+    }
     final labels = [
       strings.workspace,
       strings.assets,
@@ -907,29 +962,51 @@ class _WorkspaceState extends State<Workspace> {
     ];
     return Scaffold(
         drawer: wide ? null : Drawer(child: projects(false)),
-        appBar: AppBar(title: Text(projectName(current)), actions: [
-          if (api == null)
-            Text(strings.demo)
-          else
-            IconButton(
-                tooltip: strings.activity,
-                onPressed: () => openPanel(ProjectPanel.activity, current),
-                icon: const Icon(Icons.history)),
-          TextButton.icon(
-              onPressed: () => openDetails(
-                  projectName(current),
-                  ContextView(
-                      api, current, demoNotes.putIfAbsent(active, () => []))),
-              icon: const Icon(Icons.hub_outlined),
-              label: Text(strings.projectContext)),
-          IconButton(
-              tooltip: strings.inbox,
-              onPressed: () => setState(() {
-                    stop();
-                    tab = PageTab.notifications;
-                  }),
-              icon: pill(inbox.total, const Icon(Icons.notifications_outlined)))
-        ]),
+        appBar: AppBar(
+            automaticallyImplyLeading: false,
+            centerTitle: false,
+            toolbarHeight: 56,
+            titleSpacing: 4,
+            backgroundColor: Theme.of(context).cardColor,
+            shape: Border(bottom: BorderSide(
+                color: Color(Theme.of(context).brightness == Brightness.dark
+                    ? 0xff3a3936 : 0xffd9d9cf))),
+            title: Row(children: [
+              if (compact)
+                Flexible(child: SwitcherMark(switcher))
+              else
+                SwitcherMark(switcher),
+              if (!compact)
+                Expanded(child: Text(projectName(current),
+                    maxLines: 1, overflow: TextOverflow.ellipsis))
+            ]),
+            actions: [
+              if (!wide) const DrawerButton(),
+              if (api == null)
+                Text(strings.demo)
+              else
+                IconButton(
+                    tooltip: strings.activity,
+                    onPressed: () => openPanel(ProjectPanel.activity, current),
+                    icon: const Icon(Icons.history)),
+              if (compact)
+                IconButton(
+                    tooltip: strings.projectContext,
+                    onPressed: showContext,
+                    icon: const Icon(Icons.hub_outlined))
+              else
+                TextButton.icon(
+                    onPressed: showContext,
+                    icon: const Icon(Icons.hub_outlined),
+                    label: Text(strings.projectContext)),
+              IconButton(
+                  tooltip: strings.inbox,
+                  onPressed: () => setState(() {
+                        stop();
+                        tab = PageTab.notifications;
+                      }),
+                  icon: pill(inbox.total, const Icon(Icons.notifications_outlined)))
+            ]),
         body: SafeArea(
             child: Row(children: [
           if (wide) ...[
@@ -938,6 +1015,8 @@ class _WorkspaceState extends State<Workspace> {
           ],
           Expanded(
               child: Column(children: [
+            if (compact)
+              Text(projectName(current), maxLines: 1, overflow: TextOverflow.ellipsis),
             if (busy) const LinearProgressIndicator(),
             if (error != null)
               ListTile(

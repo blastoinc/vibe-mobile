@@ -436,6 +436,10 @@ void main() {
       await receive(t, '$coreRedirectUri?code=abc&state=${query['state']}');
       expect(find.text('claude/haiku'), findsOneWidget);
       expect(
+        fake.to('/api/app-switcher').single.headers['Authorization'],
+        'Bearer access-1',
+      );
+      expect(
         fake.to('/api/preferences').first.headers['Authorization'],
         'Bearer access-1',
       );

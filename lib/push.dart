@@ -158,7 +158,11 @@ class Inbox extends ChangeNotifier {
           (flow == null || n.flow == flow))
       .fold(0, (sum, n) => sum + n.count);
   int get total => unread();
+  void Function(int)? onEntitlementRevision;
+
   void receive(Json data, {bool opened = false}) {
+    final revision = int.tryParse(data['entitlements_revision'].toString());
+    if (revision != null) onEntitlementRevision?.call(revision);
     if (data['projectId'] is! String || data['id'] is! String) return;
     final existing = items.where((n) => n.id == data['id']).firstOrNull;
     final n = existing ?? Notice({...data, 'read': false});
