@@ -31,7 +31,7 @@ The phone stores one active origin. Blasto Vibe must serve or forward the mobile
 
 1. Install Flutter stable and prepare an Android device or iOS simulator. From the `vibe-mobile` directory run `flutter pub get`, then `flutter run`. See the [README](../README.md) for platform requirements and release builds.
 2. Open **Guided setup** for a preview. Go back, enter `vibe.blasto.dev`, choose **Test connection**, then **Connect**. The app adds HTTPS and saves the origin after a successful health check.
-3. Choose **Sign in with Blasto Core** if it appears and finish in the browser. Otherwise sign in with email and password, complete any second factor, or paste a session token. Tokens stay in memory, so sign in again after restarting.
+3. Choose **Sign in with Blasto Core** if it appears and finish in the browser. Otherwise sign in with email and password, complete any second factor, or paste a session token. Tokens stay in memory, so sign in again after restarting. After a successful authenticated connection the app posts `{"client":"vibe-mobile"}` once to `/api/setup/walkthrough/progress` so Blasto Core can mark **Mobile app pairing** complete. A missing route or network error does not block sign-in.
 4. Open **Settings → Guided setup**. The six steps cover connection, account, verification, Core pairing, email and optional Bots in the preview. The server supplies live titles, descriptions and progress. **Complete** means done, **pending** needs attention and **optional** can be skipped. Tap **Refresh** after making changes. Turn **Dismiss walkthrough** on to hide the steps and off to reopen them.
 5. To change hosts, disable push first and use **Settings → Switch server**. Local project data and notification history are shared across accounts on the same origin.
 
@@ -53,7 +53,7 @@ Confirm these JSON shapes against the deployed Worker. Paths below include the `
 | Method and path | Expected data |
 | --- | --- |
 | GET /api/setup/walkthrough | `{"dismissed":false,"steps":[{"id":"vibe","title":"Connect","description":"Check the host","status":"complete"}]}` with up to six steps |
-| POST /api/setup/walkthrough/progress | `{"dismissed":true}` or `false` for the flag |
+| POST /api/setup/walkthrough/progress | `{"dismissed":true}` or `false` for the flag. After sign-in the app also sends `{"client":"vibe-mobile"}` once. |
 | POST /api/auth/forgot-password | `{"email":"user@example.com"}` |
 | POST /api/auth/reset-password | `{"token":"…","newPassword":"…"}` |
 | POST /api/auth/verify-email/request | `{"email":"user@example.com"}` |

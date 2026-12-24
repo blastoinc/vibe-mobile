@@ -115,6 +115,7 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
     };
     setState(() => worker = next);
     locales.attach(next);
+    unawaited(next.acknowledgePairing());
   }
 
   /// Returns to the sign-in screen without closing the old worker.

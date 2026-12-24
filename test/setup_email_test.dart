@@ -118,6 +118,38 @@ void main() {
         {'builds': false, 'security': true, 'passwordReset': true});
   });
 
+  test('pairing acknowledgment posts vibe-mobile once and ignores failures',
+      () async {
+    final api = worker('{"ok":true}');
+    await api.acknowledgePairing();
+    await api.acknowledgePairing();
+    expect(requests, hasLength(1));
+    expect(requests.single.method, 'POST');
+    expect(requests.single.url.path, '/api/setup/walkthrough/progress');
+    expect(requests.single.headers['Authorization'], 'Bearer session');
+    expect(jsonDecode(requests.single.body), {'client': 'vibe-mobile'});
+
+    final missing = worker('Not found', status: 404);
+    await missing.acknowledgePairing();
+    expect(requests.last.url.path, '/api/setup/walkthrough/progress');
+
+    final offline = Worker('https://vibe.blasto.dev',
+        token: 'session',
+        client: MockClient((_) async => throw Exception('offline')));
+    addTearDown(offline.client.close);
+    await offline.acknowledgePairing();
+
+    final unsigned = Worker('https://vibe.blasto.dev',
+        client: MockClient((request) async {
+          requests.add(request);
+          return http.Response('{}', 200);
+        }));
+    addTearDown(unsigned.client.close);
+    final before = requests.length;
+    await unsigned.acknowledgePairing();
+    expect(requests, hasLength(before));
+  });
+
   testWidgets('dismiss and reopen server walkthrough', (t) async {
     final api =
         worker('{"steps":[{"title":"Workspace ready","status":"complete"}]}');

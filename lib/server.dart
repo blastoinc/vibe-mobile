@@ -71,6 +71,7 @@ class Worker {
   final CoreSession? core;
   String? get token => core?.accessToken ?? _token;
   final http.Client client;
+  bool _pairingSent = false;
   Future<Json> registerPushToken(Json device) =>
       request("/push/register", data: device);
   Future<Json> unregisterPushToken(Json device) =>
@@ -317,6 +318,18 @@ extension SetupEmailApi on Worker {
 
   Future<Json> saveProgress(bool dismissed) =>
       _call('/setup/walkthrough/progress', data: {'dismissed': dismissed});
+
+  /// Records this client on Core walkthrough Step 6. Failures stay silent.
+  Future<void> acknowledgePairing() async {
+    if (_pairingSent || token == null) return;
+    _pairingSent = true;
+    try {
+      await request('/setup/walkthrough/progress',
+          data: {'client': 'vibe-mobile'});
+    } catch (_) {
+      // A missing route or network error must not block pairing or login.
+    }
+  }
 
   Future<Json> forgotPassword(String email) =>
       _call('/auth/forgot-password', data: {'email': email});
