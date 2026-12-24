@@ -80,6 +80,23 @@ enum VcsProvider {
   final String label;
 }
 
+enum RepositoryStatus {
+  unknown,
+  missing,
+  blastoOnly,
+  specOnly,
+  blastoAndSpec;
+
+  static RepositoryStatus read(Json data) {
+    final blasto = data['blasto_status'] == 'present';
+    return switch (data['spec_status']) {
+      'present' => blasto ? blastoAndSpec : specOnly,
+      'missing' => blasto ? blastoOnly : missing,
+      _ => unknown,
+    };
+  }
+}
+
 class RepoBinding {
   const RepoBinding(this.provider, this.repo, {this.defaultBranch = 'main'});
   final VcsProvider provider;
@@ -525,7 +542,9 @@ class SetupStep {
 }
 
 class Walkthrough {
-  const Walkthrough({this.steps = defaults, this.dismissed = false});
+  const Walkthrough(
+      {this.steps = defaults, this.dismissed = false, this.ruleExample});
+  final Json? ruleExample;
   final List<SetupStep> steps;
   final bool dismissed;
   static const defaults = [
@@ -553,7 +572,9 @@ class Walkthrough {
       steps.add(SetupStep.read(item, fallback));
     }
     return Walkthrough(
-        dismissed: data['dismissed'] == true, steps: [...steps, ...remaining]);
+        ruleExample: data['rule_example'] is Json ? data['rule_example'] : null,
+        dismissed: data['dismissed'] == true,
+        steps: [...steps, ...remaining]);
   }
 
   Json toJson() =>
@@ -670,6 +691,13 @@ class StructuredQuestion extends ServerRecord {
   Json initial([dynamic saved]) {
     final value = saved ?? fields['default_value'];
     if (value is Map) {
+      if (value.containsKey('value')) {
+        final initialValue = initial(value['value']);
+        if (allowCustom && value['custom'] is String) {
+          return answer(initialValue['selected'] ?? [], value['custom']);
+        }
+        return initialValue;
+      }
       if (value['selected'] == null) {
         return initial(value['answer'] ?? value['custom'] ?? '');
       }
@@ -725,6 +753,18 @@ class PlanningWorksheet extends ServerRecord {
   late final Json answers = {
     for (final q in questions) q.id: q.initial(fields['answers']?[q.id]),
   };
+  // Keep the mobile answer fields for older servers.
+  Json get requestAnswers => {
+        for (final q in questions)
+          q.id: {
+            ...answers[q.id] as Json,
+            'value': q.text
+                ? answers[q.id]['answer']
+                : q.inputType == 'multiselect'
+                    ? answers[q.id]['selected']
+                    : (answers[q.id]['selected'] as List).firstOrNull ?? '',
+          },
+      };
   int get answered =>
       questions.where((q) => answers[q.id]['answer'] != '').length;
   @override

@@ -116,7 +116,7 @@ bool formalSpanish(String text) {
   final copy = text.replaceAll(RegExp(r'\$?\{\{?\w+\}\}?|\$\w+'), '');
   return !informal.hasMatch(copy) &&
       !command.hasMatch(copy) &&
-      !copy.replaceFirst(RegExp(r'(?:^|·)\s*—\s*$'), '').contains('—');
+      !copy.replaceFirst(RegExp(r'(?:^|·)\s*\u2014\s*$'), '').contains('\u2014');
 }
 
 void main() {
@@ -133,7 +133,7 @@ void main() {
       'Prueba con menos palabras.',
       'Descarga la app',
       'Consulta el estado',
-      'Blasto — Inicio',
+      'Blasto \u2014 Inicio',
     ]) {
       expect(formalSpanish(text), isFalse, reason: text);
     }
@@ -142,7 +142,7 @@ void main() {
       'Prueba activa',
       'La consulta',
       'Descarga completada',
-      '{label} · —',
+      '{label} · \u2014',
       'Túnel',
     ]) {
       expect(formalSpanish(text), isTrue, reason: text);
@@ -177,6 +177,17 @@ void main() {
               reason: '${file.path}: ${match[1]}');
         }
       }
+    }
+  });
+
+  test('repository actions name the bound repo in both languages', () {
+    for (final language in ['en', 'es']) {
+      final data = catalog(language);
+      for (final key in ['generateSpecPrompt', 'checkSpecPrompt']) {
+        expect(placeholders(data[key]), ['repo']);
+      }
+      expect(data['generateSpecPrompt'], contains('spec/service.blastospec'));
+      expect(data['generateSpec'], isNot(data['checkSpec']));
     }
   });
 

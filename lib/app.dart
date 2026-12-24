@@ -350,14 +350,39 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
 
   Future<void> create(Project parent) async {
     var name = '';
+    String? starter;
+    final options = api?.request('/projects', allowMissing: true);
     final value = await showDialog<String>(
         context: context,
         builder: (c) => AlertDialog(
                 title: Text(strings.newProject),
-                content: TextField(
-                    autofocus: true,
-                    decoration: InputDecoration(labelText: strings.name),
-                    onChanged: (s) => name = s),
+                scrollable: true,
+                content: Column(mainAxisSize: MainAxisSize.min, children: [
+                  TextField(
+                      autofocus: true,
+                      decoration: InputDecoration(labelText: strings.name),
+                      onChanged: (s) => name = s),
+                  if (options != null)
+                    FutureBuilder<Json>(
+                        future: options,
+                        builder: (_, snapshot) {
+                          final briefs = snapshot.data?['starter_briefs'];
+                          if (briefs is! Json) return const SizedBox.shrink();
+                          return StatefulBuilder(
+                              builder: (_, update) => Wrap(children: [
+                                    for (final id in ['blasto', 'guardrail'])
+                                      if (briefs[id] is String)
+                                        ChoiceChip(
+                                            label: Text(id == 'blasto'
+                                                ? strings.starterBlasto
+                                                : strings.starterGuardrail),
+                                            selected: starter == briefs[id],
+                                            onSelected: (on) => update(() =>
+                                                starter =
+                                                    on ? briefs[id] : null)),
+                                  ]));
+                        }),
+                ]),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(c),
@@ -371,6 +396,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     root = root.add(parent.id, child: child);
     save();
     select(child);
+    draft.text = starter ?? '';
   }
 
   void select(Project p) {
@@ -466,6 +492,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     }
   }
 
+  String? ideaBrief;
   final demoContext = DemoContext();
   final demoSheets = <Json>[];
   List<Widget> tools({bool drawer = false}) {
@@ -487,13 +514,16 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                       save();
                     }
                     select(project);
+                    draft.text = ideaBrief ?? '';
+                    ideaBrief = null;
                   });
                 },
         );
     return [
       link(strings.schedules, Icons.schedule,
           SchedulesView(api, projectId: active)),
-      link(strings.ideaGenerator, Icons.lightbulb_outline, IdeaGenerator(api)),
+      link(strings.ideaGenerator, Icons.lightbulb_outline,
+          IdeaGenerator(api, onBrief: (brief) => ideaBrief = brief)),
       link(strings.planningWorksheets, Icons.checklist,
           Worksheets(api, demoSheets)),
       link(
@@ -800,6 +830,20 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
 
   Widget workspace() => LayoutBuilder(builder: (context, size) {
         final audio = flow == FlowMode.voice;
+        final binding = current.binding;
+        final worker = api;
+        final repositoryActions = flow == FlowMode.code &&
+                worker != null &&
+                binding != null &&
+                binding.valid &&
+                binding.provider == VcsProvider.github
+            ? _RepositoryActions(
+                key: ValueKey((worker, active, binding.repo)),
+                worker: worker,
+                project: active,
+                repo: binding.repo,
+                draft: draft)
+            : null;
         final controls = Column(mainAxisSize: MainAxisSize.min, children: [
           Wrap(spacing: 6, alignment: WrapAlignment.center, children: [
             for (final f in FlowMode.values)
@@ -823,6 +867,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                       }))
           ]),
           picker(false),
+          if (repositoryActions != null) repositoryActions,
           if (audio) ...[
             picker(true),
             Wrap(alignment: WrapAlignment.center, children: [
@@ -870,6 +915,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                         icon: const Icon(Icons.arrow_upward),
                         onPressed: busy ? null : () => run(send)))));
         final compact = size.maxHeight < (audio ? 430 : 280) ||
+            repositoryActions != null && size.maxHeight < 380 ||
             MediaQuery.textScalerOf(context).scale(14) > 20;
         final children = [
           controls,
@@ -1032,4 +1078,64 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                     label: labels[t.index])
             ]));
   }
+}
+
+class _RepositoryActions extends StatefulWidget {
+  const _RepositoryActions(
+      {required super.key,
+      required this.worker,
+      required this.project,
+      required this.repo,
+      required this.draft});
+
+  final Worker worker;
+  final String project, repo;
+  final TextEditingController draft;
+
+  @override
+  State<_RepositoryActions> createState() => _RepositoryActionsState();
+}
+
+class _RepositoryActionsState extends State<_RepositoryActions> {
+  late final status = widget.worker.repositoryStatus(widget.project, widget.repo);
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<RepositoryStatus>(
+        future: status,
+        builder: (context, snapshot) {
+          final strings = AppLocalizations.of(context)!;
+          final label = switch (snapshot.data) {
+            RepositoryStatus.missing => strings.specMissing,
+            RepositoryStatus.blastoOnly => strings.blastoSpecMissing,
+            RepositoryStatus.specOnly => strings.specPresent,
+            RepositoryStatus.blastoAndSpec => strings.blastoSpecPresent,
+            _ => null,
+          };
+          if (label == null) return const SizedBox.shrink();
+          final generate = snapshot.data == RepositoryStatus.missing ||
+              snapshot.data == RepositoryStatus.blastoOnly;
+          return Wrap(
+            spacing: 8,
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              StatusPill(label,
+                  tone: generate ? StatusTone.warning : StatusTone.success),
+              ActionChip(
+                label: Text(generate ? strings.generateSpec : strings.checkSpec),
+                onPressed: () {
+                  final prompt = generate
+                      ? strings.generateSpecPrompt(widget.repo)
+                      : strings.checkSpecPrompt(widget.repo);
+                  final draft = widget.draft;
+                  if (draft.text.startsWith(prompt)) return;
+                  draft.text = draft.text.isEmpty
+                      ? prompt
+                      : '$prompt\n\n${draft.text}';
+                },
+              ),
+            ],
+          );
+        },
+      );
 }

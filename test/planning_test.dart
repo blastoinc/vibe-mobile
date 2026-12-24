@@ -25,6 +25,42 @@ Future<void> tap(WidgetTester t, String title) async {
 }
 
 void main() {
+  test('server worksheet selections and text round-trip with mobile fields',
+      () {
+    final sheet = PlanningWorksheet.read({
+      'id': 'garden',
+      'title': 'Garden',
+      'sections': [
+        {
+          'id': 'scope',
+          'title': 'Scope',
+          'questions': [
+            {
+              'id': 'language',
+              'prompt': 'Stack',
+              'input_type': 'select',
+              'options': ['guardrail', 'blasto']
+            },
+            {'id': 'rules', 'prompt': 'Rules'},
+          ],
+        }
+      ],
+      'answers': {
+        'language': {'value': 'guardrail'},
+        'rules': {'value': 'Keep orders private'},
+      },
+    });
+    expect(sheet.requestAnswers['language']['selected'], ['guardrail']);
+    expect(sheet.requestAnswers['language']['value'], 'guardrail');
+    expect(sheet.requestAnswers['rules']['value'], 'Keep orders private');
+    expect(Walkthrough.read({}).ruleExample, isNull);
+    expect(
+        Walkthrough.read({
+          'rule_example': {'article': 'planning'}
+        }).ruleExample?['article'],
+        'planning');
+  });
+
   const question = {
     'id': 'platform',
     'question': 'Which platform?',

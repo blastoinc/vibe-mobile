@@ -22,7 +22,8 @@ const _demo = [
 ];
 
 class IdeaGenerator extends StatefulWidget {
-  const IdeaGenerator(this.api, {super.key});
+  const IdeaGenerator(this.api, {super.key, this.onBrief});
+  final ValueChanged<String>? onBrief;
   final Worker? api;
   @override
   State<IdeaGenerator> createState() => _IdeaGeneratorState();
@@ -32,6 +33,7 @@ class _IdeaGeneratorState extends State<IdeaGenerator> with RequestState {
   static const path = '/idea-generator/sessions';
   Worker? get api => widget.api;
   IdeaGeneratorSession? session;
+  List<String> starters = [];
   String get url => '$path/${Uri.encodeComponent(session!.id)}';
   StructuredQuestion? question;
   Json answer = {};
@@ -49,6 +51,8 @@ class _IdeaGeneratorState extends State<IdeaGenerator> with RequestState {
           await api?.request(path, data: {}) ??
               {'id': 'demo', 'next_question': _demo.first},
         );
+        final presets = session!.fields['starter_presets'];
+        starters = presets is List ? presets.whereType<String>().toList() : [];
         next();
       });
   void next() {
@@ -113,15 +117,22 @@ class _IdeaGeneratorState extends State<IdeaGenerator> with RequestState {
         ideas[ideas.indexOf(idea)] = {...idea, ...updated as Json};
         feedback.remove(id);
       });
-  void create(Json idea) => run(() async {
+  void create(Json idea, [String? starter]) => run(() async {
         final data = await api?.request(
           '$url/create-project',
-          data: {'idea_id': idea['id'], 'project_name': idea['title']},
+          data: {
+            'idea_id': idea['id'],
+            'project_name': idea['title'],
+            if (starter != null) 'starter_preset': starter
+          },
         );
         final project = data?['project'] ?? data;
         final String id =
             api == null ? newId() : project['id'] ?? project['project_id'];
         if (mounted) {
+          if (starter != null && project['starter_brief'] is String) {
+            widget.onBrief?.call(project['starter_brief']);
+          }
           Navigator.pop(
               context, Project(id, project?['name'] ?? idea['title']));
         }
@@ -165,6 +176,13 @@ class _IdeaGeneratorState extends State<IdeaGenerator> with RequestState {
                   : () => refine(idea),
               child: Text(strings.refine),
             ),
+            for (final id in starters)
+              if (id == 'blasto' || id == 'guardrail')
+                ActionChip(
+                    label: Text(id == 'blasto'
+                        ? strings.starterBlasto
+                        : strings.starterGuardrail),
+                    onPressed: () => create(idea, id)),
             FilledButton(
               onPressed: () => create(idea),
               child: Text(strings.createVibeProject),
