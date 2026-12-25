@@ -442,7 +442,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         .firstOrNull;
     final next = spare ?? Project(newId(), '');
     if (spare == null) root = root.add(root.id, child: next);
-    if (binding != null) root = root.bind(next.id, binding);
+    root = root.bind(next.id, binding);
     save();
     select(next);
   }

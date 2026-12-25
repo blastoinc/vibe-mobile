@@ -164,9 +164,11 @@ class Project {
     return visit(this);
   }
 
-  Project bind(String key, RepoBinding binding) {
+  Project bind(String key, RepoBinding? binding) {
     find(key);
-    if (!binding.valid) throw ArgumentError('Invalid repository or branch');
+    if (binding != null && !binding.valid) {
+      throw ArgumentError('Invalid repository or branch');
+    }
     Project visit(Project p) => Project(p.id, p.name,
         binding: p.id == key ? binding : p.binding,
         subprojects: p.subprojects.map(visit),
