@@ -5,7 +5,13 @@ import 'l10n/app_localizations.dart';
 import 'switcher_view.dart';
 import 'theme.dart';
 
-typedef SessionItem = ({String id, String title, bool unread, bool removable});
+typedef SessionItem = ({
+  String id,
+  String title,
+  bool unread,
+  bool removable,
+  bool archived
+});
 
 /// The drawer on phones and the left rail on wide screens.
 class SessionList extends StatelessWidget {
@@ -16,16 +22,20 @@ class SessionList extends StatelessWidget {
       required this.active,
       required this.demo,
       required this.settings,
+      required this.archived,
       required this.onNew,
       required this.onSelect,
       required this.onDelete,
+      required this.onArchive,
+      required this.onRestore,
+      required this.onArchived,
       required this.onSettings});
   final AppSwitcher switcher;
   final List<SessionItem> items;
   final String? active;
-  final bool demo, settings;
-  final VoidCallback onNew, onSettings;
-  final ValueChanged<String> onSelect, onDelete;
+  final bool demo, settings, archived;
+  final VoidCallback onNew, onSettings, onArchived;
+  final ValueChanged<String> onSelect, onDelete, onArchive, onRestore;
 
   @override
   Widget build(BuildContext context) {
@@ -60,6 +70,33 @@ class SessionList extends StatelessWidget {
             selected: selected,
             onLongPress: onLongPress,
             onTap: onTap);
+    Future<void> menu(SessionItem item) async {
+      final action = await showModalBottomSheet<String>(
+          context: context,
+          useSafeArea: true,
+          builder: (sheet) => SafeArea(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                ListTile(
+                    minTileHeight: minTouchTarget,
+                    title: Text(item.archived ? strings.restore : strings.archive),
+                    onTap: () => Navigator.pop(
+                        sheet, item.archived ? 'restore' : 'archive')),
+                ListTile(
+                    minTileHeight: minTouchTarget,
+                    title: Text(strings.delete,
+                        style: TextStyle(
+                            color: tokens.status(StatusTone.danger).text)),
+                    onTap: () => Navigator.pop(sheet, 'delete')),
+              ])));
+      if (action == 'archive') onArchive(item.id);
+      if (action == 'restore') onRestore(item.id);
+      if (action == 'delete') onDelete(item.id);
+    }
+
+    final visible = [
+      for (final item in items)
+        if (item.archived == archived) item
+    ];
     return SafeArea(
         right: false,
         child: Padding(
@@ -74,27 +111,73 @@ class SessionList extends StatelessWidget {
                           child: SwitcherMark(switcher))),
                   row(strings.newSession,
                       icon: Icons.add, color: tokens.accent, onTap: onNew),
+                  row(strings.archived,
+                      icon: Icons.archive_outlined,
+                      selected: archived,
+                      onTap: onArchived),
                   const SizedBox(height: 8),
                   Expanded(
                       child: ListView(padding: EdgeInsets.zero, children: [
-                    for (final item in items)
-                      row(item.title,
-                          selected: item.id == active,
-                          trailing: item.unread
-                              ? Semantics(
-                                  label: strings.unread,
-                                  child: Container(
-                                      key: ValueKey('unread:${item.id}'),
-                                      width: 7,
-                                      height: 7,
-                                      decoration: BoxDecoration(
+                    if (visible.isEmpty && archived)
+                      Padding(
+                          padding: const EdgeInsets.fromLTRB(10, 12, 10, 0),
+                          child: Text(strings.noArchivedSessions,
+                              style: TextStyle(
+                                  fontSize: 14, color: tokens.muted))),
+                    for (final item in visible)
+                      Dismissible(
+                          key: ValueKey('session:${item.id}'),
+                          direction: item.removable
+                              ? DismissDirection.endToStart
+                              : DismissDirection.none,
+                          confirmDismiss: (_) async {
+                            if (item.archived) {
+                              onRestore(item.id);
+                            } else {
+                              onArchive(item.id);
+                            }
+                            return false;
+                          },
+                          background: Align(
+                              alignment: Alignment.centerRight,
+                              child: Padding(
+                                  padding: const EdgeInsets.only(right: 16),
+                                  child: Text(
+                                      item.archived
+                                          ? strings.restore
+                                          : strings.archive,
+                                      style: TextStyle(
                                           color: tokens.accent,
-                                          shape: BoxShape.circle)))
-                              : null,
-                          onLongPress: item.removable
-                              ? () => onDelete(item.id)
-                              : null,
-                          onTap: () => onSelect(item.id)),
+                                          fontWeight: FontWeight.w500)))),
+                          child: row(item.title,
+                              selected: item.id == active,
+                              trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (item.unread)
+                                      Semantics(
+                                          label: strings.unread,
+                                          child: Container(
+                                              key: ValueKey(
+                                                  'unread:${item.id}'),
+                                              width: 7,
+                                              height: 7,
+                                              decoration: BoxDecoration(
+                                                  color: tokens.accent,
+                                                  shape: BoxShape.circle))),
+                                    if (item.removable)
+                                      IconButton(
+                                          tooltip: strings.sessionActions,
+                                          icon: const Icon(Icons.more_horiz,
+                                              size: 20),
+                                          onPressed: () => menu(item)),
+                                  ]),
+                              onLongPress: item.removable
+                                  ? () => item.archived
+                                      ? menu(item)
+                                      : onDelete(item.id)
+                                  : null,
+                              onTap: () => onSelect(item.id))),
                   ])),
                   row(strings.settings,
                       icon: Icons.settings_outlined,

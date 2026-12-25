@@ -526,8 +526,8 @@
   "helpStartTitle": "Primeros pasos con Blasto Vibe",
   "helpStartCategory": "Inicio",
   "helpStartSummary": "Cree un proyecto en su espacio de trabajo o comience con el generador de ideas.",
-  "helpStartBody": "En su espacio de trabajo, escriba un nombre en Proyectos y seleccione Crear. Abra el proyecto y anote el objetivo, a quién va dirigido y un resultado que pueda comprobar. Use un subproyecto para tareas con un alcance propio.\n\nSi necesita inspiración, abra el generador de ideas. Describa un problema, revise las sugerencias y mejore una idea. Conviértala en proyecto cuando pueda explicar qué debe hacer la primera versión.",
-  "helpStartKeywords": "espacios, proyectos, ideas, generador, crear, empezar",
+  "helpStartBody": "En su espacio de trabajo, escriba un nombre en Proyectos y seleccione Crear. Abra el proyecto y anote el objetivo, a quién va dirigido y un resultado que pueda comprobar. Use un subproyecto para tareas con un alcance propio. Use el menú de la sesión para archivarla o eliminarla después de confirmar. Abra Archivadas para restaurar una sesión.\n\nSi necesita inspiración, abra el generador de ideas. Describa un problema, revise las sugerencias y mejore una idea. Conviértala en proyecto cuando pueda explicar qué debe hacer la primera versión.",
+  "helpStartKeywords": "espacios, proyectos, ideas, generador, crear, empezar, archivar, eliminar",
   "helpCoreTitle": "Conectar con Blasto Core y configurar la IA personal",
   "helpCoreCategory": "Configuración",
   "helpCoreSummary": "Use su propio proveedor y modelo de IA para recibir ayuda.",
@@ -556,6 +556,20 @@
   "helpLocal": "Guías sin conexión",
   "helpSources": "Guías de Blasto Vibe",
   "helpVersion": "Versión",
+  "archive": "Archivar",
+  "archived": "Archivadas",
+  "archivedSession": "Esta sesión está archivada.",
+  "noArchivedSessions": "No hay sesiones archivadas",
+  "sessionActions": "Acciones de la sesión",
+  "deleteSession": "Eliminar sesión",
+  "confirmDeleteSession": "¿Desea eliminar {name} de forma permanente? Esta acción no se puede deshacer.",
+  "@confirmDeleteSession": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "newSession": "Nueva sesión",
   "more": "Más",
   "attach": "Adjuntar",
