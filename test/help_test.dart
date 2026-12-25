@@ -33,6 +33,10 @@ void main() {
     expect(offlineAnswer(es, 'proveedor').content,
         contains('Verifique su correo en Blasto Vibe.'));
     expect(searchDocs(frozenDocs(en), 'pull request').first.id, 'git');
+    expect(searchDocs(frozenDocs(en), 'archive').first.id, 'start');
+    expect(searchDocs(frozenDocs(es), 'archivar').first.id, 'start');
+    expect(frozenDocs(en).first.body, contains('Open Archived to restore'));
+    expect(frozenDocs(es).first.body, contains('Abra Archivadas para restaurar'));
     expect(HelpMessage('x' * 4001).content.length, helpLimit);
   });
 

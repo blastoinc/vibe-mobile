@@ -254,6 +254,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   Inbox get inbox => widget.app.inbox;
   Worker? get api => widget.worker;
   String get storage => 'tree:${inbox.scope}';
+  String get goneKey => 'coding-deleted:${inbox.scope}';
+  String get legacyKey => 'coding-lifecycle-legacy:${inbox.scope}';
+  late final Set<String> deletedJobs;
+  late bool legacyLifecycle;
   late Project root;
   late final CarVoiceController car;
   final demoNotes = <String, List<SharedContextEntry>>{};
@@ -297,6 +301,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     final saved = inbox.prefs.getString(storage);
     root =
         saved == null ? Project('root', '') : Project.read(jsonDecode(saved));
+    deletedJobs = {...?inbox.prefs.getStringList(goneKey)};
+    legacyLifecycle = inbox.prefs.getBool(legacyKey) ?? false;
     car = CarVoiceController(inbox.prefs, () => current,
         worker: api,
         scope: inbox.scope,
@@ -320,11 +326,14 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     var next = root;
     var changed = false;
     for (final job in jobs) {
+      if (deletedJobs.contains(job.id)) continue;
       if (!next.all.any((p) => p.id == job.id)) {
         next = next.add(next.id,
-            child: Project(job.id, job.title, archivedAt: job.archivedAt));
+            child: Project(job.id, job.title,
+                archivedAt: legacyLifecycle ? null : job.archivedAt));
         changed = true;
-      } else if (next.find(job.id).archivedAt != job.archivedAt) {
+      } else if (!legacyLifecycle &&
+          next.find(job.id).archivedAt != job.archivedAt) {
         next = next.archive(job.id, job.archivedAt);
         changed = true;
       }
@@ -505,6 +514,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           if (mounted) setState(() => this.error = error);
           return;
         }
+        markLegacyLifecycle();
+        deletedJobs.add(p.id);
+        inbox.prefs.setStringList(goneKey, deletedJobs.toList());
       } catch (error) {
         if (mounted) setState(() => this.error = error);
         return;
@@ -533,6 +545,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           stamp = job is Json ? job['archived_at'] as String? : null;
         } on WorkerError catch (error) {
           if (error.status != 404) rethrow;
+          markLegacyLifecycle();
         }
       }
       root = root.archive(
@@ -548,22 +561,19 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     });
   }
 
+  void markLegacyLifecycle() {
+    if (legacyLifecycle) return;
+    legacyLifecycle = true;
+    inbox.prefs.setBool(legacyKey, true);
+  }
+
   void leaveGone() {
-    final next = root.all
-        .where((p) => p.archived == showArchived && p.id != active)
-        .lastOrNull;
+    showArchived = false;
+    final next =
+        root.all.where((p) => !p.archived && p.id != active).lastOrNull;
     if (next != null) {
       select(next);
       return;
-    }
-    if (showArchived) {
-      showArchived = false;
-      final activeNext =
-          root.all.where((p) => !p.archived && p.id != active).lastOrNull;
-      if (activeNext != null) {
-        select(activeNext);
-        return;
-      }
     }
     startSession();
   }
@@ -612,7 +622,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     final worker = api;
     if (worker == null) return;
     final job = await worker.codingJob(Worker.codingProject, id);
-    if (!mounted || api != worker || job == null) return;
+    if (!mounted || api != worker || job == null || legacyLifecycle) return;
     if (root.all.any((p) => p.id == id) &&
         root.find(id).archivedAt != job.archivedAt) {
       root = root.archive(id, job.archivedAt);

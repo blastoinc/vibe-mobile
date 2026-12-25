@@ -272,6 +272,63 @@ void main() {
     expect(tree(demo: true).all.any((p) => p.id == 'a'), isFalse);
   });
 
+  testWidgets('legacy workers keep local archive and delete after refresh',
+      (t) async {
+    await launch(t, respond: (r) async {
+      if (r.url.path.contains('/archive') ||
+          r.url.path.contains('/unarchive') ||
+          r.url.path.endsWith('/delete')) {
+        return http.Response('{}', 404);
+      }
+      return http.Response(
+          jsonEncode({
+            'jobs': [
+              {'task_id': 'a', 'title': 'Fix taps'},
+              {'task_id': 'b', 'title': 'Pulse import'}
+            ]
+          }),
+          200);
+    });
+    await menu(t, 'Fix taps', 'Archive');
+    expect(tree().find('a').archived, isTrue);
+    if (find.text('Archived').evaluate().isEmpty) await openSessions(t);
+    await t.tap(find.text('Archived'));
+    await t.pumpAndSettle();
+    if (find.byTooltip('Session actions').evaluate().isEmpty) {
+      await openSessions(t);
+    }
+    expect(find.text('Fix taps'), findsOneWidget);
+    expect(tree().find('a').archived, isTrue);
+    if (find.text('Archived').evaluate().isEmpty) await openSessions(t);
+    await t.tap(find.text('Archived'));
+    await t.pumpAndSettle();
+    await menu(t, 'Pulse import', 'Delete');
+    await t.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await t.pumpAndSettle();
+    expect(tree().all.any((p) => p.id == 'b'), isFalse);
+  });
+
+  testWidgets('deleting the open archived session selects an active session',
+      (t) async {
+    await launch(t,
+        project: Project('root', '', subprojects: [
+          Project('a', 'Fix taps', archivedAt: '2026-12-25T12:00:00Z'),
+          Project('b', 'Pulse import', archivedAt: '2026-12-25T12:00:00Z')
+        ]));
+    if (find.text('Archived').evaluate().isEmpty) await openSessions(t);
+    await t.tap(find.text('Archived'));
+    await t.pumpAndSettle();
+    await openSessions(t);
+    await t.tap(find.text('Fix taps'));
+    await t.pumpAndSettle();
+    await menu(t, 'Fix taps', 'Delete');
+    await t.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await t.pumpAndSettle();
+    expect(tree().all.any((p) => p.id == 'a'), isFalse);
+    expect(find.widgetWithText(AppBar, 'My project'), findsOneWidget);
+    expect(find.byTooltip('Send'), findsOneWidget);
+  });
+
   testWidgets('archiving the open session selects another active session',
       (t) async {
     await launch(t);
