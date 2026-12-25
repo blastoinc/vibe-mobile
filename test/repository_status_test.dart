@@ -7,6 +7,7 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vibe_mobile/app.dart';
 import 'package:vibe_mobile/domain.dart';
+import 'package:vibe_mobile/features.dart';
 import 'package:vibe_mobile/l10n/app_localizations.dart';
 import 'package:vibe_mobile/push.dart';
 import 'package:vibe_mobile/server.dart';
@@ -81,7 +82,10 @@ void main() {
   });
 
   Future<List<http.Request>> launch(WidgetTester tester, String status,
-      {String language = 'en', bool bound = true, bool demo = false}) async {
+      {String language = 'en',
+      bool bound = true,
+      bool demo = false,
+      bool enabled = true}) async {
     final project = Project('root', '',
         binding: bound ? const RepoBinding(VcsProvider.github, repo) : null);
     SharedPreferences.setMockInitialValues({
@@ -102,10 +106,15 @@ void main() {
       return http.Response('{}', 200);
     });
     await tester.pumpWidget(VibeApp(inbox, () async => null,
-        factory: (url) => Worker(url, token: 'session', client: client)));
+        factory: (url) => Worker(url, token: 'session', client: client),
+        features: {if (enabled) Feature.blastoSpec}));
     await tester.pumpAndSettle();
     expect(calls, isEmpty);
+    await tester.tap(find.text('claude/haiku'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(language == 'es' ? 'Código' : 'Code'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('claude/sonnet').last);
     await tester.pumpAndSettle();
     return calls;
   }
@@ -138,6 +147,13 @@ void main() {
       });
     }
   }
+
+  testWidgets('Code hides the scan and never requests it by default',
+      (tester) async {
+    final calls = await launch(tester, 'missing', enabled: false);
+    expect(calls, isEmpty);
+    expect(find.byType(StatusPill), findsNothing);
+  });
 
   for (final mode in ['unknown', 'unbound', 'demo']) {
     testWidgets('Code hides repository controls when $mode', (tester) async {

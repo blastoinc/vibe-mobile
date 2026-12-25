@@ -10,11 +10,13 @@ import 'package:vibe_mobile/push.dart';
 import 'domain_test.dart' show FakePush;
 import 'package:vibe_mobile/context.dart';
 import 'package:vibe_mobile/domain.dart';
+import 'package:vibe_mobile/features.dart';
 import 'package:vibe_mobile/ideas.dart';
 import 'package:vibe_mobile/questions.dart';
 import 'package:vibe_mobile/l10n/app_localizations.dart';
 import 'package:vibe_mobile/server.dart';
 import 'package:vibe_mobile/worksheets.dart';
+import 'helpers.dart';
 
 Future<void> tap(WidgetTester t, String title) async {
   final target = find.text(title).first;
@@ -165,8 +167,10 @@ void main() {
     addTearDown(t.view.reset);
     SharedPreferences.setMockInitialValues({'demo': true});
     final prefs = await SharedPreferences.getInstance();
-    await t.pumpWidget(VibeApp(Inbox(prefs, FakePush()), () async => null));
+    await t.pumpWidget(VibeApp(Inbox(prefs, FakePush()), () async => null,
+        features: const {Feature.ideas}));
     await t.pumpAndSettle();
+    await openSettings(t, more: true);
     await tap(t, 'Vibe Idea Generator');
     await t.tap(find.byType(DropdownButton<Object>));
     await t.pumpAndSettle();
@@ -186,7 +190,7 @@ void main() {
     await tap(t, 'Create Vibe project');
     final root = Project.read(jsonDecode(prefs.getString('tree:demo')!));
     expect(root.subprojects.single.name, 'Daily Compass');
-    expect(find.text('Message Daily Compass'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Daily Compass'), findsOneWidget);
   });
   testWidgets('worksheet navigation, progress, submit and clipboard',
       (t) async {

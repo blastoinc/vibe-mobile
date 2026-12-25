@@ -164,11 +164,25 @@ class Project {
     return visit(this);
   }
 
-  Project bind(String key, RepoBinding binding) {
+  Project bind(String key, RepoBinding? binding) {
     find(key);
-    if (!binding.valid) throw ArgumentError('Invalid repository or branch');
+    if (binding != null && !binding.valid) {
+      throw ArgumentError('Invalid repository or branch');
+    }
     Project visit(Project p) => Project(p.id, p.name,
         binding: p.id == key ? binding : p.binding,
+        subprojects: p.subprojects.map(visit),
+        assets: p.assets,
+        linkedBotThreads: p.linkedBotThreads,
+        syncedContextEntries: p.syncedContextEntries,
+        references: p.references);
+    return visit(this);
+  }
+
+  Project rename(String key, String name) {
+    find(key);
+    Project visit(Project p) => Project(p.id, p.id == key ? name : p.name,
+        binding: p.binding,
         subprojects: p.subprojects.map(visit),
         assets: p.assets,
         linkedBotThreads: p.linkedBotThreads,

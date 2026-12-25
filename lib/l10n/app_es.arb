@@ -138,7 +138,6 @@
   "planningWorksheets": "Hojas de planificación",
   "learnedContext": "Contexto aprendido en todo el sistema",
   "appName": "Blasto Vibe",
-  "connectWorkspace": "Conecte su espacio de trabajo de Cloudflare",
   "urlLabel": "URL de Cloudflare",
   "urlHint": "https://vibe.blasto.dev",
   "connect": "Conectar",
@@ -188,17 +187,6 @@
   },
   "deleteWarning": "Incluye los proyectos anidados y las referencias a recursos locales.",
   "delete": "Eliminar",
-  "manage": "Gestionar {project}",
-  "@manage": {
-    "placeholders": {
-      "project": {
-        "type": "String"
-      }
-    }
-  },
-  "addProject": "Añadir subproyecto",
-  "repos": "Control de versiones / Repositorios",
-  "projects": "Proyectos",
   "myProject": "Mi proyecto",
   "addAsset": "Añadir recurso",
   "remove": "Quitar",
@@ -206,7 +194,6 @@
   "noNotifications": "Sin notificaciones",
   "appearance": "Apariencia",
   "pushNotifications": "Notificaciones push",
-  "connectPush": "Conecte un servidor para activar las notificaciones",
   "automatic": "automático",
   "chat": "Chat",
   "code": "Código",
@@ -218,18 +205,9 @@
   "demoTranscript": "Transcripción en directo · Demo",
   "transcript": "Transcripción en directo",
   "addTranscript": "Añadir transcripción de prueba",
-  "message": "Enviar mensaje a {project}",
-  "@message": {
-    "placeholders": {
-      "project": {
-        "type": "String"
-      }
-    }
-  },
   "send": "Enviar",
   "workspace": "Espacio de trabajo",
   "assets": "Recursos",
-  "vcs": "VCS",
   "notifications": "Notificaciones",
   "settings": "Ajustes",
   "demo": "Demo",
@@ -287,8 +265,6 @@
   "systemTheme": "Sistema",
   "lightTheme": "Claro",
   "darkTheme": "Oscuro",
-  "pendingPermission": "Sin solicitar",
-  "granted": "Permitido",
   "denied": "Denegado",
   "requestFailed": "Falló la solicitud. Compruebe el servidor y los permisos del dispositivo.",
   "microphone": "Falló la solicitud. Se requiere acceso al micrófono.",
@@ -568,5 +544,13 @@
   "helpSupportKeywords": "error, fallo, acceso, falta, soporte, problemas",
   "helpLocal": "Guías sin conexión",
   "helpSources": "Guías de Blasto Vibe",
-  "helpVersion": "Versión"
+  "helpVersion": "Versión",
+  "newSession": "Nueva sesión",
+  "more": "Más",
+  "attach": "Adjuntar",
+  "unread": "Sin leer",
+  "working": "Trabajando",
+  "model": "Modelo",
+  "messageVibe": "Mensaje para Vibe",
+  "replyVibe": "Responder a Vibe"
 }

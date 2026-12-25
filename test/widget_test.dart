@@ -4,11 +4,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vibe_mobile/app.dart';
 import 'package:vibe_mobile/domain.dart';
+import 'package:vibe_mobile/features.dart';
 import 'package:vibe_mobile/push.dart';
 import 'package:vibe_mobile/server.dart';
 import 'package:http/testing.dart';
 import 'package:http/http.dart' as http;
 import 'domain_test.dart' show FakePush;
+import 'helpers.dart';
 
 void main() {
   late Inbox box;
@@ -16,9 +18,10 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     box = Inbox(await SharedPreferences.getInstance(), FakePush());
   });
-  Future<void> launch(WidgetTester t, {bool demo = true}) async {
+  Future<void> launch(WidgetTester t,
+      {bool demo = true, Set<Feature> features = const {}}) async {
     if (demo) await Servers(box.prefs).offline(true);
-    await t.pumpWidget(VibeApp(box,
+    await t.pumpWidget(VibeApp(box, features: features,
         () async => const Asset('f', 'sound.wav', '/sound', 512, 'audio/wav'),
         factory: (url) => Worker(url,
             client: MockClient((r) async => http.Response(
@@ -34,6 +37,7 @@ void main() {
 
   Future<void> tap(WidgetTester t, Finder f) async {
     await t.ensureVisible(f.first);
+    await t.pumpAndSettle();
     await t.tap(f.first);
     await t.pumpAndSettle();
   }
@@ -41,17 +45,20 @@ void main() {
   testWidgets('language changes immediately, persists and follows system',
       (t) async {
     await launch(t);
-    await tap(t, find.byIcon(Icons.settings_outlined));
+    await openSettings(t);
     await tap(t, find.text('System Default'));
     await tap(t, find.text('Español').last);
+    expect(find.text('Ajustes'), findsWidgets);
+    await goBack(t);
     expect(find.text('Mi proyecto'), findsOneWidget);
     expect(box.prefs.getString('preferred_language'), 'es');
     await t.pumpWidget(const SizedBox());
     await launch(t);
     expect(find.text('Mi proyecto'), findsOneWidget);
-    await tap(t, find.byIcon(Icons.settings_outlined));
+    await openSettings(t);
     await tap(t, find.text('Español'));
     await tap(t, find.text('Predeterminado del sistema').last);
+    await goBack(t);
     expect(find.text('My project'), findsOneWidget);
     addTearDown(t.platformDispatcher.clearLocalesTestValue);
     t.platformDispatcher.localesTestValue = const [
@@ -82,33 +89,46 @@ void main() {
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     await launch(t);
-    expect(find.text('claude · fast · auto'), findsOneWidget);
+    await tap(t, find.text('claude/haiku'));
+    expect(find.text('claude/haiku · claude · fast · auto'), findsOneWidget);
     await tap(t, find.text('Code'));
+    await tap(t, find.text('auto'));
     await t.enterText(find.byType(TextField), 'hello');
     await tap(t, find.byTooltip('Send'));
     expect(
         find.text('claude/sonnet · claude · standard · auto'), findsOneWidget);
+    await tap(t, find.text('claude/sonnet'));
     await tap(t, find.text('Voice'));
-    expect(find.text('openai · fast · auto'), findsOneWidget);
+    await tap(t, find.text('auto'));
+    expect(find.text('claude/haiku'), findsOneWidget);
+    expect(find.text('hello'), findsOneWidget);
     await tap(t, find.text('openai/gpt-realtime-mini'));
     await tap(t, find.text('openai/gpt-realtime'));
-    expect(find.text('openai · standard · manual'), findsOneWidget);
-    expect(find.text('claude/haiku'), findsOneWidget);
-    await tap(t, find.text('Start'));
-    await tap(t, find.text('Mute'));
-    await tap(t, find.text('Unmute'));
-    await tap(t, find.text('Stop'));
+    expect(find.text('openai/gpt-realtime'), findsOneWidget);
+    expect(find.text(' · standard'), findsOneWidget);
+    await tap(t, find.byTooltip('Start'));
+    await t.enterText(find.byType(TextField), 'spoken');
+    await tap(t, find.byTooltip('Send'));
+    expect(find.text('spoken'), findsOneWidget);
+    await tap(t, find.byTooltip('Mute'));
+    expect(find.byType(TextField), findsNothing);
+    await tap(t, find.byTooltip('Unmute'));
+    await tap(t, find.byTooltip('Stop'));
+    expect(find.byTooltip('Start'), findsOneWidget);
   });
   testWidgets('tablet subprojects, scoped assets and unread routing',
       (t) async {
     t.view.physicalSize = const Size(1024, 768);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
-    await launch(t);
-    await tap(t, find.byTooltip('New sub-project'));
+    await launch(t,
+        features: {Feature.subprojects, Feature.assets, Feature.inbox});
+    await openSettings(t, more: true);
+    await tap(t, find.text('New sub-project'));
     await t.enterText(find.byType(TextField).last, 'Child');
     await tap(t, find.text('Create'));
-    await tap(t, find.byIcon(Icons.attach_file));
+    await openSettings(t, more: true);
+    await tap(t, find.text('Assets'));
     await tap(t, find.text('Add asset'));
     expect(find.textContaining('audio/wav'), findsOneWidget);
     await tap(t, find.text('My project'));
@@ -125,16 +145,19 @@ void main() {
     });
     box.receive({'id': 'b', 'projectId': 'root', 'flow': 'code'});
     await t.pumpAndSettle();
-    expect(find.text('3'), findsAtLeastNWidgets(2));
-    expect(find.text('4'), findsOneWidget);
-    await tap(t, find.byTooltip('Inbox'));
+    expect(find.byKey(ValueKey('unread:$id')), findsOneWidget);
+    expect(find.byKey(const ValueKey('unread:root')), findsOneWidget);
+    expect(box.total, 4);
+    await openSettings(t, more: true);
+    await tap(t, find.text('Inbox'));
     await tap(t, find.text('New sound'));
     expect(find.text('sound.wav'), findsOneWidget);
     expect(box.total, 1);
     await tap(t, find.text('sound.wav'));
     await tap(t, find.text('Remove'));
     expect(find.text('sound.wav'), findsNothing);
-    await tap(t, find.byTooltip('Inbox'));
+    await openSettings(t, more: true);
+    await tap(t, find.text('Inbox'));
     await tap(t, find.text('Mark all read'));
     expect(box.total, 0);
   });
@@ -151,12 +174,11 @@ void main() {
         find.descendant(
             of: find.byType(Drawer), matching: find.text('My project')));
     expect(box.total, 0);
-    await tap(t, find.byIcon(Icons.settings_outlined));
-    await tap(t, find.text('System'));
-    await tap(t, find.text('Dark').last);
+    await openSettings(t);
+    await tap(t, find.text('Dark'));
     expect(box.prefs.getString('theme_preference'), 'dark');
     expect(Theme.of(t.element(find.byType(Scaffold))).scaffoldBackgroundColor,
-        const Color(0xFF141318));
+        const Color(0xFF18191B));
   });
   testWidgets('notification opens Code and manual override stays visible',
       (t) async {
@@ -167,7 +189,8 @@ void main() {
     expect(find.text('claude/sonnet'), findsOneWidget);
     await tap(t, find.text('claude/sonnet'));
     await tap(t, find.text('claude/opus'));
-    expect(find.text('claude · deep · manual'), findsOneWidget);
+    expect(find.text('claude/opus'), findsOneWidget);
+    expect(find.text(' · deep'), findsOneWidget);
     expect(box.total, 0);
   });
 
@@ -176,7 +199,7 @@ void main() {
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     await launch(t);
-    await tap(t, find.byIcon(Icons.account_tree_outlined));
+    await tap(t, find.text('Repository'));
     var current = 'GitHub';
     for (final label in ['Bitbucket', 'Origin (Cursor/Grok)', 'GitHub']) {
       await tap(t, find.text(current));
@@ -191,16 +214,13 @@ void main() {
     expect(find.text('queued'), findsOneWidget);
   });
 
-  testWidgets('tablet project menu saves a separate child repo', (t) async {
+  testWidgets('a session keeps its own repository', (t) async {
     t.view.physicalSize = const Size(1024, 768);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     await launch(t);
-    await tap(t, find.byTooltip('New sub-project'));
-    await t.enterText(find.byType(TextField).last, 'Bots');
-    await tap(t, find.text('Create'));
-    await tap(t, find.byTooltip('Manage Bots'));
-    await tap(t, find.text('VCS / Repos'));
+    await tap(t, find.text('New session'));
+    await tap(t, find.text('Repository'));
     await tap(t, find.text('blastoinc/vibe'));
     await t.enterText(find.byType(TextFormField).first, 'blastoinc/bots');
     await t.enterText(find.byType(TextFormField).last, 'develop');
@@ -213,7 +233,8 @@ void main() {
   });
 
   testWidgets('linked bot context and demo notes', (t) async {
-    await launch(t);
+    await launch(t, features: {Feature.context});
+    await openSettings(t, more: true);
     await tap(t, find.text('Context'));
     expect(find.text('Linked Bot Conversations'), findsOneWidget);
     expect(find.text('Planner · launch'), findsOneWidget);
@@ -228,8 +249,8 @@ void main() {
   });
 
   testWidgets('remote storage changes fields by provider', (t) async {
-    await launch(t);
-    await tap(t, find.byIcon(Icons.settings_outlined));
+    await launch(t, features: {Feature.storage});
+    await openSettings(t, more: true);
     await tap(t, find.text('Server Storage & Database (Remote)'));
     expect(find.textContaining('No cloud credentials'), findsOneWidget);
     await tap(t, find.text('Test Server Config'));
@@ -255,6 +276,7 @@ void main() {
     await Servers(box.prefs).select('vibe.blasto.dev');
     final posts = <http.Request>[];
     await t.pumpWidget(VibeApp(box, () async => null,
+        features: const {Feature.context},
         factory: (url) =>
             Worker(url, token: 'session', client: MockClient((r) async {
               if (r.method == 'POST') {
@@ -273,6 +295,7 @@ void main() {
               };
             }))));
     await t.pumpAndSettle();
+    await openSettings(t, more: true);
     await tap(t, find.text('Context'));
     await tap(t, find.byType(DropdownButtonFormField<String>));
     await tap(t, find.text('Launch').last);

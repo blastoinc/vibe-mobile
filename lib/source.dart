@@ -215,8 +215,12 @@ class _SourceViewState extends State<SourceView> {
           title: Text(p.name),
           subtitle:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(
-                '${p.branch} · ${p.commit} · ${formatPipelineDuration(p.duration, strings)}'),
+            Text([
+              p.branch,
+              p.commit,
+              if (p.duration.isNotEmpty)
+                formatPipelineDuration(p.duration, strings)
+            ].join(' · ')),
             Wrap(
                 spacing: 8,
                 crossAxisAlignment: WrapCrossAlignment.center,

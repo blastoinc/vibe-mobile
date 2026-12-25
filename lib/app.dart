@@ -1,17 +1,20 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
 import 'access.dart';
 import 'app_switcher.dart';
 import 'car_voice.dart';
+import 'chat.dart';
 import 'context.dart';
 import 'core_sso.dart';
 import 'core/i18n/date_time_format.dart';
 import 'core/i18n/locale_controller.dart';
 import 'core/theme/theme_controller.dart';
 import 'domain.dart';
+import 'features.dart';
 import 'help.dart';
 import 'ideas.dart';
 import 'l10n/app_localizations.dart';
@@ -20,6 +23,7 @@ import 'push.dart';
 import 'questions.dart';
 import 'schedules.dart';
 import 'server.dart';
+import 'sessions.dart';
 import 'setup_email.dart';
 import 'shared.dart';
 import 'source.dart';
@@ -32,7 +36,11 @@ export 'theme.dart' show palette;
 
 class VibeApp extends StatefulWidget {
   const VibeApp(this.inbox, this.pick,
-      {super.key, this.factory = Worker.new, this.browse = openBrowser});
+      {super.key,
+      this.factory = Worker.new,
+      this.browse = openBrowser,
+      this.features = const {}});
+  final Set<Feature> features;
   final Inbox inbox;
   final Future<Asset?> Function() pick;
   final Worker Function(String) factory;
@@ -264,7 +272,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   String projectName(Project p) =>
       p.id == root.id && (p.name.isEmpty || p.name == 'My project')
           ? strings.myProject
-          : p.name;
+          : p.name.isEmpty
+              ? strings.newSession
+              : p.name;
   Project get current => root.find(active);
   PageTab tab = PageTab.workspace;
   FlowMode flow = FlowMode.chat;
@@ -272,7 +282,12 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   Selection get selection => resolve(flow, override: manual);
   Selection get speaker => resolve(flow, override: voice, voice: true);
   final draft = TextEditingController();
-  final history = <(String, FlowMode), List<(String, List<Selection>)>>{};
+  final frame = GlobalKey<ScaffoldState>(), field = GlobalKey();
+  final history = <String, List<ChatMessage>>{};
+  final attached = <Asset>[];
+  String? sending;
+  bool rail = true;
+  bool has(Feature feature) => widget.app.features.contains(feature);
   Conversation? session;
   bool live = false, muted = false, busy = false;
   Object? error;
@@ -305,7 +320,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       save();
     }
     stop();
-    draft.clear();
+    leave();
     active = n.project;
     tab = n.tab;
     flow = n.flow;
@@ -399,12 +414,41 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     draft.text = starter ?? '';
   }
 
+  /// Clears what belongs to the session on screen.
+  void leave() {
+    draft.clear();
+    attached.clear();
+    error = null;
+  }
+
   void select(Project p) {
     stop();
-    draft.clear();
+    leave();
     active = p.id;
     tab = PageTab.workspace;
     inbox.read(active);
+  }
+
+  /// Opens an untitled session on the current repository.
+  void startSession() {
+    frame.currentState?.closeDrawer();
+    final binding = current.binding;
+    final spare = root.all
+        .where((p) =>
+            p.id != root.id &&
+            p.name.isEmpty &&
+            p.assets.isEmpty &&
+            p.subprojects.isEmpty &&
+            (history[p.id]?.isEmpty ?? true) &&
+            p.linkedBotThreads.isEmpty &&
+            p.syncedContextEntries.isEmpty &&
+            p.references.isEmpty)
+        .firstOrNull;
+    final next = spare ?? Project(newId(), '');
+    if (spare == null) root = root.add(root.id, child: next);
+    root = root.bind(next.id, binding);
+    save();
+    select(next);
   }
 
   Future<void> remove(Project p) async {
@@ -428,110 +472,106 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     final ids = p.ids.toSet();
     root = root.remove(p.id);
     save();
-    history.removeWhere((k, _) => ids.contains(k.$1));
+    history.removeWhere((k, _) => ids.contains(k));
     if (ids.contains(active)) select(root);
     inbox.prune(ids);
   }
 
   Widget pill(int count, Widget child) =>
       Badge(isLabelVisible: count > 0, label: Text('$count'), child: child);
-  Iterable<Widget> nodes(Project p, bool wide, [int depth = 0]) sync* {
-    yield Padding(
-        padding: EdgeInsets.only(left: 12.0 * depth.clamp(0, 4)),
-        child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-            selected: active == p.id,
-            leading: pill(
-                inbox.unread(project: p.id), const Icon(Icons.folder_outlined)),
-            title: Text(projectName(p),
-                maxLines: 2, overflow: TextOverflow.ellipsis),
-            onTap: () {
-              if (!wide) Navigator.pop(context);
-              select(p);
-            },
-            trailing: PopupMenuButton<String>(
-                tooltip: strings.manage(projectName(p)),
-                onSelected: (s) {
-                  if (!wide) Navigator.pop(context);
-                  if (s == 'add') {
-                    create(p);
-                  } else if (s == 'schedules') {
-                    Navigator.push<void>(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) =>
-                                SchedulesView(api, projectId: p.id)));
-                  } else if (s == 'sharing' || s == 'activity') {
-                    openPanel(ProjectPanel.values.byName(s), p);
-                  } else if (s == 'vcs') {
-                    select(p);
-                    setState(() => tab = PageTab.vcs);
-                  } else {
-                    remove(p);
-                  }
-                },
-                itemBuilder: (_) => [
-                      PopupMenuItem(
-                          value: 'add', child: Text(strings.addProject)),
-                      PopupMenuItem(value: 'vcs', child: Text(strings.repos)),
-                      if (api != null) ...[
-                        PopupMenuItem(
-                            value: 'schedules', child: Text(strings.schedules)),
-                        PopupMenuItem(
-                            value: 'sharing',
-                            child: Text(strings.projectSharing)),
-                        PopupMenuItem(
-                            value: 'activity', child: Text(strings.activity))
-                      ],
-                      if (depth > 0)
-                        PopupMenuItem(
-                            value: 'delete', child: Text(strings.delete))
-                    ])));
-    for (final child in p.subprojects) {
-      yield* nodes(child, wide, depth + 1);
-    }
-  }
+  Widget sessions() => SessionList(
+      switcher: switcher,
+      active: tab == PageTab.workspace ? active : null,
+      demo: api == null,
+      settings: tab == PageTab.settings,
+      items: [
+        for (final p in [...root.all].reversed)
+          (
+            id: p.id,
+            title: projectName(p),
+            unread: inbox.unread(project: p.id) > 0,
+            removable: p.id != root.id
+          )
+      ],
+      onNew: startSession,
+      onSelect: (id) {
+        frame.currentState?.closeDrawer();
+        select(root.find(id));
+      },
+      onDelete: (id) => remove(root.find(id)),
+      onSettings: () {
+        frame.currentState?.closeDrawer();
+        show(PageTab.settings);
+      });
+
+  void show(PageTab page) => setState(() {
+        if (page != PageTab.workspace) stop();
+        error = null;
+        tab = page;
+      });
 
   String? ideaBrief;
   final demoContext = DemoContext();
   final demoSheets = <Json>[];
-  List<Widget> tools({bool drawer = false}) {
-    Widget link(String name, IconData icon, Widget screen) => ListTile(
-          leading: Icon(icon),
-          title: Text(name),
-          onTap: busy || live
-              ? null
-              : () async {
-                  if (drawer) Navigator.pop(context);
-                  final project = await Navigator.push<Project>(
-                    context,
-                    MaterialPageRoute(builder: (_) => screen),
-                  );
-                  if (project == null || !mounted) return;
-                  setState(() {
-                    if (!root.all.any((p) => p.id == project.id)) {
-                      root = root.add(root.id, child: project);
-                      save();
-                    }
-                    select(project);
-                    draft.text = ideaBrief ?? '';
-                    ideaBrief = null;
-                  });
-                },
-        );
+  Future<void> openTool(Widget screen) async {
+    final project = await Navigator.push<Project>(
+        context, MaterialPageRoute(builder: (_) => screen));
+    if (project == null || !mounted) return;
+    setState(() {
+      if (!root.all.any((p) => p.id == project.id)) {
+        root = root.add(root.id, child: project);
+        save();
+      }
+      select(project);
+      draft.text = ideaBrief ?? '';
+      ideaBrief = null;
+    });
+  }
+
+  /// Entry points for surfaces that are hidden by default.
+  List<Widget> extras() {
+    Widget? link(Feature feature, String title, VoidCallback? open) =>
+        has(feature)
+            ? ListTile(title: Text(title), onTap: busy || live ? null : open)
+            : null;
     return [
-      link(strings.schedules, Icons.schedule,
-          SchedulesView(api, projectId: active)),
-      link(strings.ideaGenerator, Icons.lightbulb_outline,
-          IdeaGenerator(api, onBrief: (brief) => ideaBrief = brief)),
-      link(strings.planningWorksheets, Icons.checklist,
-          Worksheets(api, demoSheets)),
+      link(Feature.subprojects, strings.newProject, () => create(current)),
+      link(Feature.assets, strings.assets, () => show(PageTab.assets)),
+      link(Feature.inbox, strings.inbox, () => show(PageTab.notifications)),
       link(
-        strings.learnedContext,
-        Icons.psychology_outlined,
-        SystemContextScreen(api, demoContext),
-      ),
-    ];
+          Feature.context,
+          strings.projectContext,
+          () => openDetails(
+              projectName(current),
+              ContextView(api, current,
+                  demoNotes.putIfAbsent(active, () => [])))),
+      link(Feature.schedules, strings.schedules,
+          () => openTool(SchedulesView(api, projectId: active))),
+      link(
+          Feature.ideas,
+          strings.ideaGenerator,
+          () => openTool(
+              IdeaGenerator(api, onBrief: (brief) => ideaBrief = brief))),
+      link(Feature.worksheets, strings.planningWorksheets,
+          () => openTool(Worksheets(api, demoSheets))),
+      link(Feature.learnedContext, strings.learnedContext,
+          () => openTool(SystemContextScreen(api, demoContext))),
+      if (api != null) ...[
+        link(Feature.sharing, strings.sharedWithMe,
+            () => openPanel(ProjectPanel.shared)),
+        link(Feature.sharing, strings.projectSharing,
+            () => openPanel(ProjectPanel.sharing, current)),
+        link(Feature.activity, strings.activity,
+            () => openPanel(ProjectPanel.activity, current)),
+        link(Feature.emailAdmin, EmailPage.admin.localizedTitle(strings),
+            () => EmailPage.admin.open(context, api)),
+      ],
+      link(
+          Feature.storage,
+          storageTitle,
+          () => openDetails(storageTitle,
+              StorageView(api, demoConfig, (config) => demoConfig = config))),
+    ].nonNulls.toList();
   }
 
   void openPanel(ProjectPanel panel, [Project? project]) {
@@ -542,43 +582,32 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                 projectId: project?.id ?? '', name: project == null ? '' : projectName(project))));
   }
 
-  Widget projects(bool wide) => SafeArea(
-          child: ListView(children: [
-        ListTile(
-            title: Text(strings.projects),
-            trailing: IconButton(
-                tooltip: strings.newProject,
-                onPressed: () {
-                  if (!wide) Navigator.pop(context);
-                  create(current);
-                },
-                icon: const Icon(Icons.create_new_folder_outlined))),
-        if (api != null)
-          ListTile(
-              leading: const Icon(Icons.people_outline),
-              title: Text(strings.sharedWithMe),
-              onTap: () {
-                if (!wide) Navigator.pop(context);
-                openPanel(ProjectPanel.shared);
-              }),
-        ...nodes(root, wide),
-        const Divider(),
-        ...tools(drawer: !wide)
-      ]));
+  Future<Asset?> attach() async {
+    final id = active;
+    final file = await widget.app.pick();
+    if (file == null || !mounted) return null;
+    await api?.request('/assets',
+        data: {'projectId': id, 'id': file.id}, upload: file);
+    if (!mounted) return null;
+    root = root.add(id, asset: file);
+    save();
+    if (id == active) attached.add(file);
+    return file;
+  }
+
+  Future<void> detach(Asset file) async {
+    final id = active;
+    await api
+        ?.request('/assets/remove', data: {'projectId': id, 'id': file.id});
+    if (!mounted) return;
+    root = root.remove(file.id);
+    attached.removeWhere((a) => a.id == file.id);
+    save();
+  }
+
   Widget assets() => ListView(padding: const EdgeInsets.all(16), children: [
         FilledButton.icon(
-            onPressed: busy
-                ? null
-                : () => run(() async {
-                      final id = active;
-                      final file = await widget.app.pick();
-                      if (file == null || !mounted) return;
-                      await api?.request('/assets',
-                          data: {'projectId': id, 'id': file.id}, upload: file);
-                      if (!mounted) return;
-                      root = root.add(id, asset: file);
-                      save();
-                    }),
+            onPressed: busy ? null : () => run(attach),
             icon: const Icon(Icons.add),
             label: Text(strings.addAsset)),
         for (final a in current.assets)
@@ -594,16 +623,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                   children: [
                 SelectableText(a.path),
                 TextButton(
-                    onPressed: busy
-                        ? null
-                        : () => run(() async {
-                              await api?.request('/assets/remove',
-                                  data: {'projectId': active, 'id': a.id});
-                              if (mounted) {
-                                root = root.remove(a.id);
-                                save();
-                              }
-                            }),
+                    onPressed: busy ? null : () => run(() => detach(a)),
                     child: Text(strings.remove))
               ]))
       ]);
@@ -624,86 +644,94 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                   ]),
               onTap: () => inbox.open(n))
       ]);
-  Widget settings() => ListView(padding: const EdgeInsets.all(16), children: [
+  Widget settings() {
+    const inset = EdgeInsets.symmetric(horizontal: 12);
+    return ChatColumn(
+        child: ListView(padding: const EdgeInsets.all(12), children: [
+      ListTile(
+          contentPadding: inset,
+          title: Text(strings.appearance),
+          subtitle: Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: SegmentedButton<String>(
+                  showSelectedIcon: false,
+                  expandedInsets: EdgeInsets.zero,
+                  segments: [
+                    ButtonSegment(
+                        value: 'system', label: Text(strings.systemTheme)),
+                    ButtonSegment(
+                        value: 'light', label: Text(strings.lightTheme)),
+                    ButtonSegment(
+                        value: 'dark', label: Text(strings.darkTheme)),
+                  ],
+                  selected: {widget.themes.preference},
+                  onSelectionChanged: (value) =>
+                      widget.themes.select(value.single)))),
+      ListTile(
+          contentPadding: inset,
+          title: Text(strings.language),
+          subtitle: DropdownButton<String>(
+              isExpanded: true,
+              value: widget.locales.preference ?? 'system',
+              underline: const SizedBox.shrink(),
+              items: [
+                DropdownMenuItem(
+                    value: 'system', child: Text(strings.systemDefault)),
+                DropdownMenuItem(value: 'en', child: Text(strings.english)),
+                DropdownMenuItem(value: 'es', child: Text(strings.spanish)),
+              ],
+              onChanged: widget.locales.select)),
+      ListTile(
+          contentPadding: inset,
+          title: Text(strings.workspace),
+          subtitle: Text(
+              api == null ? strings.offline : Uri.parse(api!.origin).authority),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: busy ? null : widget.switchServer),
+      if (api != null)
         ListTile(
-            leading: const Icon(Icons.help_outline),
-            title: Text(strings.helpOpen),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => HelpScreen(api)))),
-        ListTile(
-            title: Text(api?.origin ?? strings.offline),
-            subtitle: Text(strings.switchServer),
-            onTap: busy ? null : widget.switchServer),
-        if (api != null)
-          ListTile(
-              leading: const Icon(Icons.logout),
-              title: Text(api?.core == null
-                  ? strings.signOut
-                  : strings.signOutEverywhere),
-              onTap: busy ? null : () => run(widget.signOut)),
-        DropdownButtonFormField<String>(
-            decoration: InputDecoration(labelText: strings.language),
-            isExpanded: true,
-            key: ValueKey(widget.locales.preference),
-            initialValue: widget.locales.preference ?? 'system',
-            items: [
-              DropdownMenuItem(
-                  value: 'system', child: Text(strings.systemDefault)),
-              DropdownMenuItem(value: 'en', child: Text(strings.english)),
-              DropdownMenuItem(value: 'es', child: Text(strings.spanish)),
-            ],
-            onChanged: widget.locales.select),
-        ListTile(
-            title: Text(strings.appearance),
-            trailing: DropdownButton<String>(
-                value: widget.themes.preference,
-                items: [
-                  DropdownMenuItem(
-                      value: 'system', child: Text(strings.systemTheme)),
-                  DropdownMenuItem(
-                      value: 'light', child: Text(strings.lightTheme)),
-                  DropdownMenuItem(
-                      value: 'dark', child: Text(strings.darkTheme)),
-                ],
-                onChanged: widget.themes.select)),
-        ListTile(
-            leading: const Icon(Icons.directions_car_outlined),
-            title: Text(strings.carTitle),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => CarVoiceModeScreen(car)))),
-        ListTile(
-            title: const Text(storageTitle),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => openDetails(storageTitle,
-                StorageView(api, demoConfig, (config) => demoConfig = config))),
-        SwitchListTile(
-            title: Text(strings.pushNotifications),
-            subtitle: Text(api == null
-                ? strings.connectPush
-                : [
-                    strings.pendingPermission,
-                    strings.granted,
-                    strings.denied
-                  ][inbox.permission.index]),
-            value: inbox.enabled,
-            onChanged: api == null || busy
-                ? null
-                : (on) =>
-                    run(() => on ? inbox.enable(api!) : inbox.disable(api!))),
-        for (final page in [
-          EmailPage.setup,
-          EmailPage.preferences,
-          EmailPage.admin
-        ])
-          ListTile(
-              title: Text(page.localizedTitle(strings)),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: api == null && page != EmailPage.setup
-                  ? null
-                  : () => page.open(context, api)),
-        ...tools()
-      ]);
+            contentPadding: inset,
+            title: Text(api?.core == null
+                ? strings.signOut
+                : strings.signOutEverywhere),
+            onTap: busy ? null : () => run(widget.signOut)),
+      ExpansionTile(
+          tilePadding: inset,
+          shape: const Border(),
+          title: Text(strings.more),
+          children: [
+            SwitchListTile(
+                contentPadding: inset,
+                title: Text(strings.pushNotifications),
+                subtitle: inbox.permission == Permission.denied
+                    ? Text(strings.denied)
+                    : null,
+                value: inbox.enabled,
+                onChanged: api == null || busy
+                    ? null
+                    : (on) => run(
+                        () => on ? inbox.enable(api!) : inbox.disable(api!))),
+            for (final page in [EmailPage.preferences, EmailPage.setup])
+              if (api != null || page == EmailPage.setup)
+                ListTile(
+                    contentPadding: inset,
+                    title: Text(page.localizedTitle(strings)),
+                    onTap: () => page.open(context, api)),
+            ListTile(
+                contentPadding: inset,
+                title: Text(strings.carTitle),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => CarVoiceModeScreen(car)))),
+            ListTile(
+                contentPadding: inset,
+                title: Text(strings.helpOpen),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => HelpScreen(api)))),
+            ...extras()
+          ]),
+    ]));
+  }
+
   String speed(Model model) => switch (model.speed) {
         'fast' => strings.fast,
         'deep' => strings.deep,
@@ -715,40 +743,35 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
 
   Widget picker(bool audio) {
     final selected = audio ? speaker : selection;
-    return ListTile(
-        dense: true,
-        leading: Icon(audio ? Icons.graphic_eq : Icons.auto_awesome_outlined),
-        title: Text(selected.model.id),
-        subtitle: Text(details(selected)),
-        trailing: const Icon(Icons.expand_more),
-        onTap: live
-            ? null
-            : () => showModalBottomSheet<void>(
-                context: context,
-                useSafeArea: true,
-                builder: (c) => ListView(shrinkWrap: true, children: [
-                      for (final m in <Model?>[
-                        null,
-                        ...(audio ? voices : models)
-                      ])
-                        ListTile(
-                            title: Text(m?.id ?? strings.automatic),
-                            subtitle: Text(m == null
-                                ? label(resolve(flow, voice: audio))
-                                : '${m.family} · ${speed(m)}'),
-                            selected: m == (audio ? voice : manual),
-                            onTap: () {
-                              setState(() {
-                                if (audio) {
-                                  voice = m;
-                                } else {
-                                  manual = m;
-                                }
-                              });
-                              Navigator.pop(c);
-                            })
-                    ])));
+    return ComposerPill(
+        audio ? strings.voice : strings.model, selected.model.id,
+        suffix: speed(selected.model),
+        onTap: live ? null : () => pickModel(audio));
   }
+
+  void pickModel(bool audio) => showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      constraints: const BoxConstraints(maxWidth: 480),
+      builder: (sheet) => StatefulBuilder(
+          builder: (_, update) => ModelSheet(
+              models: audio ? voices : models,
+              selected: audio ? voice : manual,
+              automatic: label(resolve(flow, voice: audio)),
+              describe: (m) => '${m.family} · ${speed(m)}',
+              flow: audio ? null : flow,
+              onFlow: (value) {
+                setState(() {
+                  stop();
+                  flow = value;
+                });
+                update(() {});
+              },
+              onModel: (m) {
+                setState(() => audio ? voice = m : manual = m);
+                Navigator.pop(sheet);
+              })));
 
   Json get options => {
         'projectId': active,
@@ -758,18 +781,32 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       };
   List<Selection> get metadata =>
       [selection, if (flow == FlowMode.voice) speaker];
-  List<(String, List<Selection>)> get messages =>
-      history.putIfAbsent((active, flow), () => []);
+  List<ChatMessage> get messages => history.putIfAbsent(active, () => []);
   Future<void> send() async {
     final text = draft.text.trim();
     if (text.isEmpty) return;
     final list = messages, details = metadata;
     draft.clear();
-    setState(() => list.insert(0, (text, details)));
+    if (active != root.id && current.name.isEmpty) {
+      root = root.rename(active, sessionTitle(text));
+      save();
+    }
+    setState(() {
+      attached.clear();
+      list.insert(0, ChatMessage(text, details, mine: true));
+    });
     if (api != null) {
-      final reply = await api!
-          .request('/${flow.name}', data: {...options, 'message': text});
-      if (reply['reply'] is String) list.insert(0, (reply['reply'], details));
+      sending = active;
+      final Json reply;
+      try {
+        reply = await api!
+            .request('/${flow.name}', data: {...options, 'message': text});
+      } finally {
+        sending = null;
+      }
+      if (reply['reply'] is String) {
+        list.insert(0, ChatMessage(reply['reply'], details));
+      }
       if (!mounted || list != messages) return;
       final payload = reply['reply'] is Json ? reply['reply'] as Json : reply;
       final sheet = payload['worksheet'] ??
@@ -816,7 +853,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     try {
       await connection.start(api!, options, (text) {
         if (mounted && session == connection) {
-          setState(() => list.insert(0, (text, details)));
+          setState(() => list.insert(0, ChatMessage(text, details)));
         }
       }, () {
         if (mounted && session == connection) setState(stop);
@@ -828,115 +865,193 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     }
   }
 
-  Widget workspace() => LayoutBuilder(builder: (context, size) {
-        final audio = flow == FlowMode.voice;
-        final binding = current.binding;
-        final worker = api;
-        final repositoryActions = flow == FlowMode.code &&
-                worker != null &&
-                binding != null &&
-                binding.valid &&
-                binding.provider == VcsProvider.github
-            ? _RepositoryActions(
-                key: ValueKey((worker, active, binding.repo)),
-                worker: worker,
-                project: active,
-                repo: binding.repo,
-                draft: draft)
-            : null;
-        final controls = Column(mainAxisSize: MainAxisSize.min, children: [
-          Wrap(spacing: 6, alignment: WrapAlignment.center, children: [
-            for (final f in FlowMode.values)
-              ChoiceChip(
-                  showCheckmark: false,
-                  label: pill(
-                      inbox.unread(
-                          project: active, tab: PageTab.workspace, flow: f),
-                      Text([
-                        strings.chat,
-                        strings.code,
-                        strings.voice
-                      ][f.index])),
-                  selected: f == flow,
-                  onSelected: (_) => setState(() {
-                        if (flow != f) {
-                          stop();
-                          flow = f;
-                          draft.clear();
-                        }
-                      }))
-          ]),
-          picker(false),
-          if (repositoryActions != null) repositoryActions,
-          if (audio) ...[
-            picker(true),
-            Wrap(alignment: WrapAlignment.center, children: [
-              FilledButton(
-                  onPressed:
-                      busy ? null : () => live ? setState(stop) : run(start),
-                  child: Text(live ? strings.stop : strings.start)),
-              TextButton(
-                  onPressed: live
-                      ? () => setState(() {
-                            muted = !muted;
-                            session?.muted = muted;
-                          })
-                      : null,
-                  child: Text(muted ? strings.unmute : strings.mute))
-            ]),
-            Text(api == null ? strings.demoTranscript : strings.transcript)
-          ],
-        ]);
-        final log = ListView.builder(
+  Widget transcript() {
+    final list = messages;
+    final waiting = sending == active ? 1 : 0;
+    // Short conversations start at the top and long ones open at the end.
+    return Align(
+        alignment: Alignment.topCenter,
+        child: ListView.builder(
             reverse: true,
-            itemCount: messages.length,
-            itemBuilder: (c, i) {
-              final entry = messages[i];
-              return Card(
-                  child: ListTile(
-                      title: SelectableText(entry.$1,
-                          style: flow == FlowMode.code
-                              ? const TextStyle(fontFamily: 'monospace')
-                              : null),
-                      subtitle: Text(entry.$2.map(label).join('\n'))));
-            });
-        final composer = Padding(
-            padding: const EdgeInsets.all(12),
-            child: TextField(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
+            itemCount: list.length + waiting,
+            itemBuilder: (_, i) {
+              if (i < waiting) {
+                return ChatColumn(child: StatusLine(strings.working));
+              }
+              final entry = list[i - waiting];
+              final next = i == waiting ? null : list[i - waiting - 1];
+              return ChatColumn(
+                  child: MessageView(entry,
+                      caption: identical(next?.selections, entry.selections)
+                          ? null
+                          : entry.selections.map(label).join('\n')));
+            }));
+  }
+
+  void openRepository() => show(PageTab.vcs);
+
+  Widget composer(bool roomy) {
+    final audio = flow == FlowMode.voice;
+    final typing = !audio || api == null && live && !muted;
+    final binding = current.binding;
+    final bound = binding != null && binding.valid;
+    final split = roomy || BlastoTokens.of(context).dark;
+    final repo = !bound
+        ? strings.repository
+        : roomy
+            ? binding.repo
+            : binding.repo.split('/').last;
+    final style = TextStyle(
+        fontSize: 16, height: 1.5, color: BlastoTokens.of(context).muted);
+    return ComposerFrame(
+        field: typing
+            ? TextField(
+                key: field,
                 controller: draft,
                 minLines: 1,
-                maxLines: 3,
+                maxLines: 6,
+                style: const TextStyle(fontSize: 16, height: 1.5),
                 decoration: InputDecoration(
+                    isCollapsed: true,
+                    filled: false,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    hintStyle: style,
                     hintText: audio
                         ? strings.addTranscript
-                        : strings.message(projectName(current)),
-                    suffixIcon: IconButton(
-                        tooltip: strings.send,
-                        icon: const Icon(Icons.arrow_upward),
-                        onPressed: busy ? null : () => run(send)))));
-        final compact = size.maxHeight < (audio ? 430 : 280) ||
-            repositoryActions != null && size.maxHeight < 380 ||
-            MediaQuery.textScalerOf(context).scale(14) > 20;
-        final children = [
-          controls,
-          if (compact)
-            SizedBox(height: 180, child: log)
-          else
-            Expanded(child: log),
-          if (!audio || api == null && live && !muted) composer
-        ];
-        return compact
-            ? ListView(children: children)
-            : Column(children: children);
+                        : messages.isEmpty
+                            ? strings.messageVibe
+                            : strings.replyVibe))
+            : Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                    !live
+                        ? strings.voice
+                        : api == null
+                            ? strings.demoTranscript
+                            : strings.transcript,
+                    style: style)),
+        leading: [
+          if (!audio)
+            IconButton(
+                tooltip: strings.attach,
+                icon: const Icon(Icons.attach_file, size: 20),
+                onPressed: busy ? null : () => run(attach))
+        ],
+        pills: [
+          if (!audio) ...[
+            ComposerPill(
+                strings.repository,
+                bound && !split
+                    ? '$repo · ${binding.defaultBranch}'
+                    : repo,
+                icon: Icons.folder_outlined,
+                onTap: busy ? null : openRepository),
+            if (bound && split)
+              ComposerPill(strings.defaultBranch, binding.defaultBranch,
+                  icon: Icons.fork_right,
+                  onTap: busy ? null : openRepository)
+          ]
+        ],
+        models: [
+          picker(false),
+          if (audio) picker(true)
+        ],
+        actions: [
+          if (audio && live)
+            IconButton(
+                tooltip: muted ? strings.unmute : strings.mute,
+                icon: Icon(muted ? Icons.mic_off : Icons.mic_none, size: 20),
+                onPressed: () => setState(() {
+                      muted = !muted;
+                      session?.muted = muted;
+                    })),
+          if (audio)
+            RoundAction(
+                live ? strings.stop : strings.start,
+                live ? Icons.stop : Icons.mic,
+                busy ? null : () => live ? setState(stop) : run(start)),
+          if (typing)
+            RoundAction(strings.send, Icons.arrow_upward,
+                busy ? null : () => run(send)),
+        ]);
+  }
+
+  Widget workspace() => LayoutBuilder(builder: (context, size) {
+        final binding = current.binding;
+        final worker = api;
+        final gap = size.maxWidth >= 700 ? 28.0 : 12.0;
+        return Column(children: [
+          Expanded(child: transcript()),
+          // Large text or a short window scrolls the composer.
+          ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: size.maxHeight),
+              child: SingleChildScrollView(
+                  reverse: true,
+                  padding: EdgeInsets.fromLTRB(gap, 0, gap, 12),
+                  child: ChatColumn(
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                        if (error != null) problem(),
+                        if (has(Feature.blastoSpec) &&
+                            flow == FlowMode.code &&
+                            worker != null &&
+                            binding != null &&
+                            binding.valid &&
+                            binding.provider == VcsProvider.github)
+                          _RepositoryActions(
+                              key: ValueKey((worker, active, binding.repo)),
+                              worker: worker,
+                              project: active,
+                              repo: binding.repo,
+                              draft: draft),
+                        if (attached.isNotEmpty)
+                          Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Wrap(spacing: 8, children: [
+                                for (final file in attached)
+                                  InputChip(
+                                      label: Text(file.name),
+                                      deleteButtonTooltipMessage:
+                                          strings.remove,
+                                      onDeleted: busy
+                                          ? null
+                                          : () => run(() => detach(file)))
+                              ])),
+                        composer(size.maxWidth >= 700)
+                      ])))),
+        ]);
       });
+
+  Widget problem() => Row(children: [
+        Expanded(
+            child: Semantics(
+                liveRegion: true,
+                child: Text(
+                    switch (error) {
+                      StateError(message: 'Microphone access required') =>
+                        strings.microphone,
+                      StateError(message: 'Push token unavailable') =>
+                        strings.pushError,
+                      _ => strings.requestFailed
+                    },
+                    style: TextStyle(
+                        color: BlastoTokens.of(context)
+                            .status(StatusTone.danger)
+                            .text)))),
+        IconButton(
+            tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+            onPressed: () => setState(() => error = null),
+            icon: const Icon(Icons.close, size: 20))
+      ]);
+
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    final wide = width >= 840;
-    final compact = width < 650 || MediaQuery.textScalerOf(context).scale(15) > 22;
-    void showContext() => openDetails(projectName(current),
-        ContextView(api, current, demoNotes.putIfAbsent(active, () => [])));
-
+    final wide = MediaQuery.sizeOf(context).width >= 900;
     if (switcher.suspended) {
       final renewal = switcher.renewal;
       return Scaffold(
@@ -959,125 +1074,102 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             TextButton(onPressed: widget.signOut, child: Text(strings.signOut))
           ])));
     }
-    final labels = [
-      strings.workspace,
-      strings.assets,
-      strings.vcs,
-      strings.notifications,
-      strings.settings
-    ];
-    const icons = [
-      Icons.forum_outlined,
-      Icons.attach_file,
-      Icons.account_tree_outlined,
-      Icons.notifications_outlined,
-      Icons.settings_outlined
-    ];
-    return Scaffold(
-        drawer: wide ? null : Drawer(child: projects(false)),
+    final tokens = BlastoTokens.of(context);
+    final home = tab == PageTab.workspace;
+    final docked = wide && rail;
+    final page = Scaffold(
+        key: frame,
+        drawer: wide
+            ? null
+            : Drawer(
+                width: math.min(304, MediaQuery.sizeOf(context).width * .84),
+                child: sessions()),
         appBar: AppBar(
             automaticallyImplyLeading: false,
-            centerTitle: false,
+            centerTitle: !wide,
             toolbarHeight: 56,
             titleSpacing: 4,
-            backgroundColor: Theme.of(context).cardColor,
-            shape: Border(
-                bottom: BorderSide(color: Theme.of(context).dividerColor)),
-            title: Row(children: [
-              if (compact)
-                Flexible(child: SwitcherMark(switcher))
-              else
-                SwitcherMark(switcher),
-              if (!compact)
-                Expanded(child: Text(projectName(current),
-                    maxLines: 1, overflow: TextOverflow.ellipsis))
-            ]),
+            shape: tokens.dark
+                ? Border(bottom: BorderSide(color: tokens.line))
+                : null,
+            leading: !home
+                ? BackButton(onPressed: () => show(PageTab.workspace))
+                : IconButton(
+                    tooltip: MaterialLocalizations.of(context)
+                        .openAppDrawerTooltip,
+                    icon: wide
+                        ? Transform.flip(
+                            flipX: true,
+                            child: const Icon(Icons.view_sidebar_outlined))
+                        : const Icon(Icons.menu),
+                    onPressed: () => wide
+                        ? setState(() => rail = !rail)
+                        : frame.currentState!.openDrawer()),
+            title: Text(
+                switch (tab) {
+                  PageTab.workspace => projectName(current),
+                  PageTab.assets => strings.assets,
+                  PageTab.vcs => strings.repository,
+                  PageTab.notifications => strings.notifications,
+                  PageTab.settings => strings.settings
+                },
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    fontSize: 16, fontWeight: FontWeight.w600)),
             actions: [
-              if (!wide) const DrawerButton(),
-              if (api == null)
-                Text(strings.demo)
-              else
+              if (home && !docked)
                 IconButton(
-                    tooltip: strings.activity,
-                    onPressed: () => openPanel(ProjectPanel.activity, current),
-                    icon: const Icon(Icons.history)),
-              if (compact)
-                IconButton(
-                    tooltip: strings.projectContext,
-                    onPressed: showContext,
-                    icon: const Icon(Icons.hub_outlined))
-              else
-                TextButton.icon(
-                    onPressed: showContext,
-                    icon: const Icon(Icons.hub_outlined),
-                    label: Text(strings.projectContext)),
-              IconButton(
-                  tooltip: strings.inbox,
-                  onPressed: () => setState(() {
-                        stop();
-                        tab = PageTab.notifications;
-                      }),
-                  icon: pill(inbox.total, const Icon(Icons.notifications_outlined)))
+                    tooltip: strings.newSession,
+                    onPressed: startSession,
+                    icon: const Icon(Icons.add)),
+              const SizedBox(width: 4)
             ]),
         body: SafeArea(
-            child: Row(children: [
-          if (wide) ...[
-            SizedBox(width: 260, child: projects(true)),
-            const VerticalDivider(width: 1)
-          ],
+            child: Column(children: [
+          if (busy && !home) const LinearProgressIndicator(minHeight: 2),
+          if (error != null && !home)
+            Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: problem()),
           Expanded(
-              child: Column(children: [
-            if (compact)
-              Text(projectName(current), maxLines: 1, overflow: TextOverflow.ellipsis),
-            if (busy) const LinearProgressIndicator(),
-            if (error != null)
-              ListTile(
-                  title: Text(switch (error) {
-                    StateError(message: 'Microphone access required') =>
-                      strings.microphone,
-                    StateError(message: 'Push token unavailable') =>
-                      strings.pushError,
-                    _ => strings.requestFailed
-                  },
-                      style: TextStyle(
-                          color: BlastoTokens.of(context)
-                              .status(StatusTone.danger)
-                              .text)),
-                  trailing: IconButton(
-                      onPressed: () => setState(() => error = null),
-                      icon: const Icon(Icons.close))),
-            Expanded(
-                child: switch (tab) {
-              PageTab.workspace => workspace(),
-              PageTab.assets => assets(),
-              PageTab.vcs => SourceView(
-                  key: ValueKey((active, current.binding, strings.localeName)),
-                  worker: api,
-                  binding: current.binding,
-                  onBind: (binding) {
-                    setState(() => root = root.bind(active, binding));
-                    save();
-                  }),
-              PageTab.notifications => notifications(),
-              PageTab.settings => settings()
-            })
-          ]))
-        ])),
-        bottomNavigationBar: NavigationBar(
-            height: 68,
-            labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
-            selectedIndex: tab.index,
-            onDestinationSelected: (i) => setState(() {
-                  tab = PageTab.values[i];
-                  if (tab != PageTab.workspace) stop();
+              child: switch (tab) {
+            PageTab.workspace => workspace(),
+            PageTab.assets => assets(),
+            PageTab.vcs => SourceView(
+                key: ValueKey((active, current.binding, strings.localeName)),
+                worker: api,
+                binding: current.binding,
+                onBind: (binding) {
+                  setState(() => root = root.bind(active, binding));
+                  save();
                 }),
-            destinations: [
-              for (final t in PageTab.values)
-                NavigationDestination(
-                    icon: pill(inbox.unread(tab: t), Icon(icons[t.index])),
-                    label: labels[t.index])
-            ]));
+            PageTab.notifications => notifications(),
+            PageTab.settings => settings()
+          })
+        ])));
+    return PopScope(
+        canPop: home,
+        onPopInvokedWithResult: (popped, _) {
+          if (!popped) show(PageTab.workspace);
+        },
+        child: Row(children: [
+          if (docked)
+            Material(
+                color: tokens.sunken,
+                shape: Border(right: BorderSide(color: tokens.line)),
+                child: SizedBox(width: 264, child: sessions())),
+          Expanded(
+              child: MediaQuery.removePadding(
+                  context: context, removeLeft: docked, child: page)),
+        ]));
   }
+}
+
+/// First line of a message, short enough for a title.
+String sessionTitle(String text) {
+  final line = text.trim().split('\n').first.trim().characters;
+  return line.length > 48 ? '${line.take(47)}…' : '$line';
 }
 
 class _RepositoryActions extends StatefulWidget {

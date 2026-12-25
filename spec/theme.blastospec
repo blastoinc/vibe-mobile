@@ -5,8 +5,8 @@
   "owner": "Blasto Inc",
   "repository": "blastoinc/vibe-mobile",
   "themes": {
-    "light": "06-iridescent-horizon",
-    "dark": "03-dusk-atelier"
+    "light": "warm-light",
+    "dark": "focused-dark"
   },
   "theme_preference": {
     "setting": "theme_preference",
@@ -18,32 +18,38 @@
   },
   "tokens": {
     "light": {
-      "canvas": "#F8F7FC",
-      "sunken": "#F0EEF9",
-      "surface": "#FFFFFF",
-      "alt": "#F6F5FC",
-      "ink": "#161529",
-      "muted": "#5B587A",
-      "line": "#E3E0F2",
-      "lineStrong": "#CDC8E8",
-      "accent": "#7C3AED",
-      "accentHover": "#6C23EB",
-      "accentSoft": "#F3ECFF",
-      "onAccent": "#FFFFFF"
+      "canvas": "#FAF9F5",
+      "sunken": "#F3F1E9",
+      "surface": "#FFFEFB",
+      "bubble": "#EFECE2",
+      "ink": "#1F1E1D",
+      "soft": "#57544D",
+      "muted": "#6D6A61",
+      "line": "#E5E1D5",
+      "lineStrong": "#DAD5C6",
+      "hover": "#E9E6DB",
+      "accent": "#D9481C",
+      "accentStrong": "#C23F17",
+      "onAccent": "#FFFFFF",
+      "success": "#2F6F43",
+      "danger": "#B3341C"
     },
     "dark": {
-      "canvas": "#141318",
-      "sunken": "#1B1A22",
-      "surface": "#1E1D24",
-      "raised": "#262530",
-      "ink": "#F6F5FA",
-      "muted": "#A4A1B5",
-      "line": "#2E2C3A",
-      "lineStrong": "#3F3C50",
-      "accent": "#FF785A",
-      "accentPressed": "#FF896E",
-      "accentSoft": "rgba(255, 120, 90, 0.16)",
-      "onAccent": "#141318"
+      "canvas": "#18191B",
+      "sunken": "#1F2124",
+      "surface": "#1F2124",
+      "bubble": "#1F2124",
+      "ink": "#E8E8E6",
+      "soft": "#B4B7BB",
+      "muted": "#92969C",
+      "line": "#2B2D31",
+      "lineStrong": "#3A3D42",
+      "hover": "#2B2D31",
+      "accent": "#F29A75",
+      "accentStrong": "#F29A75",
+      "onAccent": "#1C1512",
+      "success": "#86C795",
+      "danger": "#EC8F7F"
     }
   },
   "radii": {
@@ -55,7 +61,8 @@
   },
   "touchTarget": "44px",
   "invariants": [
-    "Light mode is always 06 Iridescent Horizon and dark mode is always 03 Dusk Atelier.",
+    "Light mode is Warm Light and dark mode is Focused Dark.",
+    "Use accentStrong for accent text and behind text. It meets 4.5:1. Use accent for icon buttons and marks.",
     "Support theme_preference system, light and dark. Default to system and follow the operating system.",
     "Keep local appearance available without Core. Sync theme_preference only for a verified account.",
     "Use semantic status pills with a text label. Never encode status by color alone.",

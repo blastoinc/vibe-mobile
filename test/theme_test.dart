@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,67 +14,103 @@ import 'package:vibe_mobile/server.dart';
 import 'package:vibe_mobile/theme.dart';
 
 import 'domain_test.dart' show FakePush;
+import 'helpers.dart';
 
 const legacy = [
-  '1f1e1d',
-  'f7f6f2',
-  '282725',
-  'fffefa',
-  'ad4828',
-  'f29a75',
-  '5b5c53',
-  'a9a79d',
-  '3a3936',
-  'd9d9cf',
-  'fff1e6',
-  '2e2521',
-  '3b3835',
-  'e4e1d8',
+  'f8f7fc',
+  'f0eef9',
+  '161529',
+  '5b587a',
+  '7c3aed',
+  '6c23eb',
+  '141318',
+  '1b1a22',
+  '1e1d24',
+  '262530',
+  'ff785a',
+  'ff896e',
 ];
 
+double contrast(Color a, Color b) {
+  final x = a.computeLuminance(), y = b.computeLuminance();
+  return (math.max(x, y) + .05) / (math.min(x, y) + .05);
+}
+
 void main() {
-  test('locked 06 light and 03 dark tokens', () {
-    final light = palette(false);
-    final dark = palette(true);
-    expect(light.scaffoldBackgroundColor, const Color(0xFFF8F7FC));
-    expect(light.cardColor, const Color(0xFFFFFFFF));
-    expect(light.colorScheme.primary, const Color(0xFF7C3AED));
-    expect(light.colorScheme.onPrimary, const Color(0xFFFFFFFF));
-    expect(light.colorScheme.onSurface, const Color(0xFF161529));
-    expect(dark.scaffoldBackgroundColor, const Color(0xFF141318));
-    expect(dark.cardColor, const Color(0xFF1E1D24));
-    expect(dark.colorScheme.primary, const Color(0xFFFF785A));
-    expect(dark.colorScheme.onPrimary, const Color(0xFF141318));
-    expect(dark.colorScheme.onSurface, const Color(0xFFF6F5FA));
-    expect(BlastoTokens.brightness(false).sunken, const Color(0xFFF0EEF9));
-    expect(BlastoTokens.brightness(false).muted, const Color(0xFF5B587A));
-    expect(BlastoTokens.brightness(false).line, const Color(0xFFE3E0F2));
-    expect(BlastoTokens.brightness(false).lineStrong, const Color(0xFFCDC8E8));
-    expect(BlastoTokens.brightness(false).accentHover, const Color(0xFF6C23EB));
-    expect(BlastoTokens.brightness(false).accentSoft, const Color(0xFFF3ECFF));
-    expect(BlastoTokens.brightness(true).sunken, const Color(0xFF1B1A22));
-    expect(BlastoTokens.brightness(true).raised, const Color(0xFF262530));
-    expect(BlastoTokens.brightness(true).muted, const Color(0xFFA4A1B5));
-    expect(BlastoTokens.brightness(true).accentHover, const Color(0xFFFF896E));
-    expect(
-        light.filledButtonTheme.style?.minimumSize?.resolve({}),
+  test('Warm Light and Focused Dark tokens match the mockups and the spec', () {
+    final spec = jsonDecode(File('spec/theme.blastospec').readAsStringSync());
+    for (final dark in [false, true]) {
+      final t = BlastoTokens.brightness(dark);
+      final tokens = {
+        'canvas': t.canvas,
+        'sunken': t.sunken,
+        'surface': t.surface,
+        'bubble': t.bubble,
+        'ink': t.ink,
+        'soft': t.soft,
+        'muted': t.muted,
+        'line': t.line,
+        'lineStrong': t.lineStrong,
+        'hover': t.hover,
+        'accent': t.accent,
+        'accentStrong': t.accentStrong,
+        'onAccent': t.onAccent,
+        'success': t.status(StatusTone.success).text,
+        'danger': t.status(StatusTone.danger).text,
+      };
+      expect({
+        for (final entry in tokens.entries)
+          entry.key:
+              '#${(entry.value.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}'
+      }, spec['tokens'][dark ? 'dark' : 'light']);
+    }
+
+    final light = palette(false), dark = palette(true);
+    expect(light.scaffoldBackgroundColor, const Color(0xFFFAF9F5));
+    expect(light.drawerTheme.backgroundColor, const Color(0xFFF3F1E9));
+    expect(light.cardColor, const Color(0xFFFFFEFB));
+    expect(light.colorScheme.onSurface, const Color(0xFF1F1E1D));
+    expect(light.colorScheme.primary, const Color(0xFFD9481C));
+    expect(dark.scaffoldBackgroundColor, const Color(0xFF18191B));
+    expect(dark.drawerTheme.backgroundColor, const Color(0xFF1F2124));
+    expect(dark.cardColor, const Color(0xFF1F2124));
+    expect(dark.colorScheme.onSurface, const Color(0xFFE8E8E6));
+    expect(dark.colorScheme.primary, const Color(0xFFF29A75));
+    expect(light.filledButtonTheme.style?.minimumSize?.resolve({}),
         const Size(minTouchTarget, minTouchTarget));
     expect(
         (light.filledButtonTheme.style?.shape?.resolve({})
                 as RoundedRectangleBorder)
             .borderRadius,
         BorderRadius.circular(buttonRadius));
-    expect(
-        light.inputDecorationTheme.border,
-        isA<OutlineInputBorder>().having(
-            (b) => b.borderRadius, 'radius', BorderRadius.circular(inputRadius)));
     expect(toneFor('passed'), StatusTone.success);
     expect(toneFor('queued'), StatusTone.queued);
     expect(toneFor('failed'), StatusTone.danger);
-    expect(BlastoTokens.brightness(false).status(StatusTone.success).text,
-        const Color(0xFF0B7D72));
-    expect(BlastoTokens.brightness(true).status(StatusTone.queued).base,
-        const Color(0xFFC084FC));
+  });
+
+  test('text meets 4.5:1 and icon buttons meet 3:1 in both modes', () {
+    for (final dark in [false, true]) {
+      final t = BlastoTokens.brightness(dark);
+      for (final surface in [t.canvas, t.sunken, t.surface]) {
+        for (final text in [t.ink, t.soft, t.muted, t.accentStrong]) {
+          expect(contrast(text, surface), greaterThanOrEqualTo(4.5),
+              reason: '$dark $text on $surface');
+        }
+      }
+      for (final text in [t.ink, t.soft]) {
+        expect(contrast(text, t.hover), greaterThanOrEqualTo(4.5));
+      }
+      expect(contrast(t.onAccent, t.accentStrong), greaterThanOrEqualTo(4.5));
+      expect(contrast(t.onAccent, t.accent), greaterThanOrEqualTo(3));
+      for (final tone in StatusTone.values) {
+        final status = t.status(tone);
+        expect(
+            contrast(
+                status.text, Color.alphaBlend(status.background, t.surface)),
+            greaterThanOrEqualTo(4.5),
+            reason: '$dark $tone');
+      }
+    }
   });
 
   test('no legacy pre-redesign palette remains in product UI', () {
@@ -129,18 +166,14 @@ void main() {
     await t.pumpAndSettle();
     expect(box.prefs.getString(themePreferenceKey), 'light');
     expect(Theme.of(t.element(find.byType(Scaffold))).scaffoldBackgroundColor,
-        const Color(0xFFF8F7FC));
-    await t.tap(find.byIcon(Icons.settings_outlined));
-    await t.pumpAndSettle();
-    await t.ensureVisible(find.text('Light'));
-    await t.tap(find.text('Light'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Dark').last);
+        const Color(0xFFFAF9F5));
+    await openSettings(t);
+    await t.tap(find.text('Dark'));
     await t.pumpAndSettle();
     expect(box.prefs.getString(themePreferenceKey), 'dark');
     expect(jsonDecode(puts.single.body), {'theme_preference': 'dark'});
     expect(Theme.of(t.element(find.byType(Scaffold))).scaffoldBackgroundColor,
-        const Color(0xFF141318));
+        const Color(0xFF18191B));
   });
 
   testWidgets('missing profile theme keeps the local system default', (t) async {
@@ -150,8 +183,7 @@ void main() {
     await t.pumpWidget(VibeApp(box, () async => null));
     await t.pumpAndSettle();
     expect(ThemeController(box.prefs).preference, 'system');
-    await t.tap(find.byIcon(Icons.settings_outlined));
-    await t.pumpAndSettle();
+    await openSettings(t);
     expect(find.text('System'), findsOneWidget);
   });
 }

@@ -17,6 +17,7 @@ import 'package:vibe_mobile/switcher_view.dart';
 import 'package:vibe_mobile/theme.dart';
 
 import 'domain_test.dart' show FakePush;
+import 'helpers.dart';
 
 Json row(String id, String name) => {
   'id': id,
@@ -261,6 +262,7 @@ void main() {
       of: find.byType(SwitcherMark),
       matching: find.byType(TextButton),
     );
+    await openSessions(t);
     expect(trigger, findsOneWidget);
     await t.tap(trigger);
     await t.pumpAndSettle();
@@ -274,6 +276,7 @@ void main() {
     await t.tap(find.text('Retry'));
     await t.pumpAndSettle();
     expect(find.text('License suspended'), findsNothing);
+    await openSessions(t);
     expect(find.byType(SwitcherMark), findsOneWidget);
     expect(trigger, findsNothing);
     expect(requests, 3);
