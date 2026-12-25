@@ -180,7 +180,7 @@ void main() {
       return jsonResponse(listed);
     });
     await pumpPicker(t, api, onChanged: (value) => selected = value);
-    await t.tap(find.text('owner/repo'));
+    await t.tap(find.byIcon(Icons.arrow_drop_down));
     await t.pumpAndSettle();
     expect(find.text('blastoinc/vibe'), findsOneWidget);
     expect(find.text('Private'), findsWidgets);
@@ -233,7 +233,8 @@ void main() {
     await t.tap(find.text('blastoinc/vibe'));
     await t.pumpAndSettle();
     await t.tap(find.descendant(
-        of: find.byType(AlertDialog), matching: find.text('blastoinc/vibe')));
+        of: find.byType(AlertDialog),
+        matching: find.byIcon(Icons.arrow_drop_down)));
     await t.pumpAndSettle();
     await t.tap(find.text('blastoinc/core'));
     await t.pumpAndSettle();
