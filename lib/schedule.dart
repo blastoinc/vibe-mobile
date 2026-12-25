@@ -5,10 +5,7 @@ String _text(Object? value) => value is String ? value : '';
 Json _map(Object? value) => value is Json ? value : {};
 DateTime? _date(Object? value) => DateTime.tryParse(_text(value));
 
-bool validScheduleRepo(String value) =>
-    RegExp(r'^[\w.-]+/[\w.-]+$').hasMatch(value) &&
-    !value.contains('..') &&
-    !value.split('/').contains('.');
+bool validScheduleRepo(String value) => validRepoPath(value);
 
 class ScheduleProject {
   ScheduleProject.read(Json j)

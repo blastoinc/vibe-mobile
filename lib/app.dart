@@ -21,6 +21,7 @@ import 'l10n/app_localizations.dart';
 import 'project_panel.dart';
 import 'push.dart';
 import 'questions.dart';
+import 'repo_picker.dart';
 import 'schedules.dart';
 import 'server.dart';
 import 'sessions.dart';
@@ -365,6 +366,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
 
   Future<void> create(Project parent) async {
     var name = '';
+    var repo = '';
+    var branch = 'main';
     String? starter;
     final options = api?.request('/projects', allowMissing: true);
     final value = await showDialog<String>(
@@ -377,6 +380,20 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                       autofocus: true,
                       decoration: InputDecoration(labelText: strings.name),
                       onChanged: (s) => name = s),
+                  const SizedBox(height: 12),
+                  RepoPicker(
+                      worker: api,
+                      project: parent.id,
+                      value: repo,
+                      labelText: strings.scheduleRepo,
+                      hintText: strings.ownerRepo,
+                      onChanged: (s) => repo = s.trim(),
+                      onRepo: (created) {
+                        repo = created.fullName;
+                        if (created.defaultBranch.isNotEmpty) {
+                          branch = created.defaultBranch;
+                        }
+                      }),
                   if (options != null)
                     FutureBuilder<Json>(
                         future: options,
@@ -409,6 +426,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     if (value == null || value.isEmpty || !mounted) return;
     final child = Project(newId(), value);
     root = root.add(parent.id, child: child);
+    final binding =
+        RepoBinding(VcsProvider.github, repo, defaultBranch: branch);
+    if (repo.isNotEmpty && binding.valid) {
+      root = root.bind(child.id, binding);
+    }
     save();
     select(child);
     draft.text = starter ?? '';
@@ -543,8 +565,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           strings.projectContext,
           () => openDetails(
               projectName(current),
-              ContextView(api, current,
-                  demoNotes.putIfAbsent(active, () => [])))),
+              ContextView(
+                  api, current, demoNotes.putIfAbsent(active, () => [])))),
       link(Feature.schedules, strings.schedules,
           () => openTool(SchedulesView(api, projectId: active))),
       link(
@@ -579,7 +601,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         context,
         MaterialPageRoute<void>(
             builder: (_) => ProjectPanelView(api!, panel,
-                projectId: project?.id ?? '', name: project == null ? '' : projectName(project))));
+                projectId: project?.id ?? '',
+                name: project == null ? '' : projectName(project))));
   }
 
   Future<Asset?> attach() async {
@@ -725,8 +748,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             ListTile(
                 contentPadding: inset,
                 title: Text(strings.helpOpen),
-                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => HelpScreen(api)))),
+                onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(builder: (_) => HelpScreen(api)))),
             ...extras()
           ]),
     ]));
@@ -943,17 +966,13 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         ],
         pills: [
           if (!audio) ...[
-            ComposerPill(
-                strings.repository,
-                bound && !split
-                    ? '$repo · ${binding.defaultBranch}'
-                    : repo,
+            ComposerPill(strings.repository,
+                bound && !split ? '$repo · ${binding.defaultBranch}' : repo,
                 icon: Icons.folder_outlined,
                 onTap: busy ? null : openRepository),
             if (bound && split)
               ComposerPill(strings.defaultBranch, binding.defaultBranch,
-                  icon: Icons.fork_right,
-                  onTap: busy ? null : openRepository)
+                  icon: Icons.fork_right, onTap: busy ? null : openRepository)
           ]
         ],
         models: [
@@ -1061,7 +1080,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
               title: SwitcherMark(switcher)),
           body: SafeArea(
               child: ListView(padding: const EdgeInsets.all(24), children: [
-            Text(strings.billingTitle, style: Theme.of(context).textTheme.titleLarge),
+            Text(strings.billingTitle,
+                style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 12),
             Text(strings.billingBody),
             if (renewal != null)
@@ -1095,8 +1115,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             leading: !home
                 ? BackButton(onPressed: () => show(PageTab.workspace))
                 : IconButton(
-                    tooltip: MaterialLocalizations.of(context)
-                        .openAppDrawerTooltip,
+                    tooltip:
+                        MaterialLocalizations.of(context).openAppDrawerTooltip,
                     icon: wide
                         ? Transform.flip(
                             flipX: true,
@@ -1115,8 +1135,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                 },
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                    fontSize: 16, fontWeight: FontWeight.w600)),
+                style:
+                    const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
             actions: [
               if (home && !docked)
                 IconButton(
@@ -1140,6 +1160,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                 key: ValueKey((active, current.binding, strings.localeName)),
                 worker: api,
                 binding: current.binding,
+                project: active,
                 onBind: (binding) {
                   setState(() => root = root.bind(active, binding));
                   save();
@@ -1189,7 +1210,8 @@ class _RepositoryActions extends StatefulWidget {
 }
 
 class _RepositoryActionsState extends State<_RepositoryActions> {
-  late final status = widget.worker.repositoryStatus(widget.project, widget.repo);
+  late final status =
+      widget.worker.repositoryStatus(widget.project, widget.repo);
 
   @override
   Widget build(BuildContext context) => FutureBuilder<RepositoryStatus>(
@@ -1214,16 +1236,16 @@ class _RepositoryActionsState extends State<_RepositoryActions> {
               StatusPill(label,
                   tone: generate ? StatusTone.warning : StatusTone.success),
               ActionChip(
-                label: Text(generate ? strings.generateSpec : strings.checkSpec),
+                label:
+                    Text(generate ? strings.generateSpec : strings.checkSpec),
                 onPressed: () {
                   final prompt = generate
                       ? strings.generateSpecPrompt(widget.repo)
                       : strings.checkSpecPrompt(widget.repo);
                   final draft = widget.draft;
                   if (draft.text.startsWith(prompt)) return;
-                  draft.text = draft.text.isEmpty
-                      ? prompt
-                      : '$prompt\n\n${draft.text}';
+                  draft.text =
+                      draft.text.isEmpty ? prompt : '$prompt\n\n${draft.text}';
                 },
               ),
             ],

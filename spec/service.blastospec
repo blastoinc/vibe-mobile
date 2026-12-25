@@ -3,7 +3,7 @@
   "kind": "service",
   "service": "vibe-app",
   "repo": "blastoinc/vibe-mobile",
-  "revision": 11,
+  "revision": 12,
   "spec": "Blasto v5",
   "owner": "Blasto Inc",
   "repository": "blastoinc/vibe-mobile",
@@ -94,6 +94,11 @@
     }
   },
   "invariants": [
+    {
+      "id": "repo-picker",
+      "rule": "Repository and source-control fields use a searchable picker. List repositories with GET /api/coding/github/repos and fall back to GET /api/github/repos. Create a repository with POST /api/coding/github/repos using name, optional org and description, private true and auto_init true, then select the new full_name. Keep manual owner/repo entry offline, for non-GitHub providers, or when GitHub is not connected.",
+      "severity": "must"
+    },
     {
       "id": "blastospec-adoption",
       "rule": "Use optional starter_briefs from GET /api/projects and starter_presets from Idea Generator sessions. Send starter_preset for idea projects. Worksheet creation supports topic and existing_repo. Copy the server export for unsaved answers and show the optional walkthrough rule_example. When the blastoSpec feature is enabled, Code shows a status pill for known GitHub repository scans and prefills an editable generation or coverage prompt without discarding the draft. Missing fields preserve existing controls and offline behavior.",
@@ -202,7 +207,15 @@
         { "method": "GET", "path": "/api/coding/repository-status",
           "required_request_fields": ["project", "repo"] }
       ],
-      "fallback_behavior": "Treat spec_status and blasto_status as unknown by default. Hide the pill and actions offline, without a binding, on errors or when spec_status is unknown. Use localized prompts even if spec, action or rules are absent."
+      "optional_endpoints": [
+        { "method": "GET", "path": "/api/coding/github/repos",
+          "notes": "Lists GitHub repositories for the picker. Older Workers may omit it." },
+        { "method": "GET", "path": "/api/github/repos",
+          "notes": "Fallback repository list when the coding route is missing." },
+        { "method": "POST", "path": "/api/coding/github/repos",
+          "notes": "Creates a repository from name, optional org and description, private and auto_init. Returns 201 with repo.full_name." }
+      ],
+      "fallback_behavior": "Treat spec_status and blasto_status as unknown by default. Hide the pill and actions offline, without a binding, on errors or when spec_status is unknown. Use localized prompts even if spec, action or rules are absent. Keep manual owner/repo entry when repository listing or creation is unavailable."
     },
     {
       "service": "core",

@@ -97,6 +97,72 @@ enum RepositoryStatus {
   }
 }
 
+bool validRepoPath(String value) =>
+    RegExp(r'^[\w.-]+/[\w.-]+$').hasMatch(value) &&
+    !value.contains('..') &&
+    !value.split('/').contains('.');
+
+class GitHubRepo {
+  const GitHubRepo(this.fullName,
+      {this.name = '',
+      this.owner = '',
+      this.private = false,
+      this.htmlUrl = '',
+      this.defaultBranch = 'main'});
+  final String fullName, name, owner, htmlUrl, defaultBranch;
+  final bool private;
+
+  factory GitHubRepo.read(Object? value) {
+    if (value is String) {
+      final full = value.trim();
+      if (!validRepoPath(full)) return const GitHubRepo('');
+      final parts = full.split('/');
+      return GitHubRepo(full, owner: parts.first, name: parts.last);
+    }
+    final j = value is Json ? value : const <String, dynamic>{};
+    final nested = j['repo'];
+    final data = nested is Json ? {...j, ...nested} : j;
+    final ownerValue = data['owner'];
+    final owner = ownerValue is Json
+        ? '${ownerValue['login'] ?? ownerValue['name'] ?? ''}'
+        : ownerValue is String
+            ? ownerValue
+            : '';
+    final name = data['name'] is String ? data['name'] as String : '';
+    var full = data['full_name'] is String ? data['full_name'] as String : '';
+    if (full.isEmpty && owner.isNotEmpty && name.isNotEmpty) {
+      full = '$owner/$name';
+    }
+    return GitHubRepo(full.trim(),
+        name: name,
+        owner: owner,
+        private: data['private'] == true,
+        htmlUrl: data['html_url'] is String ? data['html_url'] as String : '',
+        defaultBranch: data['default_branch'] is String &&
+                (data['default_branch'] as String).trim().isNotEmpty
+            ? (data['default_branch'] as String).trim()
+            : 'main');
+  }
+
+  static List<GitHubRepo> list(Object? body) {
+    final items = body is List
+        ? body
+        : body is Json
+            ? body['repos'] ??
+                body['items'] ??
+                body['repositories'] ??
+                body['data']
+            : null;
+    if (items is! List) return [];
+    final repos = <GitHubRepo>[];
+    for (final item in items) {
+      final repo = GitHubRepo.read(item);
+      if (repo.fullName.isNotEmpty) repos.add(repo);
+    }
+    return repos;
+  }
+}
+
 class RepoBinding {
   const RepoBinding(this.provider, this.repo, {this.defaultBranch = 'main'});
   final VcsProvider provider;

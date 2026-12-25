@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'domain.dart';
 import 'core/i18n/date_time_format.dart';
 import 'l10n/app_localizations.dart';
+import 'repo_picker.dart';
 import 'server.dart';
 import 'theme.dart';
 import 'vcs.dart';
@@ -11,10 +12,12 @@ class SourceView extends StatefulWidget {
       {super.key,
       required this.worker,
       required this.binding,
-      required this.onBind});
+      required this.onBind,
+      this.project});
   final Worker? worker;
   final RepoBinding? binding;
   final ValueChanged<RepoBinding> onBind;
+  final String? project;
   @override
   State<SourceView> createState() => _SourceViewState();
 }
@@ -42,12 +45,20 @@ class _SourceViewState extends State<SourceView> {
                 content: Form(
                     key: form,
                     child: Column(children: [
-                      TextFormField(
-                          initialValue: repo,
-                          decoration: InputDecoration(
-                              labelText: strings.repository,
-                              hintText: strings.ownerRepo),
+                      RepoPicker(
+                          worker: widget.worker,
+                          project: widget.project,
+                          github: provider == VcsProvider.github,
+                          value: repo,
+                          labelText: strings.repository,
+                          hintText: strings.ownerRepo,
                           onChanged: (s) => repo = s.trim(),
+                          onRepo: (created) {
+                            repo = created.fullName;
+                            if (created.defaultBranch.isNotEmpty) {
+                              branch = created.defaultBranch;
+                            }
+                          },
                           validator: (_) => RepoBinding(provider, repo).valid
                               ? null
                               : strings.enterRepo),
@@ -237,20 +248,18 @@ class _SourceViewState extends State<SourceView> {
           child: Column(children: [
         ListTile(
             title: Text('#${p.number} ${p.title}'),
-            subtitle: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Wrap(
-                      spacing: 8,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        StatusPill(status(p.status), value: p.status),
-                        Text(
-                            '${p.branch} → ${p.base ?? binding.defaultBranch}'),
-                      ]),
-                  Text(
-                      '${checks(p)}${p.conflicts ? " · ${strings.conflicts}" : !p.mergeable && p.status == "open" ? " · ${strings.blocked}" : ""}'),
-                ])),
+            subtitle:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Wrap(
+                  spacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    StatusPill(status(p.status), value: p.status),
+                    Text('${p.branch} → ${p.base ?? binding.defaultBranch}'),
+                  ]),
+              Text(
+                  '${checks(p)}${p.conflicts ? " · ${strings.conflicts}" : !p.mergeable && p.status == "open" ? " · ${strings.blocked}" : ""}'),
+            ])),
         ExpansionTile(
             key: PageStorageKey((binding, p.number)),
             title: Text(strings.comments(p.comments.length)),

@@ -21,7 +21,9 @@ void main() {
   Future<void> launch(WidgetTester t,
       {bool demo = true, Set<Feature> features = const {}}) async {
     if (demo) await Servers(box.prefs).offline(true);
-    await t.pumpWidget(VibeApp(box, features: features,
+    await t.pumpWidget(VibeApp(
+        box,
+        features: features,
         () async => const Asset('f', 'sound.wav', '/sound', 512, 'audio/wav'),
         factory: (url) => Worker(url,
             client: MockClient((r) async => http.Response(
@@ -125,7 +127,7 @@ void main() {
         features: {Feature.subprojects, Feature.assets, Feature.inbox});
     await openSettings(t, more: true);
     await tap(t, find.text('New sub-project'));
-    await t.enterText(find.byType(TextField).last, 'Child');
+    await t.enterText(find.widgetWithText(TextField, 'Name'), 'Child');
     await tap(t, find.text('Create'));
     await openSettings(t, more: true);
     await tap(t, find.text('Assets'));

@@ -220,6 +220,64 @@ class Worker {
       StorageTestResult.read(await request('/storage/test',
           data: config.toJson(), validation: true));
 
+  String _githubReposPath(String base, {String? project, String? accountId}) {
+    final query = <String, String>{
+      if (project != null && project.trim().isNotEmpty)
+        'project': project.trim(),
+      if (accountId != null && accountId.trim().isNotEmpty)
+        'account_id': accountId.trim(),
+    };
+    return query.isEmpty
+        ? base
+        : Uri(path: base, queryParameters: query).toString();
+  }
+
+  Future<List<GitHubRepo>> githubRepos(
+      {String? project, String? accountId}) async {
+    Object? body;
+    try {
+      body = await _send(
+          _githubReposPath('/coding/github/repos',
+              project: project, accountId: accountId),
+          allowMissing: true);
+      if (body is Map && body.isEmpty) {
+        body = await _send(_githubReposPath('/github/repos',
+            project: project, accountId: accountId));
+      }
+    } on WorkerError catch (error) {
+      if (error.status != 404 && error.status != 405) rethrow;
+      body = await _send(_githubReposPath('/github/repos',
+          project: project, accountId: accountId));
+    }
+    return GitHubRepo.list(body);
+  }
+
+  Future<GitHubRepo> createGithubRepo(
+      {required String name,
+      String? org,
+      String? description,
+      bool private = true,
+      bool autoInit = true}) async {
+    final data = <String, dynamic>{
+      'name': name.trim(),
+      if (org != null && org.trim().isNotEmpty) 'org': org.trim(),
+      if (description != null && description.trim().isNotEmpty)
+        'description': description.trim(),
+      'private': private,
+      'auto_init': autoInit,
+    };
+    Json result;
+    try {
+      result = await request('/coding/github/repos', data: data);
+    } on WorkerError catch (error) {
+      if (error.status != 404 && error.status != 405) rethrow;
+      result = await request('/github/repos', data: data);
+    }
+    final created = GitHubRepo.read(result['repo'] ?? result);
+    if (created.fullName.isEmpty) throw const FormatException();
+    return created;
+  }
+
   Future<RepositoryStatus> repositoryStatus(String project, String repo) async {
     final uri = Uri(path: '/coding/repository-status', queryParameters: {
       'project': project,
