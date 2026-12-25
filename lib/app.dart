@@ -438,7 +438,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             p.id != root.id &&
             p.name.isEmpty &&
             p.assets.isEmpty &&
-            p.subprojects.isEmpty)
+            p.subprojects.isEmpty &&
+            (history[p.id]?.isEmpty ?? true) &&
+            p.linkedBotThreads.isEmpty &&
+            p.syncedContextEntries.isEmpty &&
+            p.references.isEmpty)
         .firstOrNull;
     final next = spare ?? Project(newId(), '');
     if (spare == null) root = root.add(root.id, child: next);

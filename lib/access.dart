@@ -181,6 +181,7 @@ class _AccessState extends State<Access> {
       onPressed: busy ? null : () => run(action), child: Text(title));
 
   Widget more(List<Widget> children) => ExpansionTile(
+      maintainState: true,
       shape: const Border(),
       tilePadding: const EdgeInsets.symmetric(horizontal: 12),
       childrenPadding: const EdgeInsets.symmetric(vertical: 8),
