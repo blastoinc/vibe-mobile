@@ -3,7 +3,7 @@
   "kind": "service",
   "service": "vibe-app",
   "repo": "blastoinc/vibe-mobile",
-  "revision": 11,
+  "revision": 12,
   "spec": "Blasto v5",
   "owner": "Blasto Inc",
   "repository": "blastoinc/vibe-mobile",
@@ -165,6 +165,11 @@
       "severity": "must"
     },
     {
+      "id": "coding-session-lifecycle",
+      "rule": "Archive, restore and delete coding sessions with POST /api/coding/jobs/{id}/archive, POST /api/coding/jobs/{id}/unarchive and POST /api/coding/jobs/{id}/delete or DELETE /api/coding/jobs/{id}. Pass project as a query param and send {} on writes. GET /api/coding/state and GET /api/coding/copy omit archived jobs unless include_archived=1. GET /api/coding/jobs/{id} still opens an archived job and includes archived_at. Confirm before delete. If the open session is archived or deleted, select another active session or start a new one. Demo keeps archive, restore and delete on device. Older Workers that lack these routes keep local session actions.",
+      "severity": "must"
+    },
+    {
       "id": "compiled-only-distribution",
       "rule": "Customer builds are Flutter release builds (flutter build with --release). Ship only compiled output: no source checkout, raw source, source maps, tests or specs. A release must not ship if its artifact includes source files or source maps. Keep installation easy.",
       "severity": "must"
@@ -202,7 +207,33 @@
         { "method": "GET", "path": "/api/coding/repository-status",
           "required_request_fields": ["project", "repo"] }
       ],
-      "fallback_behavior": "Treat spec_status and blasto_status as unknown by default. Hide the pill and actions offline, without a binding, on errors or when spec_status is unknown. Use localized prompts even if spec, action or rules are absent."
+      "optional_endpoints": [
+        { "method": "GET", "path": "/api/coding/state",
+          "query": ["project", "include_archived"],
+          "notes": "Omits archived jobs unless include_archived is 1 or true. Jobs include archived_at." },
+        { "method": "GET", "path": "/api/coding/copy",
+          "query": ["project", "include_archived"],
+          "notes": "Saved copy used when state is unavailable. Same archive filter as state." },
+        { "method": "GET", "path": "/api/coding/jobs/{id}",
+          "query": ["project"],
+          "notes": "Archived jobs stay readable and include archived_at." },
+        { "method": "POST", "path": "/api/coding/jobs/{id}/archive",
+          "query": ["project"],
+          "request": [],
+          "notes": "Empty JSON body. Response job has task_id and archived_at." },
+        { "method": "POST", "path": "/api/coding/jobs/{id}/unarchive",
+          "query": ["project"],
+          "request": [],
+          "notes": "Empty JSON body. Response job has task_id and archived_at null." },
+        { "method": "POST", "path": "/api/coding/jobs/{id}/delete",
+          "query": ["project"],
+          "request": [],
+          "notes": "Deletes the job. Allowed while archived." },
+        { "method": "DELETE", "path": "/api/coding/jobs/{id}",
+          "query": ["project"],
+          "notes": "REST alias of POST /api/coding/jobs/{id}/delete." }
+      ],
+      "fallback_behavior": "Treat spec_status and blasto_status as unknown by default. Hide the pill and actions offline, without a binding, on errors or when spec_status is unknown. Use localized prompts even if spec, action or rules are absent. Keep Demo archive, restore and delete on device. If archive routes are missing, keep local session actions and never report a failed archive or delete as done."
     },
     {
       "service": "core",

@@ -112,9 +112,30 @@ class RepoBinding {
           defaultBranch: j['defaultBranch']);
 }
 
+class CodingJob {
+  const CodingJob(this.id, this.title, {this.archivedAt});
+  final String id, title;
+  final String? archivedAt;
+  bool get archived => archivedAt != null && archivedAt!.isNotEmpty;
+
+  factory CodingJob.read(Json j) {
+    final id = _text(j['task_id'] ?? j['id']);
+    final title = _text(j['title'] ?? j['name']);
+    final stamp = j['archived_at'];
+    return CodingJob(id, title.isEmpty ? id : title,
+        archivedAt: stamp is String && stamp.isNotEmpty ? stamp : null);
+  }
+}
+
+List<CodingJob> codingJobsFrom(Json data) => [
+      for (final item in _list(data['jobs']).whereType<Json>())
+        if (CodingJob.read(item).id.isNotEmpty) CodingJob.read(item)
+    ];
+
 class Project {
   Project(this.id, this.name,
       {this.binding,
+      this.archivedAt,
       Iterable<Project> subprojects = const [],
       Iterable<Asset> assets = const [],
       Iterable<LinkedBotThread> linkedBotThreads = const [],
@@ -126,12 +147,14 @@ class Project {
         assets = List.unmodifiable(assets),
         references = List.unmodifiable(references);
   final String id, name;
+  final String? archivedAt;
   final RepoBinding? binding;
   final List<Project> subprojects;
   final List<Asset> assets;
   final List<String> references;
   final List<LinkedBotThread> linkedBotThreads;
   final List<SharedContextEntry> syncedContextEntries;
+  bool get archived => archivedAt != null && archivedAt!.isNotEmpty;
   Iterable<Project> get all sync* {
     yield this;
     for (final child in subprojects) {
@@ -153,6 +176,7 @@ class Project {
     }
     Project visit(Project p) => Project(p.id, p.name,
         binding: p.binding,
+        archivedAt: p.archivedAt,
         subprojects: [
           ...p.subprojects.map(visit),
           if (p.id == parent && child != null) child
@@ -171,6 +195,7 @@ class Project {
     }
     Project visit(Project p) => Project(p.id, p.name,
         binding: p.id == key ? binding : p.binding,
+        archivedAt: p.archivedAt,
         subprojects: p.subprojects.map(visit),
         assets: p.assets,
         linkedBotThreads: p.linkedBotThreads,
@@ -183,6 +208,20 @@ class Project {
     find(key);
     Project visit(Project p) => Project(p.id, p.id == key ? name : p.name,
         binding: p.binding,
+        archivedAt: p.archivedAt,
+        subprojects: p.subprojects.map(visit),
+        assets: p.assets,
+        linkedBotThreads: p.linkedBotThreads,
+        syncedContextEntries: p.syncedContextEntries,
+        references: p.references);
+    return visit(this);
+  }
+
+  Project archive(String key, String? archivedAt) {
+    find(key);
+    Project visit(Project p) => Project(p.id, p.name,
+        binding: p.binding,
+        archivedAt: p.id == key ? archivedAt : p.archivedAt,
         subprojects: p.subprojects.map(visit),
         assets: p.assets,
         linkedBotThreads: p.linkedBotThreads,
@@ -200,6 +239,7 @@ class Project {
     };
     Project visit(Project p) => Project(p.id, p.name,
         binding: p.binding,
+        archivedAt: p.archivedAt,
         subprojects: p.subprojects.where((c) => c.id != key).map(visit),
         assets: p.assets.where((a) => a.id != key),
         linkedBotThreads: p.linkedBotThreads,
@@ -212,6 +252,7 @@ class Project {
         'id': id,
         'name': name,
         if (binding != null) 'binding': binding,
+        if (archived) 'archived_at': archivedAt,
         'subprojects': subprojects,
         'assets': assets,
         if (linkedBotThreads.isNotEmpty) 'linked_threads': linkedBotThreads,
@@ -225,6 +266,10 @@ class Project {
         linkedBotThreads: shared.threads,
         syncedContextEntries: shared.entries,
         binding: j['binding'] == null ? null : RepoBinding.read(j['binding']),
+        archivedAt: j['archived_at'] is String &&
+                (j['archived_at'] as String).isNotEmpty
+            ? j['archived_at'] as String
+            : null,
         subprojects: _list(j['subprojects']).cast<Json>().map(Project.read),
         assets: _list(j['assets']).cast<Json>().map(Asset.read),
         references: _list(j['references']).cast<String>());

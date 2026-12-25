@@ -220,6 +220,51 @@ class Worker {
       StorageTestResult.read(await request('/storage/test',
           data: config.toJson(), validation: true));
 
+  static const codingProject = 'default';
+
+  String _codingQuery(String project, {bool includeArchived = false}) =>
+      'project=${Uri.encodeQueryComponent(project)}${includeArchived ? '&include_archived=1' : ''}';
+
+  Future<List<CodingJob>> codingJobs(String project,
+      {bool includeArchived = false}) async {
+    final query = _codingQuery(project, includeArchived: includeArchived);
+    try {
+      return codingJobsFrom(await request('/coding/state?$query'));
+    } catch (_) {
+      try {
+        return codingJobsFrom(
+            await request('/coding/copy?$query', allowMissing: true));
+      } catch (_) {
+        return const [];
+      }
+    }
+  }
+
+  Future<CodingJob?> codingJob(String project, String id) async {
+    try {
+      final data = await request(
+          '/coding/jobs/${Uri.encodeComponent(id)}?${_codingQuery(project)}',
+          allowMissing: true);
+      final job = data['job'] is Json ? data['job'] as Json : data;
+      final parsed = CodingJob.read(job);
+      return parsed.id.isEmpty ? null : parsed;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<Json> archiveCodingJob(String project, String id) => request(
+      '/coding/jobs/${Uri.encodeComponent(id)}/archive?${_codingQuery(project)}',
+      data: {});
+
+  Future<Json> unarchiveCodingJob(String project, String id) => request(
+      '/coding/jobs/${Uri.encodeComponent(id)}/unarchive?${_codingQuery(project)}',
+      data: {});
+
+  Future<Json> deleteCodingJob(String project, String id) => request(
+      '/coding/jobs/${Uri.encodeComponent(id)}/delete?${_codingQuery(project)}',
+      data: {});
+
   Future<RepositoryStatus> repositoryStatus(String project, String repo) async {
     final uri = Uri(path: '/coding/repository-status', queryParameters: {
       'project': project,

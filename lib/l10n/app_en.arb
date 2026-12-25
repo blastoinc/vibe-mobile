@@ -515,8 +515,8 @@
   "helpStartTitle": "Getting started with Blasto Vibe",
   "helpStartCategory": "First steps",
   "helpStartSummary": "Create a project in your workspace or start with the Idea Generator.",
-  "helpStartBody": "In your workspace, enter a name under Projects and choose Create. Open the project and record the goal, the intended users and one result you can check. Use a subproject for work that needs its own scope.\n\nIf you need a starting point, open the Idea Generator. Describe a problem, review the suggestions and refine one idea. Promote it to a project when you can explain what the first version should do.",
-  "helpStartKeywords": "workspaces, projects, ideas, generator, create, start",
+  "helpStartBody": "In your workspace, enter a name under Projects and choose Create. Open the project and record the goal, the intended users and one result you can check. Use a subproject for work that needs its own scope. Use the session menu to archive a session or delete it after you confirm. Open Archived to restore a session.\n\nIf you need a starting point, open the Idea Generator. Describe a problem, review the suggestions and refine one idea. Promote it to a project when you can explain what the first version should do.",
+  "helpStartKeywords": "workspaces, projects, ideas, generator, create, start, archive, delete",
   "helpCoreTitle": "Connect to Blasto Core and set up personal AI",
   "helpCoreCategory": "Setup",
   "helpCoreSummary": "Use your own AI provider and model for help.",
@@ -545,6 +545,20 @@
   "helpLocal": "Offline guides",
   "helpSources": "Blasto Vibe guides",
   "helpVersion": "Version",
+  "archive": "Archive",
+  "archived": "Archived",
+  "archivedSession": "This session is archived.",
+  "noArchivedSessions": "No archived sessions",
+  "sessionActions": "Session actions",
+  "deleteSession": "Delete session",
+  "confirmDeleteSession": "Delete {name} permanently? This cannot be undone.",
+  "@confirmDeleteSession": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "newSession": "New session",
   "more": "More",
   "attach": "Attach",

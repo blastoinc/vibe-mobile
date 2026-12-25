@@ -286,7 +286,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   final history = <String, List<ChatMessage>>{};
   final attached = <Asset>[];
   String? sending;
-  bool rail = true;
+  bool rail = true, showArchived = false;
   bool has(Feature feature) => widget.app.features.contains(feature);
   Conversation? session;
   bool live = false, muted = false, busy = false;
@@ -308,6 +308,31 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     unawaited(switcher.refresh());
     inbox.addListener(refresh);
     route();
+    unawaited(loadJobs());
+  }
+
+  Future<void> loadJobs() async {
+    final worker = api;
+    if (worker == null) return;
+    final jobs = await worker.codingJobs(Worker.codingProject,
+        includeArchived: showArchived);
+    if (!mounted || api != worker) return;
+    var next = root;
+    var changed = false;
+    for (final job in jobs) {
+      if (!next.all.any((p) => p.id == job.id)) {
+        next = next.add(next.id,
+            child: Project(job.id, job.title, archivedAt: job.archivedAt));
+        changed = true;
+      } else if (next.find(job.id).archivedAt != job.archivedAt) {
+        next = next.archive(job.id, job.archivedAt);
+        changed = true;
+      }
+    }
+    if (!changed) return;
+    root = next;
+    save();
+    if (mounted) setState(() {});
   }
 
   void route() {
@@ -432,6 +457,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   /// Opens an untitled session on the current repository.
   void startSession() {
     frame.currentState?.closeDrawer();
+    showArchived = false;
     final binding = current.binding;
     final spare = root.all
         .where((p) =>
@@ -442,7 +468,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             (history[p.id]?.isEmpty ?? true) &&
             p.linkedBotThreads.isEmpty &&
             p.syncedContextEntries.isEmpty &&
-            p.references.isEmpty)
+            p.references.isEmpty &&
+            !p.archived)
         .firstOrNull;
     final next = spare ?? Project(newId(), '');
     if (spare == null) root = root.add(root.id, child: next);
@@ -455,8 +482,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     if (await showDialog<bool>(
                 context: context,
                 builder: (c) => AlertDialog(
-                        title: Text(strings.deletePrompt(projectName(p))),
-                        content: Text(strings.deleteWarning),
+                        title: Text(strings.deleteSession),
+                        content:
+                            Text(strings.confirmDeleteSession(projectName(p))),
                         actions: [
                           TextButton(
                               onPressed: () => Navigator.pop(c),
@@ -469,12 +497,82 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         !mounted) {
       return;
     }
+    if (api != null) {
+      try {
+        await api!.deleteCodingJob(Worker.codingProject, p.id);
+      } on WorkerError catch (error) {
+        if (error.status != 404) {
+          if (mounted) setState(() => this.error = error);
+          return;
+        }
+      } catch (error) {
+        if (mounted) setState(() => this.error = error);
+        return;
+      }
+    }
+    if (!mounted) return;
     final ids = p.ids.toSet();
     root = root.remove(p.id);
     save();
     history.removeWhere((k, _) => ids.contains(k));
-    if (ids.contains(active)) select(root);
+    if (ids.contains(active)) leaveGone();
     inbox.prune(ids);
+    if (mounted) setState(() {});
+  }
+
+  Future<void> setArchived(String id, bool archived) async {
+    if (id == root.id) return;
+    await run(() async {
+      String? stamp;
+      if (api != null) {
+        try {
+          final result = archived
+              ? await api!.archiveCodingJob(Worker.codingProject, id)
+              : await api!.unarchiveCodingJob(Worker.codingProject, id);
+          final job = result['job'];
+          stamp = job is Json ? job['archived_at'] as String? : null;
+        } on WorkerError catch (error) {
+          if (error.status != 404) rethrow;
+        }
+      }
+      root = root.archive(
+          id,
+          archived
+              ? (stamp != null && stamp.isNotEmpty
+                  ? stamp
+                  : DateTime.now().toUtc().toIso8601String())
+              : null);
+      save();
+      if (archived && active == id) leaveGone();
+      if (!archived && showArchived) showArchived = false;
+    });
+  }
+
+  void leaveGone() {
+    final next = root.all
+        .where((p) => p.archived == showArchived && p.id != active)
+        .lastOrNull;
+    if (next != null) {
+      select(next);
+      return;
+    }
+    if (showArchived) {
+      showArchived = false;
+      final activeNext =
+          root.all.where((p) => !p.archived && p.id != active).lastOrNull;
+      if (activeNext != null) {
+        select(activeNext);
+        return;
+      }
+    }
+    startSession();
+  }
+
+  void toggleArchived() {
+    frame.currentState?.closeDrawer();
+    setState(() => showArchived = !showArchived);
+    unawaited(loadJobs());
+    if (!showArchived && current.archived) leaveGone();
   }
 
   Widget pill(int count, Widget child) =>
@@ -484,25 +582,44 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       active: tab == PageTab.workspace ? active : null,
       demo: api == null,
       settings: tab == PageTab.settings,
+      archived: showArchived,
       items: [
         for (final p in [...root.all].reversed)
           (
             id: p.id,
             title: projectName(p),
             unread: inbox.unread(project: p.id) > 0,
-            removable: p.id != root.id
+            removable: p.id != root.id,
+            archived: p.archived
           )
       ],
       onNew: startSession,
       onSelect: (id) {
         frame.currentState?.closeDrawer();
         select(root.find(id));
+        unawaited(openJob(id));
       },
       onDelete: (id) => remove(root.find(id)),
+      onArchive: (id) => setArchived(id, true),
+      onRestore: (id) => setArchived(id, false),
+      onArchived: toggleArchived,
       onSettings: () {
         frame.currentState?.closeDrawer();
         show(PageTab.settings);
       });
+
+  Future<void> openJob(String id) async {
+    final worker = api;
+    if (worker == null) return;
+    final job = await worker.codingJob(Worker.codingProject, id);
+    if (!mounted || api != worker || job == null) return;
+    if (root.all.any((p) => p.id == id) &&
+        root.find(id).archivedAt != job.archivedAt) {
+      root = root.archive(id, job.archivedAt);
+      save();
+      setState(() {});
+    }
+  }
 
   void show(PageTab page) => setState(() {
         if (page != PageTab.workspace) stop();
@@ -783,6 +900,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       [selection, if (flow == FlowMode.voice) speaker];
   List<ChatMessage> get messages => history.putIfAbsent(active, () => []);
   Future<void> send() async {
+    if (current.archived) return;
     final text = draft.text.trim();
     if (text.isEmpty) return;
     final list = messages, details = metadata;
@@ -976,7 +1094,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                 busy ? null : () => live ? setState(stop) : run(start)),
           if (typing)
             RoundAction(strings.send, Icons.arrow_upward,
-                busy ? null : () => run(send)),
+                busy || current.archived ? null : () => run(send)),
         ]);
   }
 
@@ -997,6 +1115,21 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                         if (error != null) problem(),
+                        if (current.archived)
+                          Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Row(children: [
+                                Expanded(
+                                    child: Text(strings.archivedSession,
+                                        style: TextStyle(
+                                            color: BlastoTokens.of(context)
+                                                .muted))),
+                                TextButton(
+                                    onPressed: busy
+                                        ? null
+                                        : () => setArchived(active, false),
+                                    child: Text(strings.restore))
+                              ])),
                         if (has(Feature.blastoSpec) &&
                             flow == FlowMode.code &&
                             worker != null &&

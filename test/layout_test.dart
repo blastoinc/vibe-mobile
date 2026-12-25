@@ -137,6 +137,7 @@ void main() {
     ];
     expect(titles, [
       'New session',
+      'Archived',
       'Pulse import',
       'Fix taps',
       'My project',
