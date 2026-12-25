@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'core/i18n/date_time_format.dart';
 import 'domain.dart';
 import 'l10n/app_localizations.dart';
+import 'repo_picker.dart';
 import 'schedule.dart';
 import 'server.dart';
 
@@ -173,11 +174,12 @@ class _ScheduleEditorState extends State<ScheduleEditor> {
                           'plan': strings.schedulePlan
                         },
                         (v) => taskKind = v),
-                    TextFormField(
+                    RepoPicker(
+                        worker: widget.api,
+                        project: widget.project.id,
                         initialValue: repo,
-                        decoration: InputDecoration(
-                            labelText: strings.scheduleRepo,
-                            hintText: strings.ownerRepo),
+                        labelText: strings.scheduleRepo,
+                        hintText: strings.ownerRepo,
                         validator: (_) => repo.trim().isEmpty ||
                                 validScheduleRepo(repo.trim())
                             ? null
