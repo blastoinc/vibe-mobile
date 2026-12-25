@@ -125,7 +125,7 @@ void main() {
         features: {Feature.subprojects, Feature.assets, Feature.inbox});
     await openSettings(t, more: true);
     await tap(t, find.text('New sub-project'));
-    await t.enterText(find.byType(TextField).last, 'Child');
+    await t.enterText(find.widgetWithText(TextField, 'Name'), 'Child');
     await tap(t, find.text('Create'));
     await openSettings(t, more: true);
     await tap(t, find.text('Assets'));

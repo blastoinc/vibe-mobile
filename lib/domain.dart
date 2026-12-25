@@ -132,6 +132,92 @@ List<CodingJob> codingJobsFrom(Json data) => [
         if (CodingJob.read(item).id.isNotEmpty) CodingJob.read(item)
     ];
 
+String _repoText(Object? value) => value is String ? value : '';
+
+String _repoOwner(Object? value) {
+  if (value is String) return value;
+  if (value is Json) {
+    return _repoText(value['login']).isNotEmpty
+        ? _repoText(value['login'])
+        : _repoText(value['name']);
+  }
+  return '';
+}
+
+class GithubRepo {
+  const GithubRepo(
+      {required this.fullName,
+      this.name = '',
+      this.owner = '',
+      this.private = false,
+      this.htmlUrl = '',
+      this.defaultBranch = ''});
+  final String fullName, name, owner, htmlUrl, defaultBranch;
+  final bool private;
+
+  factory GithubRepo.read(Json j) {
+    final owner = _repoOwner(j['owner']);
+    final name = _repoText(j['name']);
+    final full = _repoText(j['full_name']).isNotEmpty
+        ? _repoText(j['full_name'])
+        : owner.isNotEmpty && name.isNotEmpty
+            ? '$owner/$name'
+            : '';
+    return GithubRepo(
+        fullName: full,
+        name: name.isNotEmpty ? name : full.split('/').last,
+        owner: owner.isNotEmpty ? owner : full.split('/').first,
+        private: j['private'] == true,
+        htmlUrl: _repoText(j['html_url']),
+        defaultBranch: _repoText(j['default_branch']));
+  }
+
+  factory GithubRepo.fromCreate(Json data) {
+    final nested = data['repo'];
+    final repo = GithubRepo.read({
+      ...data,
+      if (nested is Json) ...nested,
+    });
+    final full = repo.fullName.isNotEmpty
+        ? repo.fullName
+        : _repoText(data['full_name']);
+    return GithubRepo(
+        fullName: full,
+        name: repo.name,
+        owner: repo.owner,
+        private: nested is Json
+            ? nested['private'] == true || data['private'] == true
+            : data['private'] != false,
+        htmlUrl: repo.htmlUrl.isNotEmpty
+            ? repo.htmlUrl
+            : _repoText(data['html_url']),
+        defaultBranch:
+            repo.defaultBranch.isEmpty ? 'main' : repo.defaultBranch);
+  }
+
+  /// Null means the payload is not a repository list.
+  static List<GithubRepo>? tryList(Object? body) {
+    final items = switch (body) {
+      List list => list,
+      Json map when map['repos'] is List => map['repos'] as List,
+      Json map when map['items'] is List => map['items'] as List,
+      Json map when map['repositories'] is List => map['repositories'] as List,
+      _ => null,
+    };
+    if (items == null) return null;
+    return [
+      for (final item in items)
+        if (item is Json)
+          GithubRepo.read(item)
+        else if (item is String && item.contains('/'))
+          GithubRepo(
+              fullName: item,
+              name: item.split('/').last,
+              owner: item.split('/').first)
+    ].where((repo) => repo.fullName.contains('/')).toList();
+  }
+}
+
 class Project {
   Project(this.id, this.name,
       {this.binding,

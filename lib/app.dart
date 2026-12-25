@@ -21,6 +21,7 @@ import 'l10n/app_localizations.dart';
 import 'project_panel.dart';
 import 'push.dart';
 import 'questions.dart';
+import 'repo_picker.dart';
 import 'schedules.dart';
 import 'server.dart';
 import 'sessions.dart';
@@ -399,50 +400,78 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
 
   Future<void> create(Project parent) async {
     var name = '';
+    var repo = '';
     String? starter;
+    final form = GlobalKey<FormState>();
     final options = api?.request('/projects', allowMissing: true);
     final value = await showDialog<String>(
         context: context,
         builder: (c) => AlertDialog(
                 title: Text(strings.newProject),
                 scrollable: true,
-                content: Column(mainAxisSize: MainAxisSize.min, children: [
-                  TextField(
-                      autofocus: true,
-                      decoration: InputDecoration(labelText: strings.name),
-                      onChanged: (s) => name = s),
-                  if (options != null)
-                    FutureBuilder<Json>(
-                        future: options,
-                        builder: (_, snapshot) {
-                          final briefs = snapshot.data?['starter_briefs'];
-                          if (briefs is! Json) return const SizedBox.shrink();
-                          return StatefulBuilder(
-                              builder: (_, update) => Wrap(children: [
-                                    for (final id in ['blasto', 'guardrail'])
-                                      if (briefs[id] is String)
-                                        ChoiceChip(
-                                            label: Text(id == 'blasto'
-                                                ? strings.starterBlasto
-                                                : strings.starterGuardrail),
-                                            selected: starter == briefs[id],
-                                            onSelected: (on) => update(() =>
-                                                starter =
-                                                    on ? briefs[id] : null)),
-                                  ]));
-                        }),
-                ]),
+                content: Form(
+                    key: form,
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      TextField(
+                          autofocus: true,
+                          decoration: InputDecoration(labelText: strings.name),
+                          onChanged: (s) => name = s),
+                      const SizedBox(height: 12),
+                      RepoPicker(
+                          worker: api,
+                          project: parent.id,
+                          labelText: strings.repoOptional,
+                          hintText: strings.ownerRepo,
+                          validator: (_) => repo.trim().isEmpty ||
+                                  RepoBinding(VcsProvider.github, repo.trim())
+                                      .valid
+                              ? null
+                              : strings.enterRepo,
+                          onChanged: (s) => repo = s.trim()),
+                      if (options != null)
+                        FutureBuilder<Json>(
+                            future: options,
+                            builder: (_, snapshot) {
+                              final briefs = snapshot.data?['starter_briefs'];
+                              if (briefs is! Json) {
+                                return const SizedBox.shrink();
+                              }
+                              return StatefulBuilder(
+                                  builder: (_, update) => Wrap(children: [
+                                        for (final id in [
+                                          'blasto',
+                                          'guardrail'
+                                        ])
+                                          if (briefs[id] is String)
+                                            ChoiceChip(
+                                                label: Text(id == 'blasto'
+                                                    ? strings.starterBlasto
+                                                    : strings.starterGuardrail),
+                                                selected: starter == briefs[id],
+                                                onSelected: (on) => update(() =>
+                                                    starter = on
+                                                        ? briefs[id]
+                                                        : null)),
+                                      ]));
+                            }),
+                    ])),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(c),
                       child: Text(strings.cancel)),
                   FilledButton(
-                      onPressed: () => Navigator.pop(c, name.trim()),
+                      onPressed: () {
+                        if (form.currentState!.validate()) {
+                          Navigator.pop(c, name.trim());
+                        }
+                      },
                       child: Text(strings.create))
                 ]));
     if (value == null || value.isEmpty || !mounted) return;
     final child = Project(newId(), value);
     root = root.add(parent.id, child: child);
+    final binding = RepoBinding(VcsProvider.github, repo.trim());
+    if (binding.valid) root = root.bind(child.id, binding);
     save();
     select(child);
     draft.text = starter ?? '';
@@ -1282,6 +1311,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             PageTab.vcs => SourceView(
                 key: ValueKey((active, current.binding, strings.localeName)),
                 worker: api,
+                project: active,
                 binding: current.binding,
                 onBind: (binding) {
                   setState(() => root = root.bind(active, binding));

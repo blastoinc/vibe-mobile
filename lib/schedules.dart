@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'core/i18n/date_time_format.dart';
 import 'l10n/app_localizations.dart';
+import 'repo_picker.dart';
 import 'schedule.dart';
 import 'schedule_editor.dart';
 import 'server.dart';
@@ -110,11 +111,11 @@ class _SchedulesViewState extends State<SchedulesView> {
                   scrollable: true,
                   content: Form(
                       key: form,
-                      child: TextFormField(
-                          autofocus: true,
-                          decoration: InputDecoration(
-                              labelText: strings.repository,
-                              hintText: strings.ownerRepo),
+                      child: RepoPicker(
+                          worker: api,
+                          project: p.id,
+                          labelText: strings.repository,
+                          hintText: strings.ownerRepo,
                           validator: (_) => validScheduleRepo(value)
                               ? null
                               : strings.enterRepo,

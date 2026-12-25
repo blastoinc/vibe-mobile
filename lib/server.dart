@@ -278,6 +278,56 @@ class Worker {
     }
   }
 
+  String _githubReposPath(String path, {String? project, String? accountId}) {
+    final query = Uri(queryParameters: {
+      if (project?.trim().isNotEmpty == true) 'project': project!.trim(),
+      if (accountId?.trim().isNotEmpty == true) 'account_id': accountId!.trim(),
+    }).query;
+    return query.isEmpty ? path : '$path?$query';
+  }
+
+  /// Lists GitHub repositories. Null means GitHub is unavailable.
+  Future<List<GithubRepo>?> githubRepos(
+      {String? project, String? accountId}) async {
+    Future<List<GithubRepo>?> load(String path) async {
+      try {
+        return GithubRepo.tryList(await request(
+            _githubReposPath(path, project: project, accountId: accountId),
+            allowMissing: true));
+      } catch (_) {
+        return null;
+      }
+    }
+
+    return await load('/coding/github/repos') ??
+        await load('/github/repos');
+  }
+
+  Future<GithubRepo> createGithubRepo(
+      {required String name,
+      String? org,
+      String? description,
+      bool private = true}) async {
+    final data = {
+      'name': name.trim(),
+      if (org?.trim().isNotEmpty == true) 'org': org!.trim(),
+      if (description?.trim().isNotEmpty == true)
+        'description': description!.trim(),
+      'private': private,
+      'auto_init': true,
+    };
+    Json result;
+    try {
+      result = await request('/coding/github/repos', data: data);
+    } on WorkerError catch (error) {
+      if (error.status != 404) rethrow;
+      result = await request('/github/repos', data: data);
+    }
+    final repo = GithubRepo.fromCreate(result);
+    if (!repo.fullName.contains('/')) throw const FormatException();
+    return repo;
+  }
+
   Future<Json> request(String path,
       {Json? data,
       Asset? upload,
