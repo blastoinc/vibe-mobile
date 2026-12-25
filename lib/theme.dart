@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Locked Blasto Inc product UI: 06 Iridescent Horizon and 03 Dusk Atelier.
+/// Blasto Vibe appearance: Warm Light and Focused Dark.
 class BlastoTokens {
   const BlastoTokens._(this.dark);
 
@@ -11,59 +11,50 @@ class BlastoTokens {
 
   final bool dark;
 
-  Color get canvas => Color(dark ? 0xFF141318 : 0xFFF8F7FC);
-  Color get sunken => Color(dark ? 0xFF1B1A22 : 0xFFF0EEF9);
-  Color get surface => Color(dark ? 0xFF1E1D24 : 0xFFFFFFFF);
-  Color get raised => Color(dark ? 0xFF262530 : 0xFFFFFFFF);
-  Color get alt => Color(dark ? 0xFF262530 : 0xFFF6F5FC);
-  Color get ink => Color(dark ? 0xFFF6F5FA : 0xFF161529);
-  Color get muted => Color(dark ? 0xFFA4A1B5 : 0xFF5B587A);
-  Color get line => Color(dark ? 0xFF2E2C3A : 0xFFE3E0F2);
-  Color get lineStrong => Color(dark ? 0xFF3F3C50 : 0xFFCDC8E8);
-  Color get accent => Color(dark ? 0xFFFF785A : 0xFF7C3AED);
-  Color get accentHover => Color(dark ? 0xFFFF896E : 0xFF6C23EB);
+  Color get canvas => Color(dark ? 0xFF18191B : 0xFFFAF9F5);
+  Color get sunken => Color(dark ? 0xFF1F2124 : 0xFFF3F1E9);
+  Color get surface => Color(dark ? 0xFF1F2124 : 0xFFFFFEFB);
+  Color get bubble => Color(dark ? 0xFF1F2124 : 0xFFEFECE2);
+  Color get hover => Color(dark ? 0xFF2B2D31 : 0xFFE9E6DB);
+  Color get ink => Color(dark ? 0xFFE8E8E6 : 0xFF1F1E1D);
+  Color get soft => Color(dark ? 0xFFB4B7BB : 0xFF57544D);
+  Color get muted => Color(dark ? 0xFF92969C : 0xFF6D6A61);
+  Color get line => Color(dark ? 0xFF2B2D31 : 0xFFE5E1D5);
+  Color get lineStrong => Color(dark ? 0xFF3A3D42 : 0xFFDAD5C6);
+  Color get accent => Color(dark ? 0xFFF29A75 : 0xFFD9481C);
+
+  /// Accent for text, and behind text. Meets 4.5:1 in both modes.
+  Color get accentStrong => Color(dark ? 0xFFF29A75 : 0xFFC23F17);
   Color get accentSoft =>
-      dark ? const Color(0x29FF785A) : const Color(0xFFF3ECFF);
-  Color get onAccent => Color(dark ? 0xFF141318 : 0xFFFFFFFF);
-  Color get barrier => dark ? const Color(0x8F000000) : const Color(0x66161529);
+      dark ? const Color(0x29F29A75) : const Color(0xFFF7EBE4);
+  Color get onAccent => Color(dark ? 0xFF1C1512 : 0xFFFFFFFF);
+  Color get barrier => dark ? const Color(0x8F000000) : const Color(0x521F1E1D);
 
   StatusColors status(StatusTone tone) => switch (tone) {
         StatusTone.success => dark
-            ? const StatusColors(
-                Color(0xFF34D399), Color(0x2634D399), Color(0xFF34D399))
-            : const StatusColors(
-                Color(0xFF0D9488), Color(0xFFE6FAF8), Color(0xFF0B7D72)),
+            ? const StatusColors(Color(0xFF86C795), Color(0x1F86C795))
+            : const StatusColors(Color(0xFF2F6F43), Color(0xFFEAF3E6)),
         StatusTone.warning => dark
-            ? const StatusColors(
-                Color(0xFFFBBF24), Color(0x26FBBF24), Color(0xFFFBBF24))
-            : const StatusColors(
-                Color(0xFFEA580C), Color(0xFFFFF1E8), Color(0xFFBE480A)),
+            ? const StatusColors(Color(0xFFE0B96A), Color(0x1FE0B96A))
+            : const StatusColors(Color(0xFF85560C), Color(0xFFF8EEDA)),
         StatusTone.danger => dark
-            ? const StatusColors(
-                Color(0xFFFB7185), Color(0x29FB7185), Color(0xFFFB7185))
-            : const StatusColors(
-                Color(0xFFE11D48), Color(0xFFFFEBEF), Color(0xFFD11B43)),
+            ? const StatusColors(Color(0xFFEC8F7F), Color(0x1FEC8F7F))
+            : const StatusColors(Color(0xFFB3341C), Color(0xFFFBEAE4)),
         StatusTone.info => dark
-            ? const StatusColors(
-                Color(0xFF60A5FA), Color(0x2960A5FA), Color(0xFF60A5FA))
-            : const StatusColors(
-                Color(0xFF38BDF8), Color(0xFFEBF9FF), Color(0xFF0676A8)),
+            ? const StatusColors(Color(0xFF8FB8DE), Color(0x1F8FB8DE))
+            : const StatusColors(Color(0xFF2B5D8A), Color(0xFFE6EEF5)),
         StatusTone.queued => dark
-            ? const StatusColors(
-                Color(0xFFC084FC), Color(0x29C084FC), Color(0xFFC084FC))
-            : const StatusColors(
-                Color(0xFF8B5CF6), Color(0xFFF3EDFF), Color(0xFF7A44F5)),
+            ? const StatusColors(Color(0xFFB9A8DB), Color(0x1FB9A8DB))
+            : const StatusColors(Color(0xFF6A5495), Color(0xFFEFEAF6)),
         StatusTone.neutral => dark
-            ? const StatusColors(
-                Color(0xFFA4A1B5), Color(0xFF33323B), Color(0xFFC9C6D8))
-            : const StatusColors(
-                Color(0xFF8B88A6), Color(0xFFEBEAF2), Color(0xFF5B587A)),
+            ? const StatusColors(Color(0xFFB4B7BB), Color(0xFF2B2D31))
+            : const StatusColors(Color(0xFF57544D), Color(0xFFEFECE2)),
       };
 }
 
 class StatusColors {
-  const StatusColors(this.base, this.background, this.text);
-  final Color base, background, text;
+  const StatusColors(this.text, this.background);
+  final Color text, background;
 }
 
 enum StatusTone { success, warning, danger, info, queued, neutral }
@@ -101,11 +92,14 @@ StatusTone toneFor(String value) => switch (value) {
       _ => StatusTone.neutral,
     };
 
+const _font = 'Inter';
+const _tight = TextStyle(letterSpacing: 0);
+
 ThemeData palette(bool dark) {
   final tokens = BlastoTokens.brightness(dark);
   final radius = BorderRadius.circular(buttonRadius);
   final shape = RoundedRectangleBorder(borderRadius: radius);
-  final touch = const Size(minTouchTarget, minTouchTarget);
+  const touch = Size(minTouchTarget, minTouchTarget);
   final colors = ColorScheme.fromSeed(
           seedColor: tokens.accent,
           brightness: dark ? Brightness.dark : Brightness.light)
@@ -114,16 +108,19 @@ ThemeData palette(bool dark) {
           onPrimary: tokens.onAccent,
           secondary: tokens.accent,
           onSecondary: tokens.onAccent,
+          secondaryContainer: tokens.hover,
+          onSecondaryContainer: tokens.ink,
+          surfaceTint: Colors.transparent,
           surface: tokens.canvas,
           onSurface: tokens.ink,
           onSurfaceVariant: tokens.muted,
           surfaceContainer: tokens.surface,
           surfaceContainerLow: tokens.sunken,
-          surfaceContainerHigh: tokens.raised,
-          surfaceContainerHighest: tokens.alt,
+          surfaceContainerHigh: tokens.surface,
+          surfaceContainerHighest: tokens.hover,
           outline: tokens.lineStrong,
           outlineVariant: tokens.line,
-          error: tokens.status(StatusTone.danger).base,
+          error: tokens.status(StatusTone.danger).text,
           onError: tokens.onAccent);
   return ThemeData(
       colorScheme: colors,
@@ -131,9 +128,22 @@ ThemeData palette(bool dark) {
       canvasColor: tokens.canvas,
       dividerColor: tokens.line,
       cardColor: tokens.surface,
-      fontFamily: 'Inter',
+      fontFamily: _font,
+      textTheme: const TextTheme(
+          titleMedium: _tight,
+          titleSmall: _tight,
+          bodyLarge: _tight,
+          bodyMedium: _tight,
+          bodySmall: _tight,
+          labelLarge: _tight,
+          labelMedium: _tight),
+      expansionTileTheme: ExpansionTileThemeData(
+          iconColor: tokens.muted,
+          collapsedIconColor: tokens.muted,
+          textColor: tokens.ink,
+          collapsedTextColor: tokens.ink),
       appBarTheme: AppBarTheme(
-          backgroundColor: tokens.surface,
+          backgroundColor: tokens.canvas,
           foregroundColor: tokens.ink,
           elevation: 0,
           scrolledUnderElevation: 0,
@@ -145,7 +155,7 @@ ThemeData palette(bool dark) {
               borderRadius: BorderRadius.circular(cardRadius),
               side: BorderSide(color: tokens.line))),
       dialogTheme: DialogThemeData(
-          backgroundColor: tokens.raised,
+          backgroundColor: tokens.surface,
           shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(sheetRadius))),
       bottomSheetTheme: BottomSheetThemeData(
@@ -169,7 +179,7 @@ ThemeData palette(bool dark) {
       filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
               minimumSize: touch,
-              backgroundColor: tokens.accent,
+              backgroundColor: tokens.accentStrong,
               foregroundColor: tokens.onAccent,
               disabledBackgroundColor: tokens.line,
               shape: shape)),
@@ -182,14 +192,16 @@ ThemeData palette(bool dark) {
       textButtonTheme: TextButtonThemeData(
           style: TextButton.styleFrom(
               minimumSize: touch,
-              foregroundColor: tokens.accent,
+              foregroundColor: tokens.accentStrong,
               shape: shape)),
       iconButtonTheme: IconButtonThemeData(
-          style: IconButton.styleFrom(minimumSize: touch)),
+          style: IconButton.styleFrom(
+              minimumSize: touch, foregroundColor: tokens.soft)),
       chipTheme: ChipThemeData(
-          backgroundColor: tokens.alt,
+          backgroundColor: tokens.surface,
           selectedColor: tokens.accentSoft,
-          labelStyle: TextStyle(color: tokens.ink),
+          labelStyle:
+              TextStyle(fontFamily: _font, fontSize: 14, color: tokens.ink),
           side: BorderSide(color: tokens.line),
           shape: const StadiumBorder(),
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4)),
@@ -198,10 +210,15 @@ ThemeData palette(bool dark) {
           indicatorColor: tokens.accentSoft,
           elevation: 0,
           surfaceTintColor: Colors.transparent),
-      drawerTheme: DrawerThemeData(backgroundColor: tokens.surface),
+      drawerTheme: DrawerThemeData(
+          backgroundColor: tokens.sunken,
+          scrimColor: tokens.barrier,
+          elevation: 0,
+          shape: const RoundedRectangleBorder()),
       snackBarTheme: SnackBarThemeData(
-          backgroundColor: tokens.raised,
-          contentTextStyle: TextStyle(color: tokens.ink),
+          backgroundColor: tokens.surface,
+          contentTextStyle:
+              TextStyle(fontFamily: _font, fontSize: 14, color: tokens.ink),
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(cardRadius))),
@@ -210,12 +227,16 @@ ThemeData palette(bool dark) {
       dividerTheme: DividerThemeData(color: tokens.line),
       listTileTheme: ListTileThemeData(
           iconColor: tokens.muted,
-          textColor: tokens.ink,
-          selectedColor: tokens.accent,
-          selectedTileColor: tokens.accentSoft,
+          selectedColor: tokens.ink,
+          selectedTileColor: tokens.hover,
           minVerticalPadding: 12),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+          style: ButtonStyle(
+              minimumSize: const WidgetStatePropertyAll(touch),
+              side: WidgetStatePropertyAll(BorderSide(color: tokens.lineStrong)),
+              shape: WidgetStatePropertyAll(shape))),
       popupMenuTheme: PopupMenuThemeData(
-          color: tokens.raised,
+          color: tokens.surface,
           shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(cardRadius))),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
@@ -239,7 +260,7 @@ class StatusPill extends StatelessWidget {
         decoration: BoxDecoration(
             color: colors.background,
             borderRadius: BorderRadius.circular(pillRadius),
-            border: Border.all(color: colors.base.withAlpha(90))),
+            border: Border.all(color: colors.text.withAlpha(90))),
         child: Text(label,
             style: TextStyle(
                 color: colors.text,

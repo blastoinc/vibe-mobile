@@ -177,6 +177,18 @@ class Project {
     return visit(this);
   }
 
+  Project rename(String key, String name) {
+    find(key);
+    Project visit(Project p) => Project(p.id, p.id == key ? name : p.name,
+        binding: p.binding,
+        subprojects: p.subprojects.map(visit),
+        assets: p.assets,
+        linkedBotThreads: p.linkedBotThreads,
+        syncedContextEntries: p.syncedContextEntries,
+        references: p.references);
+    return visit(this);
+  }
+
   Project remove(String key) {
     if (key == id) throw ArgumentError('Cannot remove root');
     final removed = {

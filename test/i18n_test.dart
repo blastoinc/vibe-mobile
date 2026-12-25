@@ -116,14 +116,14 @@ bool formalSpanish(String text) {
   final copy = text.replaceAll(RegExp(r'\$?\{\{?\w+\}\}?|\$\w+'), '');
   return !informal.hasMatch(copy) &&
       !command.hasMatch(copy) &&
-      !copy.replaceFirst(RegExp(r'(?:^|·)\s*\u2014\s*$'), '').contains('\u2014');
+      !copy.contains('\u2014');
 }
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(initializeDates);
 
-  test('Spanish copy uses formal usted and no prose em dashes', () {
+  test('Spanish copy uses formal usted and no em dashes', () {
     for (final (source, text) in spanishCopy()) {
       expect(formalSpanish(text), isTrue, reason: '$source: $text');
     }
@@ -134,6 +134,7 @@ void main() {
       'Descarga la app',
       'Consulta el estado',
       'Blasto \u2014 Inicio',
+      '{label} · \u2014',
     ]) {
       expect(formalSpanish(text), isFalse, reason: text);
     }
@@ -142,7 +143,6 @@ void main() {
       'Prueba activa',
       'La consulta',
       'Descarga completada',
-      '{label} · \u2014',
       'Túnel',
     ]) {
       expect(formalSpanish(text), isTrue, reason: text);
@@ -159,6 +159,7 @@ void main() {
       for (final data in [en, es]) {
         final message = data[key] as String;
         expect(message.trim(), isNotEmpty, reason: key);
+        expect(message, isNot(matches('[\u2013\u2014]')), reason: key);
         final metadata = data['@$key']?['placeholders'] as Map?;
         expect(
             placeholders(message).toSet(), metadata?.keys.toSet() ?? <String>{},

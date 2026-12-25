@@ -3,7 +3,7 @@
   "kind": "service",
   "service": "vibe-app",
   "repo": "blastoinc/vibe-mobile",
-  "revision": 10,
+  "revision": 11,
   "spec": "Blasto v5",
   "owner": "Blasto Inc",
   "repository": "blastoinc/vibe-mobile",
@@ -96,7 +96,7 @@
   "invariants": [
     {
       "id": "blastospec-adoption",
-      "rule": "Use optional starter_briefs from GET /api/projects and starter_presets from Idea Generator sessions. Send starter_preset for idea projects. Worksheet creation supports topic and existing_repo. Copy the server export for unsaved answers and show the optional walkthrough rule_example. In Code, show a status pill for known GitHub repository scans and prefill an editable generation or coverage prompt without discarding the draft. Missing fields preserve existing controls and offline behavior.",
+      "rule": "Use optional starter_briefs from GET /api/projects and starter_presets from Idea Generator sessions. Send starter_preset for idea projects. Worksheet creation supports topic and existing_repo. Copy the server export for unsaved answers and show the optional walkthrough rule_example. When the blastoSpec feature is enabled, Code shows a status pill for known GitHub repository scans and prefills an editable generation or coverage prompt without discarding the draft. Missing fields preserve existing controls and offline behavior.",
       "severity": "must"
     },
     {
@@ -156,7 +156,12 @@
     },
     {
       "id": "appearance-and-feedback",
-      "rule": "Follow spec/theme.blastospec. Light mode is 06 Iridescent Horizon and dark mode is 03 Dusk Atelier. Support theme_preference system, light and dark, defaulting to the operating system. Persist the choice locally and sync GET and PUT /api/profile/theme when a verified Core profile is available. Keep local appearance without Core. Use 11px buttons, 10px inputs, 16px cards, 20px sheets and dialogs, 999px pills and 44px minimum touch targets. Show loading, success and error action feedback. Status uses labeled semantic pills.",
+      "rule": "Follow spec/theme.blastospec. Light mode is Warm Light and dark mode is Focused Dark. Support theme_preference system, light and dark, defaulting to the operating system. Persist the choice locally and sync GET and PUT /api/profile/theme when a verified Core profile is available. Keep local appearance without Core. Use 11px buttons, 10px inputs, 16px cards, 20px sheets and dialogs, 999px pills and 44px minimum touch targets. Show loading, success and error action feedback. Status uses labeled semantic pills.",
+      "severity": "must"
+    },
+    {
+      "id": "minimal-chrome",
+      "rule": "The bar holds the menu, the session title and new session. The drawer, or a docked rail from 900 logical pixels, holds the app mark, new session, sessions and Settings. The composer holds attach, repository, branch, model and send. Settings holds appearance, language, workspace, sign-out and one More section with push, email preferences, guided setup, Voice & Car Mode and Help & Docs. A session is a project. A new one inherits the repository binding and takes its title from the first message. Surfaces in lib/features.dart are hidden by default. Keep their screens, models, API clients and notification routes working so VibeApp.features can restore each one under More.",
       "severity": "must"
     },
     {

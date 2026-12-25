@@ -138,7 +138,6 @@
   "planningWorksheets": "Planning worksheets",
   "learnedContext": "System-wide learned context",
   "appName": "Blasto Vibe",
-  "connectWorkspace": "Connect your Cloudflare workspace",
   "urlLabel": "Cloudflare URL",
   "urlHint": "https://vibe.blasto.dev",
   "connect": "Connect",
@@ -188,17 +187,6 @@
   },
   "deleteWarning": "Includes nested projects and local asset references.",
   "delete": "Delete",
-  "manage": "Manage {project}",
-  "@manage": {
-    "placeholders": {
-      "project": {
-        "type": "String"
-      }
-    }
-  },
-  "addProject": "Add sub-project",
-  "repos": "VCS / Repos",
-  "projects": "Projects",
   "myProject": "My project",
   "addAsset": "Add asset",
   "remove": "Remove",
@@ -206,7 +194,6 @@
   "noNotifications": "No notifications",
   "appearance": "Appearance",
   "pushNotifications": "Push notifications",
-  "connectPush": "Connect a server to enable push",
   "automatic": "auto",
   "chat": "Chat",
   "code": "Code",
@@ -218,18 +205,9 @@
   "demoTranscript": "Live transcript · Demo",
   "transcript": "Live transcript",
   "addTranscript": "Add demo transcript",
-  "message": "Message {project}",
-  "@message": {
-    "placeholders": {
-      "project": {
-        "type": "String"
-      }
-    }
-  },
   "send": "Send",
   "workspace": "Workspace",
   "assets": "Assets",
-  "vcs": "VCS",
   "notifications": "Notifications",
   "settings": "Settings",
   "demo": "Demo",
@@ -287,8 +265,6 @@
   "systemTheme": "System",
   "lightTheme": "Light",
   "darkTheme": "Dark",
-  "pendingPermission": "notDetermined",
-  "granted": "granted",
   "denied": "denied",
   "requestFailed": "Request failed. Check the server and device permissions.",
   "microphone": "Request failed. Microphone access required",
@@ -568,5 +544,13 @@
   "helpSupportKeywords": "error, failed, login, missing, support, troubleshoot",
   "helpLocal": "Offline guides",
   "helpSources": "Blasto Vibe guides",
-  "helpVersion": "Version"
+  "helpVersion": "Version",
+  "newSession": "New session",
+  "more": "More",
+  "attach": "Attach",
+  "unread": "Unread",
+  "working": "Working",
+  "model": "Model",
+  "messageVibe": "Message Vibe",
+  "replyVibe": "Reply to Vibe"
 }

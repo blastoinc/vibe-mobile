@@ -261,7 +261,9 @@ class CarVoiceController extends ChangeNotifier {
     final saved = prefs.getString(_key(p));
     final name = p.id == 'root' && (p.name.isEmpty || p.name == 'My project')
         ? strings.myProject
-        : p.name;
+        : p.name.isEmpty
+            ? strings.newSession
+            : p.name;
     final local = switch (action) {
       CarCommand.status => strings.carAssetCount(name, p.assets.length),
       CarCommand.capture => strings.carSaved,

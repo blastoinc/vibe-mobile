@@ -13,6 +13,7 @@ import 'package:vibe_mobile/push.dart';
 import 'package:vibe_mobile/server.dart';
 
 import 'domain_test.dart' show FakePush;
+import 'helpers.dart';
 
 const vibe = 'https://vibe.blasto.dev';
 const core = 'https://core.blasto.dev';
@@ -452,8 +453,7 @@ void main() {
         'Bearer access-1',
       );
 
-      await t.tap(find.byIcon(Icons.settings_outlined));
-      await t.pumpAndSettle();
+      await openSettings(t);
       await tap(t, 'Sign out of all Blasto apps');
       expect(
         fake.to('/api/auth/logout').single.headers['Authorization'],
@@ -511,8 +511,7 @@ void main() {
           {'client': 'vibe-mobile'},
         );
 
-        await t.tap(find.byIcon(Icons.settings_outlined));
-        await t.pumpAndSettle();
+        await openSettings(t);
         await tap(t, 'Sign out');
         expect(fake.to('/api/auth/logout'), hasLength(1));
         expect(opened, isEmpty);

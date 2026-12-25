@@ -15,15 +15,17 @@ flutter run
 
 Choose **Demo / Offline** to explore without credentials. Demo keeps project and asset metadata on the device, displays your messages locally and lets you type a simulated transcript. The simulated transcript does not contact a model or use the microphone. Messages are session-only. File picker paths can point to temporary files.
 
-On phones open the project drawer. At 840 logical pixels the tree stays on screen. Use the folder button to create a child of the selected project. Use a project's menu to add a child or delete a subtree. The Assets tab follows your selection. Settings controls language, appearance, push and server switching.
+On phones the menu button opens your sessions. From 900 logical pixels they stay in a rail that the same button hides. **New session** starts on the current repository and takes its title from your first message. Long-press a session to delete it. The composer holds attachments, the repository, the branch and the model. Tap the model to choose Chat, Code or Voice, or to override the automatic model. Settings controls appearance, language, the workspace and sign-out. Push, email preferences, guided setup, Voice & Car Mode and Help & Docs are under **More**.
 
-Appearance uses `theme_preference`: System (default, follows the device), Light (06 Iridescent Horizon) or Dark (03 Dusk Atelier). The app stores the choice locally. After sign-in it reads and writes optional `GET`/`PUT /api/profile/theme` when the Worker exposes Core profile sync. Older deployments can omit that route.
+Some screens are hidden by default: ideas, worksheets, schedules, learned and linked context, sharing, activity, assets, inbox, sub-projects, storage, email admin and BlastoSpec status. Their code and API clients stay in place. To list one under **Settings → More** again, pass it to `VibeApp` in lib/main.dart, for example `features: const {Feature.schedules}`. See lib/features.dart.
 
-Open **Settings → Voice & Car Mode** to try spoken commands in English or Spanish. Voice input uses the device speech service even in Demo. See [CarPlay, Siri and Android Auto setup](docs/CAR_VOICE.md).
+Appearance uses `theme_preference`: System (default, follows the device), Light (Warm Light) or Dark (Focused Dark). The app stores the choice locally. After sign-in it reads and writes optional `GET`/`PUT /api/profile/theme` when the Worker exposes Core profile sync. Older deployments can omit that route.
+
+Open **Settings → More → Voice & Car Mode** to try spoken commands in English or Spanish. Voice input uses the device speech service even in Demo. See [CarPlay, Siri and Android Auto setup](docs/CAR_VOICE.md).
 
 ## Source control
 
-Open **VCS** or choose **VCS / Repos** from a project menu. Select GitHub, Bitbucket or Origin (Cursor/Grok) and set the repository (such as `blastoinc/core`, `blastoinc/vibe` or `blastoinc/bots`) and default branch separately for each project or sub-project. Re-run pipelines, read comments and submit reviews. Only open, conflict-free, mergeable PRs with passing checks allow merge. Every merge requires confirmation of the target and method. Demo actions are simulated while the view is open.
+Tap the repository in the composer. Select GitHub, Bitbucket or Origin (Cursor/Grok) and set the repository (such as `blastoinc/core`, `blastoinc/vibe` or `blastoinc/bots`) and default branch separately for each session. Re-run pipelines, read comments and submit reviews. Only open, conflict-free, mergeable PRs with passing checks allow merge. Every merge requires confirmation of the target and method. Demo actions are simulated while the view is open.
 
 ## Connect a Worker
 
@@ -62,13 +64,13 @@ The VCS client in lib/vcs.dart uses `/api/vcs/{github|bitbucket|origin}/repos/{o
 | POST /pulls/{number}/comments | Send body and action (comment, approve or requestChanges). |
 | POST /pulls/{number}/merge | Send method (merge, squash or rebase). |
 
-Auto chooses claude/haiku for Chat and Voice, claude/sonnet for Code and openai/gpt-realtime-mini for the separate voice picker. Tap either model row to override it or restore auto. Each message retains its original model metadata.
+Auto chooses claude/haiku for Chat and Voice, claude/sonnet for Code and openai/gpt-realtime-mini for the separate voice picker. Tap either model to override it or restore auto. Each exchange keeps its original model details.
 
 ## Push and unread counts
 
 Configure Firebase for dev.blasto.vibe_app on Android and dev.blasto.vibeApp on iOS. Supply android/app/google-services.json or add GoogleService-Info.plist to the Runner target. For iOS enable Push Notifications, provision the entitlement and configure APNs in Firebase. Keep configuration and signing credentials out of Git. The app can run without Firebase configuration. Device delivery requires a configured build.
 
-In **Settings → Push notifications**, grant permission to register. The adapter tracks notDetermined, granted and denied. After denial, allow notifications in OS settings and retry. The Worker must accept authenticated POST requests to /api/push/register and /api/push/unregister with the same JSON shape and return a 2xx response with an empty body or JSON object.
+In **Settings → More → Push notifications**, grant permission to register. The adapter tracks notDetermined, granted and denied. After denial, allow notifications in OS settings and retry. The Worker must accept authenticated POST requests to /api/push/register and /api/push/unregister with the same JSON shape and return a 2xx response with an empty body or JSON object.
 
 ```json
 {"token":"FCM direct-send identifier","platform":"android","deviceId":"persistent installation ID"}
@@ -82,7 +84,7 @@ Send a notification with a data payload like this one. Use string values for FCM
 {"id":"event-42","title":"Build finished","body":"Open the result","projectId":"root","tab":"workspace","flow":"code","unreadDelta":"1"}
 ```
 
-Use the local project ID, including for a nested project. Tabs are workspace, assets, vcs, notifications and settings. Flows are chat, code and voice. Unknown project IDs open as children of the root. Foreground arrivals populate the notification center. Background and cold-start notifications enter through the system notification tap. Repeated event IDs count once. Opening a project or notification clears that project's unread items. **Mark all read** clears all counts on the current server.
+Use the local project ID, including for a nested project. Tabs are workspace, assets, vcs, notifications and settings. Flows are chat, code and voice. Unknown project IDs open as children of the root. Foreground arrivals populate the notification center. Background and cold-start notifications enter through the system notification tap. Repeated event IDs count once. A dot marks a session with unread items. Opening the session or its notification clears them. **Mark all read** in the optional inbox clears all counts on the current server.
 
 The injectable badge updater sends the total to setBadgeCount on dev.blasto.vibe_app/badges. iOS sets the app badge. Android posts a low-priority summary with a count, whose display depends on the launcher. Missing handlers are tolerated.
 

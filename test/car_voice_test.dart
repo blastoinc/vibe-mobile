@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -15,6 +14,7 @@ import 'package:vibe_mobile/push.dart';
 import 'package:vibe_mobile/server.dart';
 
 import 'domain_test.dart' show FakePush;
+import 'helpers.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -199,7 +199,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await tap(find.byIcon(Icons.settings_outlined));
+    await openSettings(tester, more: true);
     await tap(find.text('Voice & Car Mode'));
     expect(find.text('Android Auto'), findsOneWidget);
     await tap(find.text('Auto-read replies'));
