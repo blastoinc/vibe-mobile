@@ -12,6 +12,7 @@ const repoPickerCreateKey = Key('repo-picker-create');
 const repoPickerCreateNameKey = Key('repo-picker-create-name');
 const repoPickerCreateOrgKey = Key('repo-picker-create-org');
 const repoPickerCreateSubmitKey = Key('repo-picker-create-submit');
+const repoPickerClearKey = Key('repo-picker-clear');
 
 class RepoPicker extends FormField<String> {
   RepoPicker({
@@ -19,6 +20,7 @@ class RepoPicker extends FormField<String> {
     this.worker,
     this.project,
     this.github = true,
+    this.allowEmpty = false,
     String value = '',
     this.onChanged,
     this.onRepo,
@@ -35,6 +37,7 @@ class RepoPicker extends FormField<String> {
                   worker: picker.worker,
                   project: picker.project,
                   github: picker.github,
+                  allowEmpty: picker.allowEmpty,
                   onChanged: picker.onChanged,
                   onRepo: picker.onRepo,
                   labelText: picker.labelText,
@@ -44,7 +47,7 @@ class RepoPicker extends FormField<String> {
 
   final Worker? worker;
   final String? project;
-  final bool github;
+  final bool github, allowEmpty;
   final ValueChanged<String>? onChanged;
   final ValueChanged<GitHubRepo>? onRepo;
   final String? labelText, hintText;
@@ -56,6 +59,7 @@ class _RepoPickerBody extends StatelessWidget {
       required this.worker,
       required this.project,
       required this.github,
+      required this.allowEmpty,
       required this.onChanged,
       required this.onRepo,
       required this.labelText,
@@ -64,7 +68,7 @@ class _RepoPickerBody extends StatelessWidget {
   final FormFieldState<String> state;
   final Worker? worker;
   final String? project;
-  final bool github, enabled;
+  final bool github, allowEmpty, enabled;
   final ValueChanged<String>? onChanged;
   final ValueChanged<GitHubRepo>? onRepo;
   final String? labelText, hintText;
@@ -81,6 +85,7 @@ class _RepoPickerBody extends StatelessWidget {
         worker: worker,
         project: project,
         github: github,
+        allowEmpty: allowEmpty,
         value: state.value ?? '');
     if (picked == null) return;
     _apply(picked.fullName, picked);
@@ -120,6 +125,7 @@ Future<GitHubRepo?> showRepoPicker(
     Worker? worker,
     String? project,
     bool github = true,
+    bool allowEmpty = false,
     String value = ''}) {
   return showModalBottomSheet<GitHubRepo>(
       context: context,
@@ -132,7 +138,11 @@ Future<GitHubRepo?> showRepoPicker(
           borderRadius:
               BorderRadius.vertical(top: Radius.circular(sheetRadius))),
       builder: (_) => RepoPickerSheet(
-          worker: worker, project: project, github: github, value: value));
+          worker: worker,
+          project: project,
+          github: github,
+          allowEmpty: allowEmpty,
+          value: value));
 }
 
 class RepoPickerSheet extends StatefulWidget {
@@ -141,10 +151,11 @@ class RepoPickerSheet extends StatefulWidget {
       this.worker,
       this.project,
       this.github = true,
+      this.allowEmpty = false,
       this.value = ''});
   final Worker? worker;
   final String? project;
-  final bool github;
+  final bool github, allowEmpty;
   final String value;
 
   @override
@@ -215,12 +226,18 @@ class _RepoPickerSheetState extends State<RepoPickerSheet> {
 
   void useManual() {
     final value = manual.text.trim();
+    if (value.isEmpty && widget.allowEmpty) {
+      choose(const GitHubRepo(''));
+      return;
+    }
     if (!validRepoPath(value)) {
       setState(() => manualError = strings.enterRepo);
       return;
     }
     choose(GitHubRepo.read(value));
   }
+
+  void clear() => choose(const GitHubRepo(''));
 
   Future<void> create() async {
     final name = createName.text.trim();
@@ -339,6 +356,11 @@ class _RepoPickerSheetState extends State<RepoPickerSheet> {
                         OutlinedButton(
                             onPressed: useManual,
                             child: Text(strings.repoUseManual)),
+                        if (widget.allowEmpty)
+                          TextButton(
+                              key: repoPickerClearKey,
+                              onPressed: clear,
+                              child: Text(strings.repoClear)),
                         if (error != null && widget.worker != null)
                           TextButton(
                               onPressed: load, child: Text(strings.retry)),

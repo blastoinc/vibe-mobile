@@ -108,9 +108,10 @@ class GitHubRepo {
       this.owner = '',
       this.private = false,
       this.htmlUrl = '',
-      this.defaultBranch = 'main'});
+      this.defaultBranch = '',
+      this.hasDefaultBranch = false});
   final String fullName, name, owner, htmlUrl, defaultBranch;
-  final bool private;
+  final bool private, hasDefaultBranch;
 
   factory GitHubRepo.read(Object? value) {
     if (value is String) {
@@ -138,10 +139,11 @@ class GitHubRepo {
         owner: owner,
         private: data['private'] == true,
         htmlUrl: data['html_url'] is String ? data['html_url'] as String : '',
-        defaultBranch: data['default_branch'] is String &&
-                (data['default_branch'] as String).trim().isNotEmpty
+        defaultBranch: data['default_branch'] is String
             ? (data['default_branch'] as String).trim()
-            : 'main');
+            : '',
+        hasDefaultBranch: data['default_branch'] is String &&
+            (data['default_branch'] as String).trim().isNotEmpty);
   }
 
   static List<GitHubRepo> list(Object? body) {

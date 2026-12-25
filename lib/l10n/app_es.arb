@@ -228,6 +228,7 @@
   "repoNoMatches": "No hay repositorios coincidentes",
   "enterRepoName": "Introduzca un nombre de repositorio",
   "repoUseManual": "Usar este repositorio",
+  "repoClear": "Quitar repositorio",
   "defaultBranch": "Rama predeterminada",
   "enterBranch": "Introduzca una rama",
   "save": "Guardar",

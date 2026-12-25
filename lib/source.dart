@@ -35,57 +35,14 @@ class _SourceViewState extends State<SourceView> {
   Future<List<Object>> load() => pulls ? api.pullRequests() : api.pipelines();
 
   Future<void> edit() async {
-    var repo = binding.repo, branch = binding.defaultBranch;
-    final form = GlobalKey<FormState>();
     final value = await showDialog<RepoBinding>(
         context: context,
-        builder: (c) => AlertDialog(
-                scrollable: true,
-                title: Text(provider.label),
-                content: Form(
-                    key: form,
-                    child: Column(children: [
-                      RepoPicker(
-                          worker: widget.worker,
-                          project: widget.project,
-                          github: provider == VcsProvider.github,
-                          value: repo,
-                          labelText: strings.repository,
-                          hintText: strings.ownerRepo,
-                          onChanged: (s) => repo = s.trim(),
-                          onRepo: (created) {
-                            repo = created.fullName;
-                            if (created.defaultBranch.isNotEmpty) {
-                              branch = created.defaultBranch;
-                            }
-                          },
-                          validator: (_) => RepoBinding(provider, repo).valid
-                              ? null
-                              : strings.enterRepo),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                          initialValue: branch,
-                          decoration:
-                              InputDecoration(labelText: strings.defaultBranch),
-                          onChanged: (s) => branch = s.trim(),
-                          validator: (_) =>
-                              branch.isEmpty ? strings.enterBranch : null)
-                    ])),
-                actions: [
-                  TextButton(
-                      onPressed: () => Navigator.pop(c),
-                      child: Text(strings.cancel)),
-                  FilledButton(
-                      onPressed: () {
-                        if (form.currentState!.validate()) {
-                          Navigator.pop(
-                              c,
-                              RepoBinding(provider, repo,
-                                  defaultBranch: branch));
-                        }
-                      },
-                      child: Text(strings.save))
-                ]));
+        builder: (c) => _ConnectRepoDialog(
+            worker: widget.worker,
+            project: widget.project,
+            provider: provider,
+            repo: binding.repo,
+            branch: binding.defaultBranch));
     if (mounted && value != null) widget.onBind(value);
   }
 
@@ -344,4 +301,88 @@ class _SourceViewState extends State<SourceView> {
               })
         ]
       ]);
+}
+
+class _ConnectRepoDialog extends StatefulWidget {
+  const _ConnectRepoDialog(
+      {required this.worker,
+      required this.project,
+      required this.provider,
+      required this.repo,
+      required this.branch});
+  final Worker? worker;
+  final String? project;
+  final VcsProvider provider;
+  final String repo, branch;
+
+  @override
+  State<_ConnectRepoDialog> createState() => _ConnectRepoDialogState();
+}
+
+class _ConnectRepoDialogState extends State<_ConnectRepoDialog> {
+  final form = GlobalKey<FormState>();
+  late var repo = widget.repo;
+  late var branch = widget.branch;
+  late final branchField = TextEditingController(text: widget.branch);
+
+  @override
+  void dispose() {
+    branchField.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context)!;
+    return AlertDialog(
+        scrollable: true,
+        title: Text(widget.provider.label),
+        content: Form(
+            key: form,
+            child: Column(children: [
+              RepoPicker(
+                  worker: widget.worker,
+                  project: widget.project,
+                  github: widget.provider == VcsProvider.github,
+                  value: repo,
+                  labelText: strings.repository,
+                  hintText: strings.ownerRepo,
+                  onChanged: (s) => repo = s.trim(),
+                  onRepo: (created) {
+                    repo = created.fullName;
+                    if (!created.hasDefaultBranch) return;
+                    setState(() {
+                      branch = created.defaultBranch;
+                      branchField.value = TextEditingValue(
+                          text: branch,
+                          selection:
+                              TextSelection.collapsed(offset: branch.length));
+                    });
+                  },
+                  validator: (_) => RepoBinding(widget.provider, repo).valid
+                      ? null
+                      : strings.enterRepo),
+              const SizedBox(height: 12),
+              TextFormField(
+                  controller: branchField,
+                  decoration: InputDecoration(labelText: strings.defaultBranch),
+                  onChanged: (s) => branch = s.trim(),
+                  validator: (_) => branch.isEmpty ? strings.enterBranch : null)
+            ])),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(strings.cancel)),
+          FilledButton(
+              onPressed: () {
+                if (form.currentState!.validate()) {
+                  Navigator.pop(
+                      context,
+                      RepoBinding(widget.provider, repo,
+                          defaultBranch: branch));
+                }
+              },
+              child: Text(strings.save))
+        ]);
+  }
 }

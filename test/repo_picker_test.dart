@@ -44,7 +44,13 @@ void main() {
     });
     expect(repo.owner, 'blastoinc');
     expect(repo.private, isTrue);
-    expect(repo.defaultBranch, 'main');
+    expect(repo.defaultBranch, isEmpty);
+    expect(repo.hasDefaultBranch, isFalse);
+    expect(
+        GitHubRepo.read(
+                {'full_name': 'blastoinc/core', 'default_branch': 'develop'})
+            .hasDefaultBranch,
+        isTrue);
     expect(
         GitHubRepo.list({
           'items': [
@@ -208,6 +214,62 @@ void main() {
     await t.tap(find.text('Use this repository'));
     await t.pumpAndSettle();
     expect(selected, 'blastoinc/vibe');
+  });
+
+  testWidgets('optional picker can clear a repository', (t) async {
+    var selected = 'blastoinc/vibe';
+    final api = worker((r) async => jsonBody([
+          {'full_name': 'blastoinc/vibe', 'private': true}
+        ]));
+    await pumpPicker(
+        t,
+        RepoPicker(
+            worker: api,
+            allowEmpty: true,
+            value: selected,
+            labelText: 'Repository',
+            onChanged: (value) => selected = value));
+    await t.tap(find.byKey(repoPickerFieldKey));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.byKey(repoPickerClearKey));
+    await t.tap(find.byKey(repoPickerClearKey));
+    await t.pumpAndSettle();
+    expect(selected, isEmpty);
+  });
+
+  testWidgets('source dialog shows the selected default branch', (t) async {
+    RepoBinding? saved;
+    final api = worker((r) async {
+      if (r.url.path.contains('/github/repos')) {
+        return jsonBody([
+          {
+            'full_name': 'blastoinc/core',
+            'private': false,
+            'default_branch': 'develop'
+          }
+        ]);
+      }
+      return jsonBody({'pipelines': [], 'pulls': []});
+    });
+    await pumpPicker(
+        t,
+        SourceView(
+            worker: api,
+            project: 'p1',
+            binding: const RepoBinding(VcsProvider.github, 'blastoinc/vibe',
+                defaultBranch: 'main'),
+            onBind: (binding) => saved = binding));
+    await t.tap(find.text('blastoinc/vibe'));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(repoPickerFieldKey));
+    await t.pumpAndSettle();
+    await t.tap(find.text('blastoinc/core'));
+    await t.pumpAndSettle();
+    expect(find.widgetWithText(TextFormField, 'develop'), findsOneWidget);
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    expect(saved?.repo, 'blastoinc/core');
+    expect(saved?.defaultBranch, 'develop');
   });
 
   testWidgets('Spanish picker copy and source dialog use the picker',

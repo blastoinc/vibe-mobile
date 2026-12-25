@@ -384,6 +384,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                   RepoPicker(
                       worker: api,
                       project: parent.id,
+                      allowEmpty: true,
                       value: repo,
                       labelText: strings.scheduleRepo,
                       hintText: strings.ownerRepo,

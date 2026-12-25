@@ -228,6 +228,7 @@
   "repoNoMatches": "No matching repositories",
   "enterRepoName": "Enter a repository name",
   "repoUseManual": "Use this repository",
+  "repoClear": "Clear repository",
   "defaultBranch": "Default branch",
   "enterBranch": "Enter a branch",
   "save": "Save",

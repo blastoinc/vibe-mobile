@@ -177,6 +177,7 @@ class _ScheduleEditorState extends State<ScheduleEditor> {
                     RepoPicker(
                         worker: widget.api,
                         project: widget.project.id,
+                        allowEmpty: true,
                         value: repo,
                         labelText: strings.scheduleRepo,
                         hintText: strings.ownerRepo,
