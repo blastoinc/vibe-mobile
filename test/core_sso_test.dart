@@ -370,6 +370,7 @@ void main() {
     expect(request.url.origin, vibe);
     expect(request.url.path, '/api/coding/github/repos');
     expect(request.headers['Authorization'], 'Bearer legacy');
+    expect(request.url.queryParameters['project'], 'root');
   });
 
   test('sign-out reports what the server confirmed', () async {

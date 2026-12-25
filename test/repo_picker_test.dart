@@ -27,7 +27,7 @@ const listed = [
     'owner': 'blastoinc',
     'private': false,
     'html_url': 'https://github.com/blastoinc/core',
-    'default_branch': 'main'
+    'default_branch': 'master'
   }
 ];
 
@@ -238,8 +238,46 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('blastoinc/core'));
     await t.pumpAndSettle();
+    expect(
+        t
+            .widget<TextFormField>(find.descendant(
+                of: find.byType(AlertDialog),
+                matching: find.byType(TextFormField)))
+            .controller!
+            .text,
+        'master');
     await t.tap(find.text('Save'));
     await t.pumpAndSettle();
     expect(bound!.repo, 'blastoinc/core');
+    expect(bound!.defaultBranch, 'master');
+  });
+
+  testWidgets('Bitbucket bindings keep manual repository entry', (t) async {
+    final api = worker((r) async {
+      if (r.url.path.endsWith('/github/repos')) return jsonResponse(listed);
+      return jsonResponse({'pipelines': [], 'pulls': []});
+    });
+    await t.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+            body: SourceView(
+                worker: api,
+                project: 'root',
+                binding:
+                    const RepoBinding(VcsProvider.bitbucket, 'blastoinc/vibe'),
+                onBind: (_) {}))));
+    await t.pumpAndSettle();
+    await t.tap(find.text('blastoinc/vibe'));
+    await t.pumpAndSettle();
+    expect(
+        find.descendant(
+            of: find.byType(AlertDialog), matching: find.byType(TextFormField)),
+        findsNWidgets(2));
+    expect(
+        find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.byIcon(Icons.arrow_drop_down)),
+        findsNothing);
   });
 }

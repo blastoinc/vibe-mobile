@@ -101,7 +101,7 @@
     },
     {
       "id": "searchable-repo-picker",
-      "rule": "Repository and source-control inputs use a searchable picker. List GitHub repositories with GET /api/coding/github/repos and fall back to GET /api/github/repos. Create a repository with POST /api/coding/github/repos using name, optional org and description, private true and auto_init true, then select the returned full_name. Show private or public status. Keep manual owner/repo entry in Demo, offline, or when GitHub is not connected.",
+      "rule": "Repository and source-control inputs use a searchable picker. List GitHub repositories with GET /api/coding/github/repos and fall back to GET /api/github/repos. Create a repository with POST /api/coding/github/repos using name, optional org and description, private true and auto_init true, then select the returned full_name. Show private or public status. Keep manual owner/repo entry in Demo, offline, when GitHub is not connected, or when the binding is Bitbucket or Origin.",
       "severity": "must"
     },
     {
