@@ -355,6 +355,23 @@ void main() {
     expect(provider.logoutUrl(), isNull);
   });
 
+  test('repository listing sends the workspace bearer and stays on origin',
+      () async {
+    late http.Request request;
+    final worker = Worker(
+      vibe,
+      token: 'legacy',
+      client: MockClient((r) async {
+        request = r;
+        return http.Response('[]', 200);
+      }),
+    );
+    expect(await worker.githubRepos(project: 'root'), isEmpty);
+    expect(request.url.origin, vibe);
+    expect(request.url.path, '/api/coding/github/repos');
+    expect(request.headers['Authorization'], 'Bearer legacy');
+  });
+
   test('sign-out reports what the server confirmed', () async {
     Worker worker(int status) => Worker(
           vibe,

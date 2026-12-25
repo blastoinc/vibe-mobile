@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'domain.dart';
 import 'core/i18n/date_time_format.dart';
 import 'l10n/app_localizations.dart';
+import 'repo_picker.dart';
 import 'server.dart';
 import 'theme.dart';
 import 'vcs.dart';
@@ -11,10 +12,12 @@ class SourceView extends StatefulWidget {
       {super.key,
       required this.worker,
       required this.binding,
-      required this.onBind});
+      required this.onBind,
+      this.project});
   final Worker? worker;
   final RepoBinding? binding;
   final ValueChanged<RepoBinding> onBind;
+  final String? project;
   @override
   State<SourceView> createState() => _SourceViewState();
 }
@@ -42,12 +45,19 @@ class _SourceViewState extends State<SourceView> {
                 content: Form(
                     key: form,
                     child: Column(children: [
-                      TextFormField(
+                      RepoPicker(
+                          worker: widget.worker,
+                          project: widget.project,
                           initialValue: repo,
-                          decoration: InputDecoration(
-                              labelText: strings.repository,
-                              hintText: strings.ownerRepo),
+                          labelText: strings.repository,
+                          hintText: strings.ownerRepo,
                           onChanged: (s) => repo = s.trim(),
+                          onRepo: (item) {
+                            repo = item.fullName;
+                            if (item.defaultBranch.isNotEmpty) {
+                              branch = item.defaultBranch;
+                            }
+                          },
                           validator: (_) => RepoBinding(provider, repo).valid
                               ? null
                               : strings.enterRepo),
