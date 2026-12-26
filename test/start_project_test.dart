@@ -95,13 +95,18 @@ void main() {
   Iterable<http.Request> posts(String path) => calls.where(
       (r) => r.method == 'POST' && r.url.path == '/api/coding/$path');
 
-  Future<void> launch(WidgetTester t) async {
+  Future<void> launch(WidgetTester t,
+      {Project? project, Map<String, String> homes = const {}}) async {
     t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         SystemChannels.platform, (_) async => null);
     addTearDown(() => t.binding.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, null));
     SharedPreferences.setMockInitialValues(
-        {'active': origin, 'tree:$origin': jsonEncode(Project('root', ''))});
+        {
+      'active': origin,
+      'tree:$origin': jsonEncode(project ?? Project('root', '')),
+      'coding-projects:$origin': jsonEncode(homes)
+    });
     box = Inbox(await SharedPreferences.getInstance(), FakePush());
     await t.pumpWidget(VibeApp(box, () async => null,
         browse: (url) async {
@@ -319,5 +324,55 @@ void main() {
     await tap(t, find.text('Cancel'));
     expect(find.text('Where to keep it'), findsOneWidget);
     expect(posts('projects/start'), isEmpty);
+  });
+
+  testWidgets('a repeated send keeps its ID, and a session goes on in newer work',
+      (t) async {
+    answers['tasks/submit'] = [
+      http.Response('', 502),
+      answer({'code': 'conflict'}, 409)
+    ];
+    await launch(t,
+        project: Project('root', '',
+            binding: const RepoBinding(VcsProvider.github, 'casey/shop')));
+    await t.enterText(find.byType(TextField), words);
+    await tap(t, find.byTooltip('Send'));
+    expect(find.textContaining('Request failed'), findsOneWidget);
+    await tap(t, find.byTooltip('Send'));
+    final ids = [
+      for (final call in posts('tasks/submit')) jsonDecode(call.body)['id']
+    ];
+    expect(ids, hasLength(2));
+    expect(ids.toSet(), hasLength(1));
+
+    // Reopening earlier work leads to the work that continues it.
+    answers['jobs/old'] = [
+      answer({'task_id': 'old', 'status': 'completed', 'chat_next': 'job-1'})
+    ];
+    await t.pumpWidget(const SizedBox());
+    await launch(t,
+        homes: {'old': 'shop'},
+        project: Project('root', '', subprojects: [Project('old', 'A shop')]));
+    await openSessions(t);
+    await tap(t, find.text('A shop'));
+    expect(find.textContaining('Which color?'), findsOneWidget);
+  });
+
+  testWidgets('a server without the new routes keeps the chat', (t) async {
+    answers.remove('projects/start');
+    answers['state'] = [
+      answer({
+        'jobs': [
+          {'task_id': 'old', 'title': 'A shop', 'status': 'review'}
+        ]
+      })
+    ];
+    await launch(t);
+    await openSessions(t);
+    await tap(t, find.text('A shop'));
+    await t.enterText(find.byType(TextField), 'Hello');
+    await tap(t, find.byTooltip('Send'));
+    expect(calls.where((r) => r.url.path == '/api/chat'), hasLength(1));
+    expect(calls.where((r) => r.url.path.contains('/jobs/old/')), isEmpty);
   });
 }

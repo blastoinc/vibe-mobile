@@ -522,6 +522,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   WorkView? work;
   Timer? watch;
 
+  /// The IDs of new work whose arrival the server has not confirmed.
+  final unconfirmed = <String, String>{};
+
   String active = 'root';
   String projectName(Project p) =>
       p.id == root.id && (p.name.isEmpty || p.name == 'My project')
@@ -575,7 +578,13 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
 
   Future<StartOptions?> loadStart() async {
     final options = await api?.startOptions();
-    if (options != null && mounted) setState(() => starting = options);
+    if (options == null || !mounted) return options;
+    final first = starting == null;
+    setState(() => starting = options);
+    // The session on screen may have opened before this was known.
+    if (first && work == null && homes.containsKey(active)) {
+      unawaited(openJob(active));
+    }
     return options;
   }
 
@@ -855,13 +864,13 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     if (worker == null) return;
     final details = await worker.codingJobDetails(home(id), id);
     if (!mounted || api != worker) return;
-    if (id == active && homes.containsKey(id)) {
+    // An older server keeps the chat view, because it takes no words for a job.
+    if (id == active && homes.containsKey(id) && starting != null) {
       final view = WorkView.tryRead(details);
       if (view != null) {
-        // A queued message became the next work of this session, so follow it.
-        final moved = work?.id == id && work!.next.isEmpty;
         setState(() => work = view);
-        if (moved && view.next.isNotEmpty) return followWork(view.next);
+        // The session goes on in newer work, which also shows what came before.
+        if (view.next.isNotEmpty) return followWork(view.next);
       }
       watch?.cancel();
       // A read that failed is tried again too.
@@ -915,6 +924,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   Future<bool> sendWork(Worker worker, String text) async {
     final id = active;
     if (homes.containsKey(id)) {
+      if ((starting ?? await loadStart()) == null) return false;
       if (work == null) await openJob(id);
       final now = work;
       if (now == null || now.id != id) throw const HttpException('No answer');
@@ -935,8 +945,13 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       return true;
     }
     if (binding.provider != VcsProvider.github) return false;
-    final job = await worker
-        .submitWork(Worker.codingProject, binding.repo, text, id: newId());
+    // The same words keep their ID until the server has them, so a repeated
+    // send cannot ask for the same work twice.
+    final key = '$id\n${binding.repo}\n$text';
+    final job = await worker.submitWork(
+        Worker.codingProject, binding.repo, text,
+        id: unconfirmed[key] ??= newId());
+    unconfirmed.remove(key);
     if (!mounted) return true;
     final rest = active == id ? typedSince(text) : '';
     showWork(job, Worker.codingProject, sessionTitle(text), binding.repo);
