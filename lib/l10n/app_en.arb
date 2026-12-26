@@ -15,8 +15,6 @@
   "billingTitle": "License suspended",
   "billingBody": "Renew your license or contact your administrator to restore access.",
   "billingRenew": "Renew license",
-  "projectSharing": "Project sharing",
-  "activity": "Activity",
   "schedules": "Schedules",
   "scheduleDailyAt": "Daily at {time} ({zone})",
   "@scheduleDailyAt": {
@@ -135,14 +133,9 @@
   "scheduleTaskKind": "Task type",
   "scheduleResearch": "Research",
   "schedulePlan": "Plan",
-  "projectContext": "Context",
   "forgotPassword": "Forgot password",
   "resetPassword": "Reset password",
   "verifyEmail": "Verify email",
-  "sharedWithMe": "Shared with me",
-  "ideaGenerator": "Vibe Idea Generator",
-  "planningWorksheets": "Planning worksheets",
-  "learnedContext": "System-wide learned context",
   "appName": "Blasto Vibe",
   "urlLabel": "Cloudflare URL",
   "urlHint": "https://vibe.blasto.dev",
@@ -174,29 +167,15 @@
   "sixDigits": "Enter six digits",
   "back": "Back",
   "emailPreferencesTitle": "Email notification preferences",
-  "emailAdminTitle": "Cloudflare Email · Admin",
   "guidedSetup": "Guided setup",
   "switchServer": "Switch server",
   "offline": "Demo / Offline",
-  "newProject": "New sub-project",
   "name": "Name",
   "cancel": "Cancel",
   "create": "Create",
-  "deletePrompt": "Delete {project}?",
-  "@deletePrompt": {
-    "placeholders": {
-      "project": {
-        "type": "String"
-      }
-    }
-  },
-  "deleteWarning": "Includes nested projects and local asset references.",
   "delete": "Delete",
   "myProject": "My project",
-  "addAsset": "Add asset",
   "remove": "Remove",
-  "markRead": "Mark all read",
-  "noNotifications": "No notifications",
   "appearance": "Appearance",
   "pushNotifications": "Push notifications",
   "automatic": "auto",
@@ -216,11 +195,9 @@
   "notifications": "Notifications",
   "settings": "Settings",
   "demo": "Demo",
-  "inbox": "Inbox",
   "repository": "Repository",
   "ownerRepo": "owner/repo",
   "enterRepo": "Enter owner/repo",
-  "repoOptional": "Repository (optional)",
   "searchRepos": "Search repositories",
   "createRepo": "Create new repository",
   "repoPrivate": "Private",
@@ -381,50 +358,10 @@
       }
     }
   },
-  "blastoService": "Blasto {service}",
-  "@blastoService": {
-    "placeholders": {
-      "service": {
-        "type": "String"
-      }
-    }
-  },
-  "allCategories": "All categories",
-  "content": "Content",
-  "autoLearn": "Auto-learn",
-  "syncNow": "Sync now",
-  "addContext": "Add context",
-  "searchContext": "Search context",
-  "includeForgotten": "Include forgotten",
   "retry": "Retry",
-  "noMatchingContext": "No matching context",
   "edit": "Edit",
-  "forget": "Forget",
   "restore": "Restore",
-  "refinementFeedback": "Refinement feedback",
-  "refine": "Refine",
-  "createVibeProject": "Create Vibe project",
   "continueAction": "Continue",
-  "generateIdeas": "Generate ideas",
-  "noSharedProjects": "No projects shared with you yet.",
-  "projectOwner": "Owner · {userId}",
-  "@projectOwner": {
-    "placeholders": {
-      "userId": {
-        "type": "String"
-      }
-    }
-  },
-  "emailOrUserId": "Email or user ID",
-  "addCollaborator": "Add collaborator",
-  "noCollaborators": "No collaborators yet.",
-  "removeShare": "Remove share",
-  "markActivity": "Mark activity",
-  "optionalLabel": "Label (optional)",
-  "mark": "Mark",
-  "activityUpdate": "Activity update",
-  "markedOnly": "Marked only",
-  "postUpdate": "Post update",
   "offlinePreview": "Offline preview",
   "chooseOption": "Choose an option",
   "clearSelection": "Clear selection",
@@ -433,38 +370,26 @@
   "dismissWalkthrough": "Dismiss walkthrough",
   "reopenWalkthrough": "Turn off to reopen the steps.",
   "securityEmailsAlwaysEnabled": "Security alerts and password resets are always enabled.",
-  "addContextNote": "Add context note",
-  "summary": "Summary",
-  "addNote": "Add note",
-  "noteSyncFailed": "Could not sync note. Refresh before retrying.",
-  "serverProject": "Server project",
-  "linkedBotConversations": "Linked Bot Conversations",
-  "noLinkedConversations": "No linked conversations",
-  "syncedContextTimeline": "Synced Context Timeline",
-  "noContextYet": "No context yet",
-  "remoteConfigNotice": "Remote server configuration only. Use server environment variable names, never secret values. No cloud credentials are stored on this device.",
-  "testServerConfig": "Test Server Config",
-  "specPresent": "BlastoSpec",
-  "blastoSpecPresent": "Blasto + BlastoSpec",
-  "specMissing": "Missing .blastospec",
-  "blastoSpecMissing": "Blasto · Missing .blastospec",
   "generateSpec": "Generate .blastospec",
   "checkSpec": "Check BlastoSpec coverage",
   "generateSpecPrompt": "Generate spec/service.blastospec v5 for {repo} from its routes, capabilities and business rules. Keep the current stack.",
-  "@generateSpecPrompt": {"placeholders": {"repo": {"type": "String"}}},
+  "@generateSpecPrompt": {
+    "placeholders": {
+      "repo": {
+        "type": "String"
+      }
+    }
+  },
   "checkSpecPrompt": "Check BlastoSpec coverage in {repo} and report missing routes and business rules.",
-  "@checkSpecPrompt": {"placeholders": {"repo": {"type": "String"}}},
-  "starterBlasto": "Start with Blasto + BlastoSpec",
-  "starterGuardrail": "Add BlastoSpec guardrail",
-  "copyBlastoSpec": "Copy .blastospec",
-  "copiedBlastoSpec": "BlastoSpec copied",
-  "specExisting": "Existing repository",
-  "specProjectName": "Project name",
+  "@checkSpecPrompt": {
+    "placeholders": {
+      "repo": {
+        "type": "String"
+      }
+    }
+  },
   "specExample": "Blasto + BlastoSpec example",
   "specExampleRule": "An order needs at least one item. Record the rule in .blastospec and test both cases in .blasto.",
-  "newWorksheet": "New worksheet",
-  "copyMarkdown": "Copy Markdown",
-  "jumpToSection": "Jump to section",
   "carActive": "Voice & Car Mode is active.",
   "carStatus": "Check project status",
   "carCapture": "Capture new app idea",

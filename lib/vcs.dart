@@ -3,8 +3,6 @@ import 'l10n/app_localizations.dart';
 import 'l10n/app_localizations_en.dart';
 import 'server.dart';
 
-enum MergeMethod { merge, squash, rebase }
-
 enum ReviewAction {
   comment,
   approve,
@@ -141,13 +139,13 @@ class VcsClient {
         data: {'action': action.name, 'body': body});
   }
 
-  Future<void> merge(PullRequest pull, MergeMethod method) async {
+  Future<void> merge(PullRequest pull) async {
     if (!pull.ready) throw StateError('Pull request is not ready');
     if (worker == null) {
       _pulls.firstWhere((p) => p['number'] == pull.number)['status'] = 'merged';
       return;
     }
     await worker!.request('$path/pulls/${pull.number}/merge',
-        data: {'method': method.name});
+        data: {'method': 'squash'});
   }
 }
