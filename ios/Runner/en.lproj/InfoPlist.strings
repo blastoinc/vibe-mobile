@@ -1,3 +1,6 @@
 "NSMicrophoneUsageDescription" = "Send microphone audio during a voice conversation.";
+"NSPhotoLibraryUsageDescription" = "Attach photos and files from your photo library to a session.";
+"NSCameraUsageDescription" = "Take a photo to attach to a session.";
+"NSLocationWhenInUseUsageDescription" = "Use location when you attach photos or files that include location information.";
 "NSSpeechRecognitionUsageDescription" = "Recognize spoken commands and app ideas.";
 "NSSiriUsageDescription" = "Ask Siri about projects and capture ideas in Blasto Vibe.";

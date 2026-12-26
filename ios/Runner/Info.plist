@@ -11,6 +11,12 @@
 	</array>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Send microphone audio during a voice conversation.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Attach photos and files from your photo library to a session.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Take a photo to attach to a session.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Use location when you attach photos or files that include location information.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

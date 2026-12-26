@@ -3,7 +3,7 @@
   "kind": "service",
   "service": "vibe-app",
   "repo": "blastoinc/vibe-mobile",
-  "revision": 14,
+  "revision": 15,
   "spec": "Blasto v5",
   "owner": "Blasto Inc",
   "repository": "blastoinc/vibe-mobile",
@@ -182,7 +182,7 @@
     },
     {
       "id": "store-release-signing",
-      "rule": "Customer iOS builds omit CarPlay scene and capability declarations until Apple grants a CarPlay entitlement. Phone, Siri and Android Auto stay available. Restoring CarPlay requires the granted entitlement, a CarPlay scene and a CarPlay scene delegate. Codemagic ios-testflight signs bundle identifier dev.blasto.vibeApp with App Store distribution through App Store Connect integration blasto_asc and publishes to TestFlight Internal Testers. Android applicationId is dev.blasto.vibe_app. Release signing uses android/key.properties or CM_KEYSTORE_PATH, CM_KEYSTORE_PASSWORD, CM_KEY_ALIAS and CM_KEY_PASSWORD when present, and falls back to debug signing for local and CI tests. Codemagic android-release builds a signed AAB and APK with keystore blasto_upload_keystore and publishes to the Google Play internal track when GCLOUD_SERVICE_ACCOUNT_CREDENTIALS is set.",
+      "rule": "Customer iOS builds omit CarPlay scene and capability declarations until Apple grants a CarPlay entitlement. Phone, Siri and Android Auto stay available. Restoring CarPlay requires the granted entitlement, a CarPlay scene and a CarPlay scene delegate. iOS Info.plist includes usage descriptions for photo library, camera and location when in use. Codemagic ios-testflight signs bundle identifier dev.blasto.vibeApp with App Store distribution through App Store Connect integration blasto_asc and submits the build to TestFlight without assigning internal tester groups. Android applicationId is dev.blasto.vibe_app. Release signing uses android/key.properties or CM_KEYSTORE_PATH, CM_KEYSTORE_PASSWORD, CM_KEY_ALIAS and CM_KEY_PASSWORD when present, and falls back to debug signing for local and CI tests. Codemagic android-release builds a signed AAB and APK with keystore blasto_upload_keystore and publishes to the Google Play internal track when GCLOUD_SERVICE_ACCOUNT_CREDENTIALS is set. An empty credentials value skips publishing and still keeps the signed artifacts.",
       "severity": "must"
     }
   ],
