@@ -24,6 +24,7 @@ class SessionList extends StatelessWidget {
       required this.settings,
       required this.archived,
       required this.onNew,
+      this.onProject,
       required this.onSelect,
       required this.onDelete,
       required this.onArchive,
@@ -35,6 +36,9 @@ class SessionList extends StatelessWidget {
   final String? active;
   final bool demo, settings, archived;
   final VoidCallback onNew, onSettings, onArchived;
+
+  /// Starts a new project. Null where the server cannot set one up.
+  final VoidCallback? onProject;
   final ValueChanged<String> onSelect, onDelete, onArchive, onRestore;
 
   @override
@@ -111,6 +115,9 @@ class SessionList extends StatelessWidget {
                           child: SwitcherMark(switcher))),
                   row(strings.newSession,
                       icon: Icons.add, color: tokens.accent, onTap: onNew),
+                  if (onProject != null)
+                    row(strings.newProject,
+                        icon: Icons.auto_awesome_outlined, onTap: onProject!),
                   row(strings.archived,
                       icon: Icons.archive_outlined,
                       selected: archived,

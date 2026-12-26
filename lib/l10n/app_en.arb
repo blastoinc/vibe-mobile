@@ -514,5 +514,73 @@
   "working": "Working",
   "model": "Model",
   "messageVibe": "Message Vibe",
-  "replyVibe": "Reply to Vibe"
+  "replyVibe": "Reply to Vibe",
+  "newProject": "New project",
+  "startQuestion": "What do you want to make?",
+  "startWelcome": "Say it in your own words. Vibe sets up the project and starts on the first version.",
+  "startExample": "A booking page for my dog grooming business, where people pick a day and leave their phone number",
+  "startHint": "Use your own words. You can change anything later.",
+  "startWhere": "Where to keep it",
+  "startAboutGithub": "A free service that keeps your project and every earlier version of it safe. You need an account there.",
+  "startConnect": "Connect {service}",
+  "@startConnect": {
+    "placeholders": {
+      "service": {
+        "type": "String"
+      }
+    }
+  },
+  "startOtherAccount": "Use another account",
+  "startConnected": "Connected as {name}",
+  "@startConnected": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "startOneAccount": "All your projects use the same GitHub account. If you connect another one, they use that one from then on.",
+  "startOptions": "More options",
+  "startName": "Name (optional)",
+  "startNameHint": "Vibe picks one from your words",
+  "startPrivate": "Only you and the people you invite can see it.",
+  "startOrg": "GitHub organization (optional)",
+  "startExisting": "Use a repository you already have (optional)",
+  "startSettingUp": "Setting up your project",
+  "startFirstVersion": "Asking for the first version",
+  "startNameTaken": "GitHub already has a project with that name in this account. Choose another name under More options.",
+  "startOrgBlocked": "That GitHub organization does not let Blasto in yet. Ask its owner to approve Blasto, or use your own account.",
+  "startSignInEnded": "GitHub is not connected. Connect it again to go on.",
+  "startBlocked": "The safety check stopped this. Describe it in another way and try again.",
+  "startInvalid": "Vibe could not use these details. Check what you typed under More options.",
+  "startLost": "The connection was lost. Press Start again and Vibe continues where it stopped.",
+  "githubTitle": "Connect GitHub",
+  "githubAbout": "GitHub is a free service that keeps your project and every earlier version of it safe. You sign in on GitHub's own page, so Blasto never sees your password.",
+  "githubSignup": "No GitHub account yet? Create a free one first",
+  "githubCode": "Your code",
+  "githubStepCopy": "This is your code:",
+  "githubStepOpen": "Open GitHub, sign in, paste the code and allow access.",
+  "githubStepWait": "Come back here. The app goes on by itself.",
+  "githubOpen": "Copy the code and open GitHub",
+  "githubOpenFailed": "GitHub did not open. In your browser, go to github.com/login/device and type the code.",
+  "githubAgain": "Get a new code",
+  "githubStarting": "Getting your code…",
+  "githubWaiting": "Waiting for you to finish on GitHub…",
+  "githubDeclined": "GitHub says that you did not allow access. Nothing was changed.",
+  "githubExpired": "This code has ended. Get a new one to go on.",
+  "githubLost": "Blasto cannot be reached right now. Check your connection.",
+  "githubUnavailable": "Signing in to GitHub is not set up here yet. Ask the person who runs Blasto for you to set it up.",
+  "githubBusy": "GitHub is not answering right now. Try again in a minute.",
+  "githubForbidden": "Your account cannot do this. Ask the person who runs Blasto for you.",
+  "githubAccess": "GitHub will say that Blasto can see and change your repositories. A repository is the folder of one project. Blasto needs this to make your project and save its changes. You can take it back on GitHub at any time.",
+  "workWaiting": "Waiting for its turn. Work starts when a computer is free.",
+  "workRunning": "Vibe is working on it",
+  "workAsks": "Vibe needs your answer to go on.",
+  "workPaused": "Paused. Nothing changes until it goes on.",
+  "workStopped": "Stopped. Write a message to go on.",
+  "workBlocked": "Vibe got stuck. Write what to do next.",
+  "workReady": "This is ready for you to look at. Write a message to change something.",
+  "workMerged": "These changes are now part of your project.",
+  "workClosed": "These changes were not used. Your project stays as it was.",
+  "workSeeChanges": "See the changes on GitHub"
 }

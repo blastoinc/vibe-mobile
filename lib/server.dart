@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'core_sso.dart';
 import 'domain.dart';
 import 'schedule.dart';
+import 'start.dart';
 
 const invalidHostMessage = 'Enter a valid HTTPS host, such as blasto.yourdomain.com';
 String normalize(String input) {
@@ -158,16 +159,131 @@ class Worker {
   }
 
   Future<CodingJob?> codingJob(String project, String id) async {
+    final job = await codingJobDetails(project, id);
+    return job == null ? null : CodingJob.read(job);
+  }
+
+  /// Everything about one job. Null means that it cannot be read now.
+  Future<Json?> codingJobDetails(String project, String id) async {
     try {
       final data = await request(
           '/coding/jobs/${Uri.encodeComponent(id)}?${_codingQuery(project)}',
           allowMissing: true);
       final job = data['job'] is Json ? data['job'] as Json : data;
-      final parsed = CodingJob.read(job);
-      return parsed.id.isEmpty ? null : parsed;
+      return CodingJob.read(job).id.isEmpty ? null : job;
     } catch (_) {
       return null;
     }
+  }
+
+  /// The projects in Blasto Core, always with the default one.
+  Future<List<String>> codingProjects() async {
+    try {
+      final data = await request('/coding/projects', allowMissing: true);
+      final rows = data['projects'];
+      return {
+        codingProject,
+        if (rows is List)
+          for (final row in rows.whereType<Json>())
+            if (row['id'] is String && row['id'] != '') row['id'] as String
+      }.toList();
+    } catch (_) {
+      return const [codingProject];
+    }
+  }
+
+  /// Null means that this server has no guided start, or cannot be reached now.
+  Future<StartOptions?> startOptions() async {
+    try {
+      return StartOptions.tryRead(
+          await request('/coding/projects/start', allowMissing: true));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The same [attempt] continues the same start and makes nothing twice.
+  Future<StartedProject> startProject(
+          {required String attempt,
+          required String idea,
+          String name = '',
+          String org = '',
+          String repo = '',
+          bool private = true}) async =>
+      StartedProject.read(await request('/coding/projects/start', data: {
+        'attempt': attempt,
+        'idea': idea,
+        'private': private,
+        if (name.trim().isNotEmpty) 'name': name.trim(),
+        if (org.trim().isNotEmpty) 'org': org.trim(),
+        if (repo.trim().isNotEmpty) 'repo': repo.trim(),
+      }));
+
+  /// Asks Blasto Core for new work and answers with its ID. Core keeps one job
+  /// for each ID, so a refused second copy means that the first one arrived.
+  Future<String> submitWork(String project, String repo, String text,
+      {required String id}) async {
+    try {
+      final result = await request(
+          '/coding/tasks/submit?${_codingQuery(project)}',
+          data: {
+            'id': id,
+            'spec': text,
+            'kind': 'code',
+            'work_type': 'auto',
+            'repo': repo
+          });
+      final ids = result['task_ids'];
+      return ids is List && ids.isNotEmpty && ids.first is String
+          ? ids.first as String
+          : id;
+    } on WorkerError catch (error) {
+      if (error.code != 'conflict') rethrow;
+      return id;
+    }
+  }
+
+  /// Sends words to work that is there. An open question gets them as its
+  /// answer, waiting work as an addition, held work goes on with them, and
+  /// other work reads them next. Answers with the work that has them, which
+  /// is new when the earlier one was finished.
+  Future<String> sendToWork(
+      String project, String id, String status, String text) async {
+    final (action, data) = switch (status) {
+      'needs_human' => ('answer', {'answer': text}),
+      'waiting' => ('append', {'text': text}),
+      'paused' || 'stopped' || 'blocked' => (
+          'messages',
+          {'text': text, 'mode': 'steer'}
+        ),
+      _ => ('messages', {'text': text, 'mode': 'queue'})
+    };
+    final result = await request(
+        '/coding/jobs/${Uri.encodeComponent(id)}/$action?${_codingQuery(project)}',
+        data: data);
+    final next = result['task_id'];
+    return next is String && next.isNotEmpty ? next : id;
+  }
+
+  Future<GithubCode> githubCode() async => GithubCode.read(await request(
+      '/coding/connections/device/github?${_codingQuery(codingProject)}',
+      data: {}));
+
+  /// Whether the person finished on GitHub: pending, connected, declined or expired.
+  Future<({String status, GithubAccount? account})> githubConnected() async {
+    final data = await request(
+        '/coding/connections/device/github/poll?${_codingQuery(codingProject)}',
+        data: {});
+    final account = GithubAccount.tryRead(data['account']);
+    final status = data['status'];
+    return (
+      status: status == 'connected' && account == null
+          ? 'expired'
+          : status is String
+              ? status
+              : 'expired',
+      account: account
+    );
   }
 
   Future<Json> archiveCodingJob(String project, String id) => request(
@@ -312,18 +428,17 @@ class Worker {
       }
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      if (response.statusCode == 402) {
-        Object? body;
-        try {
-          body = jsonDecode(utf8.decode(response.bodyBytes));
-        } on FormatException {
-          // Preserve the HTTP error for non-JSON responses.
-        }
-        if (body is Json && body['code'] == 'LICENSE_SUSPENDED') {
-          onSuspended?.call(body);
-        }
+      Object? body;
+      try {
+        body = jsonDecode(utf8.decode(response.bodyBytes));
+      } on FormatException {
+        // Preserve the HTTP error for non-JSON responses.
       }
-      throw WorkerError(response.statusCode);
+      final code = body is Json ? body['code'] : null;
+      if (response.statusCode == 402 && code == 'LICENSE_SUSPENDED') {
+        onSuspended?.call(body as Json);
+      }
+      throw WorkerError(response.statusCode, code: code is String ? code : '');
     }
     if (response.bodyBytes.isEmpty) return <String, dynamic>{};
     final body = jsonDecode(utf8.decode(response.bodyBytes));
@@ -338,8 +453,12 @@ class Worker {
 }
 
 class WorkerError extends HttpException {
-  WorkerError(this.status) : super('Worker returned $status');
+  WorkerError(this.status, {this.code = ''})
+      : super('Worker returned $status');
   final int status;
+
+  /// What went wrong, as the server names it. Empty when it does not say.
+  final String code;
 }
 
 extension SetupEmailApi on Worker {

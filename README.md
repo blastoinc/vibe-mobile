@@ -23,6 +23,12 @@ Appearance uses `theme_preference`: System (default, follows the device), Light 
 
 Open **Settings → More → Voice & Car Mode** to try spoken commands in English or Spanish. Voice input uses the device speech service even in Demo. See [CarPlay, Siri and Android Auto setup](docs/CAR_VOICE.md).
 
+## Start a project
+
+**New project** asks one question: "What do you want to make?". An empty session takes you there with the words you typed. The app connects GitHub with a short code that you type on GitHub's own page. The Vibe server then names the project, creates a private repository for it and starts on the first version. If the connection breaks, press **Start** again and it continues without a second copy. Name, organization, visibility and an existing repository are under **More options**.
+
+The session shows what you asked, what came back, what happens now and any question for you. What you type goes to that work. This needs a Vibe server with `GET /api/coding/projects/start` and Blasto Core with GitHub sign-in by code. Without them the app offers no guided start and works as before.
+
 ## Source control
 
 Tap the repository in the composer. Select GitHub, Bitbucket or Origin (Cursor/Grok) and set the repository (such as `blastoinc/core`, `blastoinc/vibe` or `blastoinc/bots`) and default branch separately for each session. When GitHub is connected, search the repository list or create a new private repository. If GitHub is not connected, enter owner/repo manually. Re-run pipelines, read comments and submit reviews. Only open, conflict-free, mergeable PRs with passing checks allow merge. Every merge requires confirmation of the target and always squashes. Demo actions are simulated while the view is open.

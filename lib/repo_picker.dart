@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'domain.dart';
+import 'github_connect.dart';
 import 'l10n/app_localizations.dart';
 import 'server.dart';
 import 'theme.dart';
@@ -16,7 +17,8 @@ class RepoPicker extends FormField<String> {
       super.validator,
       ValueChanged<String>? onChanged,
       ValueChanged<GithubRepo>? onRepo,
-      bool github = true})
+      bool github = true,
+      bool connects = true})
       : super(
             builder: (state) => _RepoPickerBody(
                 state: state,
@@ -26,7 +28,8 @@ class RepoPicker extends FormField<String> {
                 hintText: hintText,
                 onChanged: onChanged,
                 onRepo: onRepo,
-                github: github));
+                github: github,
+                connects: connects));
 }
 
 class _RepoPickerBody extends StatefulWidget {
@@ -38,13 +41,17 @@ class _RepoPickerBody extends StatefulWidget {
       required this.hintText,
       required this.onChanged,
       required this.onRepo,
-      required this.github});
+      required this.github,
+      required this.connects});
   final FormFieldState<String> state;
   final Worker? worker;
   final String? project, labelText, hintText;
   final ValueChanged<String>? onChanged;
   final ValueChanged<GithubRepo>? onRepo;
   final bool github;
+
+  /// Offers to connect GitHub where its repositories cannot be listed.
+  final bool connects;
 
   @override
   State<_RepoPickerBody> createState() => _RepoPickerBodyState();
@@ -101,6 +108,10 @@ class _RepoPickerBodyState extends State<_RepoPickerBody> {
     });
   }
 
+  Future<void> connect(Worker worker) async {
+    if (await connectGithub(context, worker) != null && mounted) await load();
+  }
+
   void select(String repo, [GithubRepo? item]) {
     widget.state.didChange(repo);
     widget.onChanged?.call(repo);
@@ -132,11 +143,25 @@ class _RepoPickerBodyState extends State<_RepoPickerBody> {
           child: const LinearProgressIndicator());
     }
     if (manual || repos == null) {
-      return TextFormField(
-          controller: text,
-          decoration: InputDecoration(
-              labelText: label, hintText: hint, errorText: widget.state.errorText),
-          onChanged: (next) => select(next.trim()));
+      final worker = widget.worker;
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        TextFormField(
+            controller: text,
+            decoration: InputDecoration(
+                labelText: label,
+                hintText: hint,
+                errorText: widget.state.errorText),
+            onChanged: (next) => select(next.trim())),
+        if (repos == null &&
+            worker != null &&
+            widget.github &&
+            widget.connects)
+          Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                  onPressed: () => connect(worker),
+                  child: Text(strings.startConnect(VcsProvider.github.label))))
+      ]);
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       InkWell(

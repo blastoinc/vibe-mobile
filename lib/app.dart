@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show HttpException;
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -26,6 +27,8 @@ import 'server.dart';
 import 'sessions.dart';
 import 'setup_email.dart';
 import 'source.dart';
+import 'start.dart';
+import 'start_project.dart';
 import 'switcher_view.dart';
 import 'voice.dart';
 import 'theme.dart';
@@ -506,6 +509,19 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   late Project root;
   late final CarVoiceController car;
 
+  /// The Core project of each session that Blasto Core works on.
+  late final Map<String, String> homes;
+  String get homesKey => 'coding-projects:${inbox.scope}';
+  String home(String id) => homes[id] ?? Worker.codingProject;
+
+  /// What this server offers for a new project. Null until it is known and
+  /// where the server has no guided start.
+  StartOptions? starting;
+
+  /// The work of the session on screen, read again while it can change.
+  WorkView? work;
+  Timer? watch;
+
   String active = 'root';
   String projectName(Project p) =>
       p.id == root.id && (p.name.isEmpty || p.name == 'My project')
@@ -536,6 +552,12 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         saved == null ? Project('root', '') : Project.read(jsonDecode(saved));
     deletedJobs = {...?inbox.prefs.getStringList(goneKey)};
     legacyLifecycle = inbox.prefs.getBool(legacyKey) ?? false;
+    final kept = jsonDecode(inbox.prefs.getString(homesKey) ?? '{}');
+    homes = {
+      if (kept is Json)
+        for (final MapEntry(:key, :value) in kept.entries)
+          if (value is String) key: value
+    };
     car = CarVoiceController(inbox.prefs, () => current,
         worker: api,
         scope: inbox.scope,
@@ -548,14 +570,33 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     inbox.addListener(refresh);
     route();
     unawaited(loadJobs());
+    unawaited(loadStart());
   }
+
+  Future<StartOptions?> loadStart() async {
+    final options = await api?.startOptions();
+    if (options != null && mounted) setState(() => starting = options);
+    return options;
+  }
+
+  void saveHomes() => inbox.prefs.setString(homesKey, jsonEncode(homes));
 
   Future<void> loadJobs() async {
     final worker = api;
     if (worker == null) return;
-    final jobs = await worker.codingJobs(Worker.codingProject,
-        includeArchived: showArchived);
+    final projects = await worker.codingProjects();
+    final lists = await Future.wait([
+      for (final project in projects)
+        worker.codingJobs(project, includeArchived: showArchived)
+    ]);
     if (!mounted || api != worker) return;
+    final jobs = [for (final list in lists) ...list];
+    for (final (i, list) in lists.indexed) {
+      for (final job in list) {
+        homes[job.id] = projects[i];
+      }
+    }
+    saveHomes();
     var next = root;
     var changed = false;
     for (final job in jobs) {
@@ -603,6 +644,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    watch?.cancel();
     inbox.onEntitlementRevision = null;
     switcher.dispose();
     car.dispose();
@@ -637,6 +679,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     draft.clear();
     attached.clear();
     error = null;
+    watch?.cancel();
+    work = null;
   }
 
   void select(Project p) {
@@ -690,7 +734,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     }
     if (api != null) {
       try {
-        await api!.deleteCodingJob(Worker.codingProject, p.id);
+        await api!.deleteCodingJob(home(p.id), p.id);
       } on WorkerError catch (error) {
         if (error.status != 404) {
           if (mounted) setState(() => this.error = error);
@@ -709,6 +753,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     root = root.remove(p.id);
     save();
     history.removeWhere((k, _) => ids.contains(k));
+    homes.removeWhere((k, _) => ids.contains(k));
+    saveHomes();
     if (ids.contains(active)) leaveGone();
     inbox.prune(ids);
     if (mounted) setState(() {});
@@ -721,8 +767,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       if (api != null) {
         try {
           final result = archived
-              ? await api!.archiveCodingJob(Worker.codingProject, id)
-              : await api!.unarchiveCodingJob(Worker.codingProject, id);
+              ? await api!.archiveCodingJob(home(id), id)
+              : await api!.unarchiveCodingJob(home(id), id);
           final job = result['job'];
           stamp = job is Json ? job['archived_at'] as String? : null;
         } on WorkerError catch (error) {
@@ -784,6 +830,12 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           )
       ],
       onNew: startSession,
+      onProject: starting == null
+          ? null
+          : () {
+              frame.currentState?.closeDrawer();
+              unawaited(startProject());
+            },
       onSelect: (id) {
         frame.currentState?.closeDrawer();
         select(root.find(id));
@@ -801,8 +853,24 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   Future<void> openJob(String id) async {
     final worker = api;
     if (worker == null) return;
-    final job = await worker.codingJob(Worker.codingProject, id);
-    if (!mounted || api != worker || job == null || legacyLifecycle) return;
+    final details = await worker.codingJobDetails(home(id), id);
+    if (!mounted || api != worker) return;
+    if (id == active && homes.containsKey(id)) {
+      final view = WorkView.tryRead(details);
+      if (view != null) {
+        // A queued message became the next work of this session, so follow it.
+        final moved = work?.id == id && work!.next.isEmpty;
+        setState(() => work = view);
+        if (moved && view.next.isNotEmpty) return followWork(view.next);
+      }
+      watch?.cancel();
+      // A read that failed is tried again too.
+      if (work?.open ?? true) {
+        watch = Timer(const Duration(seconds: 5), () => unawaited(openJob(id)));
+      }
+    }
+    if (details == null || legacyLifecycle) return;
+    final job = CodingJob.read(details);
     if (root.all.any((p) => p.id == id) &&
         root.find(id).archivedAt != job.archivedAt) {
       root = root.archive(id, job.archivedAt);
@@ -810,6 +878,76 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       setState(() {});
     }
   }
+
+  /// Asks what to make, sets the project up and opens the work on it.
+  Future<void> startProject([String idea = '']) async {
+    final worker = api, options = await loadStart() ?? starting;
+    if (!mounted || worker == null || options == null) return;
+    final made = await Navigator.push<StartedProject>(
+        context,
+        MaterialPageRoute(
+            builder: (_) => StartProjectPage(worker, options,
+                prefs: inbox.prefs,
+                scope: inbox.scope,
+                idea: idea,
+                browse: widget.app.browse)));
+    if (made == null || !mounted) return;
+    showWork(made.job, made.project, made.name, made.repo);
+  }
+
+  /// Opens work that this device just asked for.
+  void showWork(String id, String project, String title, String repo) {
+    homes[id] = project;
+    saveHomes();
+    if (!root.all.any((p) => p.id == id)) {
+      root = root.add(root.id, child: Project(id, title));
+    }
+    final binding = RepoBinding(VcsProvider.github, repo);
+    if (binding.valid) root = root.bind(id, binding);
+    save();
+    setState(() => showArchived = false);
+    select(root.find(id));
+    unawaited(openJob(id));
+  }
+
+  /// Sends words to the work in Blasto Core. False means that this server
+  /// takes no work that way, so they go out as a chat message.
+  Future<bool> sendWork(Worker worker, String text) async {
+    final id = active;
+    if (homes.containsKey(id)) {
+      if (work == null) await openJob(id);
+      final now = work;
+      if (now == null || now.id != id) throw const HttpException('No answer');
+      final next = await worker.sendToWork(home(id), id, now.status, text);
+      if (!mounted || active != id) return true;
+      draft.clear();
+      if (next == id) {
+        await openJob(id);
+      } else {
+        followWork(next);
+      }
+      return true;
+    }
+    if (messages.isNotEmpty) return false;
+    if ((starting ?? await loadStart()) == null) return false;
+    if (!mounted || active != id) return true;
+    final binding = current.binding;
+    if (binding == null || !binding.valid) {
+      await startProject(text);
+      return true;
+    }
+    if (binding.provider != VcsProvider.github) return false;
+    final job = await worker
+        .submitWork(Worker.codingProject, binding.repo, text, id: newId());
+    if (mounted) {
+      showWork(job, Worker.codingProject, sessionTitle(text), binding.repo);
+    }
+    return true;
+  }
+
+  /// Finished work goes on as new work that knows what came before.
+  void followWork(String next) => showWork(next, home(active),
+      projectName(current), current.binding?.repo ?? work?.repo ?? '');
 
   void show(PageTab page) => setState(() {
         if (page != PageTab.workspace) stop();
@@ -1036,6 +1174,12 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     if (current.archived) return;
     final text = draft.text.trim();
     if (text.isEmpty) return;
+    final worker = api;
+    if (worker != null &&
+        flow != FlowMode.voice &&
+        await sendWork(worker, text)) {
+      return;
+    }
     final list = messages, details = metadata;
     draft.clear();
     if (active != root.id && current.name.isEmpty) {
@@ -1107,8 +1251,75 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     }
   }
 
+  /// What was asked, what came back and what happens now, in plain words.
+  Widget workTranscript(WorkView view) {
+    final tokens = BlastoTokens.of(context);
+    final state = workStatus(strings, view.status);
+    final changes = view.changes;
+    return ListView(
+        reverse: true,
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
+        children: [
+          if (changes != null)
+            ChatColumn(
+                child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                        onPressed: () => widget.app.browse(changes),
+                        icon: const Icon(Icons.open_in_new, size: 18),
+                        label: Text(strings.workSeeChanges)))),
+          if (view.asks && view.options.isNotEmpty)
+            ChatColumn(
+                child: Wrap(spacing: 8, children: [
+              for (final option in view.options)
+                ActionChip(
+                    label: Text(option),
+                    onPressed: () => setState(() => draft.text = option))
+            ])),
+          if (state.isNotEmpty)
+            ChatColumn(
+                child: view.active
+                    ? StatusLine(state)
+                    : Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Text(state,
+                            style: TextStyle(
+                                fontSize: 15, color: tokens.muted)))),
+          for (final line in view.lines.reversed)
+            ChatColumn(
+                child: MessageView(
+                    ChatMessage(line.text, const [], mine: line.mine)))
+        ]);
+  }
+
+  /// Says what to do on an empty page, where the server can set a project up.
+  Widget welcome() => Center(
+      child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(strings.startQuestion,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            Text(strings.startWelcome,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: BlastoTokens.of(context).muted)),
+            const SizedBox(height: 14),
+            OutlinedButton(
+                onPressed: busy ? null : () => startProject(draft.text.trim()),
+                child: Text(strings.newProject))
+          ])));
+
   Widget transcript() {
-    final list = messages;
+    final list = messages, view = work;
+    if (view != null && view.id == active) return workTranscript(view);
+    final blank = list.isEmpty && !homes.containsKey(active);
+    if (starting != null &&
+        blank &&
+        sending != active &&
+        !(current.binding?.valid ?? false)) {
+      return welcome();
+    }
     final waiting = sending == active ? 1 : 0;
     // Short conversations start at the top and long ones open at the end.
     return Align(
@@ -1441,3 +1652,17 @@ String sessionTitle(String text) {
   final line = text.trim().split('\n').first.trim().characters;
   return line.length > 48 ? '${line.take(47)}…' : '$line';
 }
+
+/// What happens with a piece of work, for people who never saw a pull request.
+String workStatus(AppLocalizations strings, String status) => switch (status) {
+      'waiting' => strings.workWaiting,
+      'running' => strings.workRunning,
+      'needs_human' => strings.workAsks,
+      'paused' => strings.workPaused,
+      'stopped' => strings.workStopped,
+      'blocked' => strings.workBlocked,
+      'review' || 'completed' || 'pr' => strings.workReady,
+      'merged' => strings.workMerged,
+      'closed' => strings.workClosed,
+      _ => ''
+    };
