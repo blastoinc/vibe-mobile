@@ -1,7 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <permission android:name="dev.blasto.permission.SHARED_ACCOUNTS" android:protectionLevel="signature" />
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
+    <uses-permission android:name="dev.blasto.permission.SHARED_ACCOUNTS" />
     <application
         android:label="Blasto Vibe"
         android:networkSecurityConfig="@xml/network_security_config"
@@ -48,11 +52,28 @@
                 <data android:scheme="blasto-vibe" android:host="auth" android:pathPrefix="/callback"/>
             </intent-filter>
         </activity>
+        <activity
+            android:name="com.linusu.flutter_web_auth_2.CallbackActivity"
+            android:exported="true"
+            android:taskAffinity="">
+            <intent-filter android:label="flutter_web_auth_2">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="blasto-vibe"/>
+            </intent-filter>
+        </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <provider
+            android:name=".BlastoAccountsProvider"
+            android:authorities="${applicationId}.blasto_accounts"
+            android:exported="true"
+            android:readPermission="dev.blasto.permission.SHARED_ACCOUNTS"
+            android:writePermission="dev.blasto.permission.SHARED_ACCOUNTS" />
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and
@@ -60,6 +81,14 @@
 
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
+        <package android:name="dev.blasto.vibe_app"/>
+        <package android:name="dev.blasto.bots_app"/>
+        <package android:name="dev.blasto.pulse_mobile"/>
+        <package android:name="dev.blasto.command.center"/>
+        <provider android:authorities="dev.blasto.vibe_app.blasto_accounts"/>
+        <provider android:authorities="dev.blasto.bots_app.blasto_accounts"/>
+        <provider android:authorities="dev.blasto.pulse_mobile.blasto_accounts"/>
+        <provider android:authorities="dev.blasto.command.center.blasto_accounts"/>
         <intent>
             <action android:name="android.intent.action.VIEW"/>
             <data android:scheme="blasto-command-center"/>

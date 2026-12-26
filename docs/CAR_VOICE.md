@@ -2,7 +2,7 @@
 
 ## Try it on the phone
 
-While parked, sign in or choose Demo / Offline. Select a session, open **Settings → More → Voice & Car Mode**, choose English or Spanish and grant microphone and speech permissions when prompted. Tap an action or use **Speak a command** and wait for the prompt to finish. Capture asks for the idea separately. Auto-read controls replies. Listening prompts and Siri dialogs remain audible according to system settings.
+While parked, sign in or open More options and choose Demo / Offline. Select a session, open **Settings → More → Voice & Car Mode**, choose English or Spanish and grant microphone and speech permissions when prompted. Tap an action or use **Speak a command** and wait for the prompt to finish. Capture asks for the idea separately. Auto-read controls replies. Listening prompts and Siri dialogs remain audible according to system settings.
 
 Voice follows the app language until you choose a voice language. The phone remembers that choice for commands, car templates and spoken replies, even when the app language changes.
 

@@ -302,6 +302,12 @@ void main() {
         );
       }
       expect(worker.token, 'access-2');
+      var renewed = 0;
+      session.onRenewed = () => renewed++;
+      fake.expiresIn = 1;
+      await session.refresh();
+      expect(renewed, 1);
+      expect(session.accessToken, 'access-3');
     });
 
     test('a renewal for another person is refused', () async {
@@ -396,6 +402,20 @@ void main() {
         'android:pathPrefix="/callback"',
       ),
     );
+    final entitlements =
+        File('ios/Runner/Runner.entitlements').readAsStringSync();
+    expect(entitlements, contains(r'$(AppIdentifierPrefix)dev.blasto.shared'));
+    final project =
+        File('ios/Runner.xcodeproj/project.pbxproj').readAsStringSync();
+    expect(project, contains('CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements'));
+    expect(manifest, contains('dev.blasto.permission.SHARED_ACCOUNTS'));
+    expect(manifest, contains(r'${applicationId}.blasto_accounts'));
+    expect(manifest, contains('dev.blasto.bots_app'));
+    expect(manifest, contains('dev.blasto.pulse_mobile'));
+    expect(manifest, contains('dev.blasto.command.center'));
+    expect(plist, contains('NSCameraUsageDescription'));
+    expect(manifest, contains('android.permission.CAMERA'));
+    expect(manifest, contains('com.linusu.flutter_web_auth_2.CallbackActivity'));
   });
 
   group('app', () {
@@ -444,7 +464,21 @@ void main() {
     testWidgets('sign-in keeps Core and email and hides token entry', (t) async {
       await launch(t);
       expect(find.text('Sign in with Blasto Core'), findsOneWidget);
+      expect(find.text('Scan QR code'), findsOneWidget);
+      expect(find.text('Blasto URL'), findsOneWidget);
+      expect(find.text('Email'), findsNothing);
+      await tap(t, 'More options');
       expect(find.text('Email'), findsOneWidget);
+      expect(
+        t.widget<TextField>(find.widgetWithText(TextField, 'Email')).autofillHints,
+        containsAll([AutofillHints.username, AutofillHints.email]),
+      );
+      expect(
+        t
+            .widget<TextField>(find.widgetWithText(TextField, 'Password'))
+            .autofillHints,
+        [AutofillHints.password],
+      );
       expect(find.text('Use token'), findsNothing);
       expect(find.text('Bearer or session token'), findsNothing);
     });
@@ -494,6 +528,33 @@ void main() {
       expect(t.takeException(), isNull);
     });
 
+    testWidgets('Core sign-out ends the browser session before restoring another account',
+        (t) async {
+      await launch(t);
+      await tap(t, 'Sign in with Blasto Core');
+      final query = opened.single.queryParameters;
+      fake.claims = {'nonce': query['nonce']};
+      await receive(t, '$coreRedirectUri?code=abc&state=${query['state']}');
+      expect(find.text('claude/haiku'), findsOneWidget);
+      final stored = jsonDecode(box.prefs.getString('blasto_accounts_v1')!);
+      stored['accounts'].add({
+        'id': 'other',
+        'blastoUrl': vibe,
+        'email': 'other@example.com',
+        'displayName': 'Other',
+        'accessToken': 'other-token',
+        'refreshToken': '',
+        'idToken': '',
+        'expiresAt': '2026-12-26T12:00:00Z',
+        'addedAt': '2026-12-26T11:00:00Z',
+      });
+      await box.prefs.setString('blasto_accounts_v1', jsonEncode(stored));
+      await openSettings(t);
+      await tap(t, 'Sign out of all Blasto apps');
+      expect(opened.last.path, '/logout');
+      expect(find.text('claude/haiku'), findsOneWidget);
+    });
+
     testWidgets('pairing acknowledgment errors never block Core sign-in',
         (t) async {
       fake.pairingStatus = 404;
@@ -513,10 +574,8 @@ void main() {
       ) async {
         fake.sso = sso;
         await launch(t);
-        expect(
-          find.text('Sign in with Blasto Core'),
-          sso ? findsOneWidget : findsNothing,
-        );
+        expect(find.text('Sign in with Blasto Core'), findsOneWidget);
+        await tap(t, 'More options');
         await t.enterText(
           find.widgetWithText(TextField, 'Email'),
           'user@blasto.dev',
@@ -541,6 +600,8 @@ void main() {
         await tap(t, 'Sign out');
         expect(fake.to('/api/auth/logout'), hasLength(1));
         expect(opened, isEmpty);
+        expect(find.text('Sign in with Blasto Core'), findsOneWidget);
+        await tap(t, 'More options');
         expect(find.text('Sign in'), findsOneWidget);
       });
     }

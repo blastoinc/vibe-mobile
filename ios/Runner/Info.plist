@@ -9,6 +9,8 @@
 		<string>blasto-pulse</string>
 		<string>blasto-bots</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Scan a Blasto QR code to sign in.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Send microphone audio during a voice conversation.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

@@ -13,7 +13,7 @@ flutter test
 flutter run
 ```
 
-Choose **Demo / Offline** to explore without credentials. Demo keeps project and asset metadata on the device and displays your messages locally. Messages are session-only. File picker paths can point to temporary files. Release builds do not offer demo transcript controls.
+Open **More options** and choose **Demo / Offline** to explore without credentials. Demo keeps project and asset metadata on the device and displays your messages locally. Messages are session-only. File picker paths can point to temporary files. Release builds do not offer demo transcript controls.
 
 On phones the menu button opens your sessions. From 900 logical pixels they stay in a rail that the same button hides. **New session** starts on the current repository and takes its title from your first message. Long-press a session to delete it. The composer holds attachments, the repository, the branch and the model. Tap the model to choose Chat, Code or Voice, or to override the automatic model. Settings controls appearance, language, the workspace and sign-out. Push, email preferences, guided setup, Voice & Car Mode and Help & Docs are under **More**.
 
@@ -29,9 +29,9 @@ Tap the repository in the composer. Select GitHub, Bitbucket or Origin (Cursor/G
 
 ## Connect a Worker
 
-Enter an origin such as `https://vibe.yourdomain.workers.dev` or `https://vibe.blasto.dev`. A bare hostname defaults to HTTPS. HTTP is allowed only for localhost and 127.0.0.1, which refer to the device itself. Connect checks `GET /api/health` before saving. Allow this endpoint through Cloudflare Access and return a successful JSON object such as `{"ok":true}`.
+Enter your Blasto URL, such as `blasto.yourdomain.com`. A bare hostname defaults to HTTPS. HTTP is allowed only for localhost and 127.0.0.1, which refer to the device itself. The app strips trailing slashes, remembers the saved Blasto URL and resolves the Vibe workspace with `GET /api/health` before saving. Allow this endpoint through access controls and return a successful JSON object such as `{"ok":true}`.
 
-If the workspace uses Blasto Core, choose **Sign in with Blasto Core**. The system browser shares one Core login across Blasto apps, and **Settings → Sign out of all Blasto apps** ends it everywhere. You can also use email and password, or open GitHub or Cloudflare in your browser and paste the returned session token. Tokens stay in memory. Sign in again after restarting. Saved servers, local trees and notification history use shared preferences. Local data is kept by origin, shared across accounts on that origin. Signing out removes the push registration when the server is reachable. Disable push before retiring a server.
+Choose **Sign in with Blasto Core**. A system browser auth session at your self-hosted URL shares one Core login across Blasto apps, and **Sign out of all Blasto apps** ends it everywhere. **Scan QR code** accepts a `blasto://qr-login` link from your Core host. Email, password, GitHub and other options stay under **More options**, and password managers can fill those fields. Saved accounts live in the shared `blasto_accounts_v1` store so signing in on one Blasto app makes that account available in the others. On launch the app uses `activeAccountId` when a saved account is present. The avatar menu lists saved accounts, **Add another account**, **Scan QR to sign in another device** and **Sign out**. Saved servers, local trees and notification history use shared preferences. Local data is kept by origin, shared across accounts on that origin. Signing out removes the push registration when the server is reachable. Disable push before retiring a server.
 
 ### Expected integration contract
 

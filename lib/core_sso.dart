@@ -304,9 +304,31 @@ String _subject(String token, String issuer, {String? nonce, String? subject}) {
   return found;
 }
 
-/// The Core tokens of a signed-in workspace. They live in memory only.
+/// The Core tokens of a signed-in workspace.
 class CoreSession {
   CoreSession._(this.provider, this._client, this._tokens);
+
+  /// Restores a session saved in the shared account store.
+  factory CoreSession.restore(
+    CoreProvider provider,
+    http.Client client, {
+    required String accessToken,
+    required String idToken,
+    String? refreshToken,
+    required DateTime expiresAt,
+    required String subject,
+  }) =>
+      CoreSession._(
+        provider,
+        client,
+        (
+          access: accessToken,
+          id: idToken,
+          refresh: refreshToken,
+          subject: subject,
+          expires: expiresAt,
+        ),
+      );
   final CoreProvider provider;
   final http.Client _client;
   _Tokens _tokens;
@@ -316,7 +338,14 @@ class CoreSession {
   /// Called once if Core ends the session, such as after a sign-out elsewhere.
   void Function()? onEnded;
 
+  /// Called after a successful token rotation so the shared store can persist it.
+  void Function()? onRenewed;
+
   String get accessToken => _tokens.access;
+  String get idToken => _tokens.id;
+  String? get refreshToken => _tokens.refresh;
+  DateTime get expiresAt => _tokens.expires;
+  String get subject => _tokens.subject;
   Uri? get logoutUrl => provider.logoutUrl(idToken: _tokens.id);
 
   /// Stops renewals, so a late answer cannot restore the session.
@@ -354,6 +383,7 @@ class CoreSession {
           subject: current.subject);
       if (_closed) throw ended;
       _tokens = next;
+      onRenewed?.call();
     } on CoreSsoException catch (error) {
       if (error.refused && !_closed) {
         _closed = true;
