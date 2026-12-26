@@ -714,6 +714,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     draft.text = unsent.remove(active) ?? '';
     tab = PageTab.workspace;
     inbox.read(active);
+    resumeWork();
   }
 
   /// Opens an untitled session on the current repository.
@@ -864,7 +865,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       onSelect: (id) {
         frame.currentState?.closeDrawer();
         select(root.find(id));
-        unawaited(openJob(id));
+        // Work that Blasto Core knows is read by select already.
+        if (starting == null || !homes.containsKey(id)) unawaited(openJob(id));
       },
       onDelete: (id) => remove(root.find(id)),
       onArchive: (id) => setArchived(id, true),
@@ -928,7 +930,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     addWork(id, project, title, repo);
     setState(() => showArchived = false);
     select(root.find(id));
-    unawaited(openJob(id));
   }
 
   /// Lists work as a session and leaves the one on screen as it is.
