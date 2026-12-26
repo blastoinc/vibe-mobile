@@ -579,13 +579,16 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   Future<StartOptions?> loadStart() async {
     final options = await api?.startOptions();
     if (options == null || !mounted) return options;
-    final first = starting == null;
     setState(() => starting = options);
-    // The session on screen may have opened before this was known.
-    if (first && work == null && homes.containsKey(active)) {
+    resumeWork();
+    return options;
+  }
+
+  /// Reads the work of the session on screen, once the app knows that there is some.
+  void resumeWork() {
+    if (work == null && starting != null && homes.containsKey(active)) {
       unawaited(openJob(active));
     }
-    return options;
   }
 
   void saveHomes() => inbox.prefs.setString(homesKey, jsonEncode(homes));
@@ -606,6 +609,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       }
     }
     saveHomes();
+    resumeWork();
     var next = root;
     var changed = false;
     for (final job in jobs) {
@@ -646,7 +650,15 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   }
 
   void refresh() {
-    if (mounted) setState(route);
+    if (!mounted) return;
+    final tapped = inbox.target != null;
+    setState(route);
+    if (!tapped) return;
+    if (homes.containsKey(active)) {
+      resumeWork();
+    } else {
+      unawaited(loadJobs());
+    }
   }
 
   void save() => inbox.prefs.setString(storage, jsonEncode(root));
@@ -906,6 +918,14 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
 
   /// Opens work that this device just asked for.
   void showWork(String id, String project, String title, String repo) {
+    addWork(id, project, title, repo);
+    setState(() => showArchived = false);
+    select(root.find(id));
+    unawaited(openJob(id));
+  }
+
+  /// Lists work as a session and leaves the one on screen as it is.
+  void addWork(String id, String project, String title, String repo) {
     homes[id] = project;
     saveHomes();
     if (!root.all.any((p) => p.id == id)) {
@@ -914,9 +934,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     final binding = RepoBinding(VcsProvider.github, repo);
     if (binding.valid) root = root.bind(id, binding);
     save();
-    setState(() => showArchived = false);
-    select(root.find(id));
-    unawaited(openJob(id));
   }
 
   /// Sends words to the work in Blasto Core. False means that this server
@@ -953,8 +970,14 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         id: unconfirmed[key] ??= newId());
     unconfirmed.remove(key);
     if (!mounted) return true;
-    final rest = active == id ? typedSince(text) : '';
-    showWork(job, Worker.codingProject, sessionTitle(text), binding.repo);
+    final title = sessionTitle(text);
+    if (active != id) {
+      // The person already went on to another session.
+      setState(() => addWork(job, Worker.codingProject, title, binding.repo));
+      return true;
+    }
+    final rest = typedSince(text);
+    showWork(job, Worker.codingProject, title, binding.repo);
     draft.text = rest;
     return true;
   }
@@ -966,8 +989,14 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   }
 
   /// Finished work goes on as new work that knows what came before.
-  void followWork(String next) => showWork(next, home(active),
-      projectName(current), current.binding?.repo ?? work?.repo ?? '');
+  /// The session stays the same for the person, so the composer keeps what is in it.
+  void followWork(String next) {
+    final words = draft.value, files = [...attached];
+    showWork(next, home(active), projectName(current),
+        current.binding?.repo ?? work?.repo ?? '');
+    draft.value = words;
+    attached.addAll(files);
+  }
 
   void show(PageTab page) => setState(() {
         if (page != PageTab.workspace) stop();

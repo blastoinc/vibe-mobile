@@ -358,6 +358,49 @@ void main() {
     expect(find.textContaining('Which color?'), findsOneWidget);
   });
 
+  testWidgets('words in the composer stay when the work goes on', (t) async {
+    answers['jobs/old'] = [
+      answer({'task_id': 'old', 'status': 'running'}),
+      answer({'task_id': 'old', 'status': 'completed', 'chat_next': 'job-1'})
+    ];
+    await launch(t,
+        homes: {'old': 'shop'},
+        project: Project('root', '', subprojects: [Project('old', 'A shop')]));
+    await t.tap(find.byIcon(Icons.menu));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    await t.tap(find.text('A shop'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.text('Vibe is working on it'), findsOneWidget);
+    await t.enterText(find.byType(TextField), 'And a foo');
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Which color?'), findsOneWidget);
+    expect(t.widget<TextField>(find.byType(TextField)).controller!.text,
+        'And a foo');
+  });
+
+  testWidgets('a notification opens the work it is about', (t) async {
+    answers['state'] = [
+      answer({
+        'jobs': [
+          {'task_id': 'job-1', 'title': 'Recipe box'}
+        ]
+      })
+    ];
+    await launch(t);
+    box.open(Notice({
+      'id': 'n1',
+      'title': 'Question',
+      'body': '',
+      'projectId': 'job-1',
+      'tab': 'workspace'
+    }));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Which color?'), findsOneWidget);
+  });
+
   testWidgets('a server without the new routes keeps the chat', (t) async {
     answers.remove('projects/start');
     answers['state'] = [
