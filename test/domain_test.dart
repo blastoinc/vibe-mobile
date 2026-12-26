@@ -98,6 +98,16 @@ void main() {
     expect(root.remove('f').references, ['a', 'b']);
     expect(root.remove('a').references, isEmpty);
     expect(root.remove('a').all.length, 1);
+    expect(
+        Project.read({
+          'id': 'p',
+          'name': 'Project',
+          'linked_threads': ['first'],
+          'context_entries': [
+            {'id': '1', 'summary': 'Done'}
+          ]
+        }).name,
+        'Project');
   });
   test('permissions, authenticated registration and unregister persist',
       () async {

@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'collaboration.dart';
 import 'core_sso.dart';
 import 'domain.dart';
 import 'schedule.dart';
@@ -121,104 +120,6 @@ class Worker {
     final items = result is Json ? result[key] ?? result['entries'] : result;
     return items is List ? items.whereType<Json>().map(read).toList() : [];
   }
-
-  Future<List<ProjectShare>> shares(String id) =>
-      _list('${_project(id)}/shares', 'shares', ProjectShare.read);
-
-  Future<void> addShare(String id,
-      {String? userId,
-      String? email,
-      String? displayName,
-      ProjectRole role = ProjectRole.viewer}) async {
-    if ((userId ?? '').trim().isEmpty && (email ?? '').trim().isEmpty) {
-      throw ArgumentError('Enter an email or user ID');
-    }
-    await request('${_project(id)}/shares', data: {
-      if (userId != null) 'user_id': userId.trim(),
-      if (email != null) 'email': email.trim(),
-      if (displayName != null) 'display_name': displayName.trim(),
-      'role': role.name
-    });
-  }
-
-  Future<void> removeShare(String id, String userId) async {
-    await request('${_project(id)}/shares/${Uri.encodeComponent(userId)}',
-        method: 'DELETE');
-  }
-
-  Future<List<SharedProjectSummary>> sharedProjects() =>
-      _list('/projects/shared', 'projects', SharedProjectSummary.read);
-
-  Future<List<VibeActivityEntry>> activity(String id,
-          {bool markedOnly = false}) =>
-      _list('${_project(id)}/activity${markedOnly ? "?marked=true" : ""}',
-          'activity', VibeActivityEntry.read);
-
-  Future<void> postActivity(String id, String message,
-      {ActivityKind kind = ActivityKind.update,
-      ActivityAuthor? author,
-      List<String>? tags,
-      String? targetRef}) async {
-    await request('${_project(id)}/activity', data: {
-      'kind': kind.name,
-      'message': message,
-      if (author != null) 'author': author.toJson(),
-      if (tags != null) 'tags': tags,
-      if (targetRef != null) 'target_ref': targetRef
-    });
-  }
-
-  Future<void> markActivity(String id, String activityId, bool marked,
-      {String? label, List<String>? tags}) async {
-    await request(
-        '${_project(id)}/activity/${Uri.encodeComponent(activityId)}/mark',
-        method: 'PATCH',
-        data: activityMark(marked, label: label, tags: tags));
-  }
-
-  Future<ServerCapabilities> fetchCapabilities() async =>
-      ServerCapabilities.read(
-          await request('/vibe/capabilities', allowMissing: true));
-
-  Future<List<Project>> fetchSharedProjects() async {
-    final data = await request('/vibe/projects', allowMissing: true);
-    return (data['projects'] as List? ?? [])
-        .whereType<Json>()
-        .map(Project.read)
-        .toList();
-  }
-
-  String _contextPath(String id) =>
-      '/vibe/projects/${Uri.encodeComponent(id)}/context';
-
-  Future<ProjectContext> fetchProjectContext(String projectId) async =>
-      ProjectContext.read(await request(_contextPath(projectId)));
-
-  Future<SharedContextEntry> postProjectContext(
-      String projectId, SharedContextEntry entry) async {
-    final result = await request(_contextPath(projectId), data: entry.toJson());
-    if (result['ok'] == false) throw const HttpException('Note rejected');
-    return SharedContextEntry.read(
-        {...entry.toJson(), ...?(result['entry'] as Json?)});
-  }
-
-  Future<RemoteStorageConfig> fetchStorageConfig() async =>
-      RemoteStorageConfig.read(await request('/storage/config'));
-
-  Future<RemoteStorageConfig> updateStorageConfig(
-      RemoteStorageConfig config) async {
-    final result =
-        await request('/storage/config', method: 'PUT', data: config.toJson());
-    if (result['ok'] == false) throw const HttpException('Update rejected');
-    return result.containsKey('config') || result.containsKey('database')
-        ? RemoteStorageConfig.read(result)
-        : config;
-  }
-
-  Future<StorageTestResult> testStorageConfig(
-          RemoteStorageConfig config) async =>
-      StorageTestResult.read(await request('/storage/test',
-          data: config.toJson(), validation: true));
 
   static const codingProject = 'default';
 

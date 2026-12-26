@@ -15,8 +15,6 @@
   "billingTitle": "Licencia suspendida",
   "billingBody": "Renueve su licencia o comuníquese con su administrador para recuperar el acceso.",
   "billingRenew": "Renovar licencia",
-  "projectSharing": "Compartir proyecto",
-  "activity": "Actividad",
   "schedules": "Tareas programadas",
   "scheduleDailyAt": "Todos los días a las {time} ({zone})",
   "@scheduleDailyAt": {
@@ -135,14 +133,9 @@
   "scheduleTaskKind": "Tipo de tarea",
   "scheduleResearch": "Investigación",
   "schedulePlan": "Planificación",
-  "projectContext": "Contexto",
   "forgotPassword": "Olvidé mi contraseña",
   "resetPassword": "Restablecer contraseña",
   "verifyEmail": "Verificar correo electrónico",
-  "sharedWithMe": "Compartido conmigo",
-  "ideaGenerator": "Generador de ideas de Vibe",
-  "planningWorksheets": "Hojas de planificación",
-  "learnedContext": "Contexto aprendido en todo el sistema",
   "appName": "Blasto Vibe",
   "urlLabel": "URL de Cloudflare",
   "urlHint": "https://vibe.blasto.dev",
@@ -174,29 +167,15 @@
   "sixDigits": "Introduzca seis dígitos",
   "back": "Volver",
   "emailPreferencesTitle": "Preferencias de notificaciones por correo",
-  "emailAdminTitle": "Cloudflare Email · Administración",
   "guidedSetup": "Configuración guiada",
   "switchServer": "Cambiar de servidor",
   "offline": "Demo sin conexión",
-  "newProject": "Nuevo subproyecto",
   "name": "Nombre",
   "cancel": "Cancelar",
   "create": "Crear",
-  "deletePrompt": "¿Eliminar {project}?",
-  "@deletePrompt": {
-    "placeholders": {
-      "project": {
-        "type": "String"
-      }
-    }
-  },
-  "deleteWarning": "Incluye los proyectos anidados y las referencias a recursos locales.",
   "delete": "Eliminar",
   "myProject": "Mi proyecto",
-  "addAsset": "Añadir recurso",
   "remove": "Quitar",
-  "markRead": "Marcar todo como leído",
-  "noNotifications": "Sin notificaciones",
   "appearance": "Apariencia",
   "pushNotifications": "Notificaciones push",
   "automatic": "automático",
@@ -216,11 +195,9 @@
   "notifications": "Notificaciones",
   "settings": "Ajustes",
   "demo": "Demo",
-  "inbox": "Bandeja de entrada",
   "repository": "Repositorio",
   "ownerRepo": "propietario/repositorio",
   "enterRepo": "Introduzca propietario/repositorio",
-  "repoOptional": "Repositorio (opcional)",
   "searchRepos": "Búsqueda de repositorios",
   "createRepo": "Crear un repositorio nuevo",
   "repoPrivate": "Privado",
@@ -381,50 +358,10 @@
       }
     }
   },
-  "blastoService": "Blasto {service}",
-  "@blastoService": {
-    "placeholders": {
-      "service": {
-        "type": "String"
-      }
-    }
-  },
-  "allCategories": "Todas las categorías",
-  "content": "Contenido",
-  "autoLearn": "Aprendizaje automático",
-  "syncNow": "Sincronizar ahora",
-  "addContext": "Añadir contexto",
-  "searchContext": "Buscar contexto",
-  "includeForgotten": "Incluir olvidados",
   "retry": "Reintentar",
-  "noMatchingContext": "No hay contexto que coincida",
   "edit": "Editar",
-  "forget": "Olvidar",
   "restore": "Restaurar",
-  "refinementFeedback": "Comentarios para mejorar la idea",
-  "refine": "Mejorar",
-  "createVibeProject": "Crear proyecto de Blasto Vibe",
   "continueAction": "Continuar",
-  "generateIdeas": "Generar ideas",
-  "noSharedProjects": "Aún no han compartido proyectos con usted.",
-  "projectOwner": "Propietario · {userId}",
-  "@projectOwner": {
-    "placeholders": {
-      "userId": {
-        "type": "String"
-      }
-    }
-  },
-  "emailOrUserId": "Correo electrónico o ID de usuario",
-  "addCollaborator": "Añadir colaborador",
-  "noCollaborators": "Aún no hay colaboradores.",
-  "removeShare": "Dejar de compartir",
-  "markActivity": "Marcar actividad",
-  "optionalLabel": "Etiqueta (opcional)",
-  "mark": "Marcar",
-  "activityUpdate": "Actualización de actividad",
-  "markedOnly": "Solo marcadas",
-  "postUpdate": "Publicar actualización",
   "offlinePreview": "Vista previa sin conexión",
   "chooseOption": "Elija una opción",
   "clearSelection": "Borrar selección",
@@ -433,38 +370,26 @@
   "dismissWalkthrough": "Ocultar guía",
   "reopenWalkthrough": "Desactive esta opción para volver a ver los pasos.",
   "securityEmailsAlwaysEnabled": "Las alertas de seguridad y los correos de restablecimiento de contraseña siempre están activados.",
-  "addContextNote": "Añadir nota de contexto",
-  "summary": "Resumen",
-  "addNote": "Añadir nota",
-  "noteSyncFailed": "No se pudo sincronizar la nota. Actualice antes de volver a intentarlo.",
-  "serverProject": "Proyecto del servidor",
-  "linkedBotConversations": "Conversaciones vinculadas con bots",
-  "noLinkedConversations": "No hay conversaciones vinculadas",
-  "syncedContextTimeline": "Cronología del contexto sincronizado",
-  "noContextYet": "Aún no hay contexto",
-  "remoteConfigNotice": "Solo para configurar el servidor remoto. Use nombres de variables de entorno del servidor, nunca valores secretos. No se almacenan credenciales de la nube en este dispositivo.",
-  "testServerConfig": "Probar configuración del servidor",
-  "specPresent": "BlastoSpec",
-  "blastoSpecPresent": "Blasto + BlastoSpec",
-  "specMissing": "Falta .blastospec",
-  "blastoSpecMissing": "Blasto · Falta .blastospec",
   "generateSpec": "Generar .blastospec",
   "checkSpec": "Verificar cobertura de BlastoSpec",
   "generateSpecPrompt": "Genere spec/service.blastospec v5 para {repo} a partir de sus rutas, capacidades y reglas de negocio. Mantenga las tecnologías actuales.",
-  "@generateSpecPrompt": {"placeholders": {"repo": {"type": "String"}}},
+  "@generateSpecPrompt": {
+    "placeholders": {
+      "repo": {
+        "type": "String"
+      }
+    }
+  },
   "checkSpecPrompt": "Verifique la cobertura de BlastoSpec en {repo} e indique las rutas y reglas de negocio que faltan.",
-  "@checkSpecPrompt": {"placeholders": {"repo": {"type": "String"}}},
-  "starterBlasto": "Comience con Blasto + BlastoSpec",
-  "starterGuardrail": "Proteja el proyecto con BlastoSpec",
-  "copyBlastoSpec": "Copiar .blastospec",
-  "copiedBlastoSpec": "BlastoSpec copiado",
-  "specExisting": "Repositorio existente",
-  "specProjectName": "Nombre del proyecto",
+  "@checkSpecPrompt": {
+    "placeholders": {
+      "repo": {
+        "type": "String"
+      }
+    }
+  },
   "specExample": "Ejemplo de Blasto + BlastoSpec",
   "specExampleRule": "Un pedido requiere al menos un artículo. Registre la regla en .blastospec y pruebe ambos casos en .blasto.",
-  "newWorksheet": "Nueva hoja de trabajo",
-  "copyMarkdown": "Copiar Markdown",
-  "jumpToSection": "Ir a la sección",
   "carActive": "El modo de voz y coche está activo.",
   "carStatus": "Estado del proyecto",
   "carCapture": "Capturar nueva idea",

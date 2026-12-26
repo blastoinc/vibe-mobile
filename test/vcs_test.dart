@@ -85,7 +85,7 @@ void main() {
       await api.rerun(run.id);
       final pull = (await api.pullRequests()).first;
       await api.review(pull.number, ReviewAction.requestChanges, 'Fix');
-      await api.merge(pull, MergeMethod.rebase);
+      await api.merge(pull);
       final path = '/api/vcs/${v.name}/repos/blastoinc/vibe';
       expect(calls.map((r) => '${r.method} ${r.url.path}'), [
         'GET $path/pipelines',
@@ -98,7 +98,7 @@ void main() {
           isTrue);
       expect(jsonDecode(calls[3].body),
           {'action': 'requestChanges', 'body': 'Fix'});
-      expect(jsonDecode(calls.last.body), {'method': 'rebase'});
+      expect(jsonDecode(calls.last.body), {'method': 'squash'});
     }
   });
 
@@ -116,7 +116,7 @@ void main() {
     ]) {
       final p = PullRequest.read({...ready, ...change});
       expect(p.ready, isFalse);
-      await expectLater(api.merge(p, MergeMethod.merge), throwsStateError);
+      await expectLater(api.merge(p), throwsStateError);
     }
     expect(calls, isEmpty);
   });

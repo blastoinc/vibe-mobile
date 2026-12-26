@@ -406,8 +406,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             p.assets.isEmpty &&
             p.subprojects.isEmpty &&
             (history[p.id]?.isEmpty ?? true) &&
-            p.linkedBotThreads.isEmpty &&
-            p.syncedContextEntries.isEmpty &&
             p.references.isEmpty &&
             !p.archived)
         .firstOrNull;

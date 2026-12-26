@@ -88,7 +88,7 @@ class _SourceViewState extends State<SourceView> {
                       child: Text(strings.confirmMerge))
                 ]));
     if (mounted && result == true) {
-      await run(() => api.merge(p, MergeMethod.squash));
+      await run(() => api.merge(p));
     }
   }
 
