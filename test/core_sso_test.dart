@@ -396,6 +396,17 @@ void main() {
         'android:pathPrefix="/callback"',
       ),
     );
+    final entitlements =
+        File('ios/Runner/Runner.entitlements').readAsStringSync();
+    expect(entitlements, contains(r'$(AppIdentifierPrefix)dev.blasto.shared'));
+    final project =
+        File('ios/Runner.xcodeproj/project.pbxproj').readAsStringSync();
+    expect(project, contains('CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements'));
+    expect(manifest, contains('dev.blasto.permission.SHARED_ACCOUNTS'));
+    expect(manifest, contains(r'${applicationId}.blasto_accounts'));
+    expect(manifest, contains('dev.blasto.bots_app'));
+    expect(manifest, contains('dev.blasto.pulse_mobile'));
+    expect(manifest, contains('dev.blasto.command.center'));
   });
 
   group('app', () {
@@ -444,6 +455,9 @@ void main() {
     testWidgets('sign-in keeps Core and email and hides token entry', (t) async {
       await launch(t);
       expect(find.text('Sign in with Blasto Core'), findsOneWidget);
+      expect(find.text('Blasto URL'), findsOneWidget);
+      expect(find.text('Email'), findsNothing);
+      await tap(t, 'More options');
       expect(find.text('Email'), findsOneWidget);
       expect(find.text('Use token'), findsNothing);
       expect(find.text('Bearer or session token'), findsNothing);
@@ -513,10 +527,8 @@ void main() {
       ) async {
         fake.sso = sso;
         await launch(t);
-        expect(
-          find.text('Sign in with Blasto Core'),
-          sso ? findsOneWidget : findsNothing,
-        );
+        expect(find.text('Sign in with Blasto Core'), findsOneWidget);
+        await tap(t, 'More options');
         await t.enterText(
           find.widgetWithText(TextField, 'Email'),
           'user@blasto.dev',
@@ -541,6 +553,8 @@ void main() {
         await tap(t, 'Sign out');
         expect(fake.to('/api/auth/logout'), hasLength(1));
         expect(opened, isEmpty);
+        expect(find.text('Sign in with Blasto Core'), findsOneWidget);
+        await tap(t, 'More options');
         expect(find.text('Sign in'), findsOneWidget);
       });
     }

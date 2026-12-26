@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'blasto_login.dart';
 import 'core_sso.dart';
 import 'domain.dart';
 import 'l10n/app_localizations.dart';
@@ -38,39 +39,76 @@ class Access extends StatefulWidget {
 
 class _AccessState extends State<Access> {
   AppLocalizations get strings => AppLocalizations.of(context)!;
-  late final host = TextEditingController(text: widget.servers.active);
+  late final host = TextEditingController(
+      text: displayBlastoUrl(widget.servers.blastoUrl, widget.servers.active));
   String token = '', email = '', password = '', code = '', method = 'totp';
   Json? challenge;
-  bool busy = false, awaitingToken = false;
+  bool busy = false, awaitingToken = false, moreOpen = false;
   String status = '';
   StatusTone statusTone = StatusTone.info;
-  bool core = false;
   CoreSignIn? coreSignIn;
   StreamSubscription<Uri>? callbacks;
+  Worker? probe;
+
+  Worker? get api => widget.worker;
+
   @override
   void initState() {
     super.initState();
-    if (widget.coreLogin == null) return;
+    listen();
+  }
+
+  @override
+  void didUpdateWidget(Access oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.coreCallbacks != widget.coreCallbacks) listen();
+  }
+
+  void listen() {
+    callbacks?.cancel();
     callbacks = widget.coreCallbacks?.listen((uri) {
       if (coreSignIn != null) run(() => finishCore(uri));
     });
-    findCore();
   }
 
-  Future<void> findCore() async {
-    final api = widget.worker!;
-    try {
-      final found = await usesCore(api.origin, api.client);
-      if (mounted) setState(() => core = found);
-    } catch (_) {
-      // The other sign-in methods stay available.
+  Future<BlastoTargets> resolve() async {
+    final typed = host.text;
+    await widget.servers.rememberBlastoUrl(typed);
+    final client =
+        api?.client ?? (probe ??= widget.factory(normalize(typed))).client;
+    return resolveBlasto(typed, client);
+  }
+
+  Future<Worker> readyWorker() async {
+    if (api != null) return api!;
+    await connectVibe();
+    await WidgetsBinding.instance.endOfFrame;
+    final worker = api;
+    if (worker == null) throw FormatException(strings.healthFailed);
+    return worker;
+  }
+
+  Future<void> connectVibe({bool start = false}) async {
+    final targets = await resolve();
+    host.text = displayBlastoUrl(widget.servers.blastoUrl, targets.vibe);
+    if (widget.worker?.origin != targets.vibe) {
+      await widget.connect(targets.vibe);
+      await WidgetsBinding.instance.endOfFrame;
     }
+    if (start) await startCore();
   }
 
   Future<void> startCore() async {
-    final api = widget.worker!;
+    final worker = api;
+    if (worker == null) {
+      throw FormatException(strings.healthFailed);
+    }
+    if (!await usesCore(worker.origin, worker.client)) {
+      moreOpen = true;
+      throw FormatException(strings.coreUnavailable);
+    }
     coreSignIn = null;
-    final provider = await CoreProvider.find(api.origin, api.client);
+    final provider = await CoreProvider.find(worker.origin, worker.client);
     if (!mounted) return;
     final attempt = coreSignIn = CoreSignIn(provider);
     status = strings.coreContinue;
@@ -83,10 +121,9 @@ class _AccessState extends State<Access> {
 
   Future<void> finishCore(Uri callback) async {
     final attempt = coreSignIn!;
-    // A callback for another attempt throws here and leaves this one open.
     final code = attempt.code(callback);
     coreSignIn = null;
-    final session = await attempt.exchange(code, widget.worker!.client);
+    final session = await attempt.exchange(code, api!.client);
     if (mounted) widget.coreLogin!(session);
   }
 
@@ -94,6 +131,9 @@ class _AccessState extends State<Access> {
   void dispose() {
     callbacks?.cancel();
     host.dispose();
+    if (probe != null && probe!.client != widget.worker?.client) {
+      probe!.client.close();
+    }
     super.dispose();
   }
 
@@ -129,35 +169,34 @@ class _AccessState extends State<Access> {
     }
   }
 
-  Future<void> test(bool save) async {
-    final url = normalize(host.text);
-    host.text = url;
-    final api = widget.factory(url)..language = strings.localeName;
+  Future<void> test() async {
+    final targets = await resolve();
+    host.text = displayBlastoUrl(widget.servers.blastoUrl, targets.vibe);
+    final worker = widget.factory(targets.vibe)..language = strings.localeName;
     try {
-      final ok = await api.healthy();
+      final ok = await worker.healthy();
       if (!mounted) return;
       status = ok ? strings.serverHealthy : strings.healthFailed;
       statusTone = ok ? StatusTone.success : StatusTone.danger;
-      if (ok && save) await widget.connect(url);
     } finally {
-      api.client.close();
+      if (worker.client != api?.client) worker.client.close();
     }
   }
 
   Future<void> authenticate() async {
-    final api = widget.worker!;
+    final worker = await readyWorker();
     final data = challenge;
     final response = data == null
-        ? await api.request('/auth/login',
+        ? await worker.request('/auth/login',
             data: {'email': email.trim(), 'password': password})
-        : await api.request('/auth/verify', data: {
+        : await worker.request('/auth/verify', data: {
             'challengeId': data['challengeId'],
             'method': method,
             if (method == 'totp')
               'code': code
             else
               'credential': await native.invokeMapMethod<String, dynamic>(
-                  'passkey', {'origin': api.origin, ...data})
+                  'passkey', {'origin': worker.origin, ...data})
           });
     final session = response['token'] ?? response['sessionToken'];
     if (session is String && session.isNotEmpty) {
@@ -180,71 +219,63 @@ class _AccessState extends State<Access> {
   Widget button(String title, Future<void> Function() action) => FilledButton(
       onPressed: busy ? null : () => run(action), child: Text(title));
 
-  Widget more(List<Widget> children) => ExpansionTile(
-      maintainState: true,
-      shape: const Border(),
-      tilePadding: const EdgeInsets.symmetric(horizontal: 12),
-      childrenPadding: const EdgeInsets.symmetric(vertical: 8),
-      title: Text(strings.more),
-      children: [
-        Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 12,
-            children: children)
-      ]);
-
-  Widget link(String title, VoidCallback onPressed) =>
-      TextButton(
-          style: TextButton.styleFrom(
-              foregroundColor: BlastoTokens.of(context).soft),
-          onPressed: busy ? null : onPressed,
-          child: Text(title));
+  Widget link(String title, VoidCallback onPressed) => TextButton(
+      style:
+          TextButton.styleFrom(foregroundColor: BlastoTokens.of(context).soft),
+      onPressed: busy ? null : onPressed,
+      child: Text(title));
 
   Widget provider(String title, String path) => OutlinedButton(
       onPressed: busy
           ? null
           : () => run(() async {
-                final uri = Uri.parse('${widget.worker!.origin}/api/auth/$path');
+                final worker = await readyWorker();
+                final uri = Uri.parse('${worker.origin}/api/auth/$path');
                 if (!await launchUrl(uri,
                     mode: LaunchMode.externalApplication)) {
                   throw StateError('Browser');
                 }
                 awaitingToken = true;
+                moreOpen = true;
                 status = strings.pasteToken;
                 statusTone = StatusTone.info;
               }),
       child: Text(title));
 
-  List<Widget> setup() => [
-        TextField(
-            controller: host,
-            keyboardType: TextInputType.url,
-            autocorrect: false,
-            decoration: InputDecoration(
-                labelText: strings.urlLabel, hintText: strings.urlHint)),
-        button(strings.connect, () => test(true)),
-        for (final url in widget.servers.saved)
-          ListTile(
-              title: Text(url),
-              onTap: busy
-                  ? null
-                  : () {
-                      host.text = url;
-                      run(() => test(true));
-                    }),
-        more([
-          OutlinedButton(
-              onPressed: busy ? null : () => run(() => test(false)),
-              child: Text(strings.testConnection)),
-          link(strings.guidedSetup, () => EmailPage.setup.open(context, null)),
-        ]),
+  List<Widget> secondFactor() => [
+        Text(strings.twoFactor),
+        for (final m in challenge!['methods'])
+          ChoiceChip(
+              label: Text(m == 'totp' ? strings.authenticator : strings.passkey),
+              selected: method == m,
+              onSelected: (_) => setState(() => method = m)),
+        if (method == 'totp')
+          TextField(
+              onChanged: (v) => code = v,
+              keyboardType: TextInputType.number,
+              maxLength: 6,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: InputDecoration(labelText: strings.currentCode)),
+        button(method == 'totp' ? strings.verify : strings.usePasskey, () async {
+          if (method == 'totp' && code.length != 6) {
+            throw FormatException(strings.sixDigits);
+          }
+          await authenticate();
+        }),
+        TextButton(
+            onPressed: () => setState(() {
+                  challenge = null;
+                  password = email = code = token = '';
+                }),
+            child: Text(strings.back)),
       ];
 
-  List<Widget> signIn() => [
-        if (core) ...[
-          button(strings.coreSignIn, startCore),
-          const Divider(),
-        ],
+  List<Widget> moreOptions() => [
+        OutlinedButton(
+            onPressed: busy ? null : () => run(test),
+            child: Text(strings.testConnection)),
+        link(strings.guidedSetup, () => EmailPage.setup.open(context, api)),
+        link(strings.offline, () => run(() => widget.connect(null))),
         TextField(
             keyboardType: TextInputType.emailAddress,
             onChanged: (v) => email = v,
@@ -259,116 +290,147 @@ class _AccessState extends State<Access> {
         link(
             strings.forgotPassword,
             () => EmailPage.forgot
-                .open(context, widget.worker, email: email.trim())),
-        more([
-          if (awaitingToken) ...[
-            TextField(
-                obscureText: true,
-                onChanged: (v) => token = v,
-                decoration: InputDecoration(labelText: strings.tokenLabel)),
-            OutlinedButton(
-                onPressed: busy
-                    ? null
-                    : () => run(() async {
-                          final value = token
-                              .trim()
-                              .replaceFirst(
-                                  RegExp(r'^Bearer\s+', caseSensitive: false),
-                                  '')
-                              .trim();
-                          if (value.isEmpty) {
-                            throw FormatException(strings.enterToken);
-                          }
-                          widget.login!(value);
-                        }),
-                child: Text(strings.continueAction)),
-          ],
-          for (final (page, title) in [
-            (EmailPage.reset, strings.resetPassword),
-            (EmailPage.verify, strings.verifyEmail),
-            (EmailPage.setup, strings.guidedSetup)
-          ])
-            link(
-                title,
-                () => page.open(context, widget.worker,
-                    email: email.trim())),
-        ]),
-      ];
-
-  List<Widget> secondFactor() => [
-        Text(strings.twoFactor),
-        for (final m in challenge!['methods'])
-          ChoiceChip(
-              label:
-                  Text(m == 'totp' ? strings.authenticator : strings.passkey),
-              selected: method == m,
-              onSelected: (_) => setState(() => method = m)),
-        if (method == 'totp')
+                .open(context, api, email: email.trim())),
+        if (awaitingToken) ...[
           TextField(
-              onChanged: (v) => code = v,
-              keyboardType: TextInputType.number,
-              maxLength: 6,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: InputDecoration(labelText: strings.currentCode)),
-        button(method == 'totp' ? strings.verify : strings.usePasskey,
-            () async {
-          if (method == 'totp' && code.length != 6) {
-            throw FormatException(strings.sixDigits);
-          }
-          await authenticate();
-        }),
-        TextButton(
-            onPressed: () => setState(() {
-                  challenge = null;
-                  password = email = code = token = '';
-                }),
-            child: Text(strings.back)),
+              obscureText: true,
+              onChanged: (v) => token = v,
+              decoration: InputDecoration(labelText: strings.tokenLabel)),
+          OutlinedButton(
+              onPressed: busy
+                  ? null
+                  : () => run(() async {
+                        final value = token
+                            .trim()
+                            .replaceFirst(
+                                RegExp(r'^Bearer\s+', caseSensitive: false), '')
+                            .trim();
+                        if (value.isEmpty) {
+                          throw FormatException(strings.enterToken);
+                        }
+                        await readyWorker();
+                        widget.login!(value);
+                      }),
+              child: Text(strings.continueAction)),
+        ],
+        for (final (page, title) in [
+          (EmailPage.reset, strings.resetPassword),
+          (EmailPage.verify, strings.verifyEmail),
+        ])
+          link(title, () => page.open(context, api, email: email.trim())),
       ];
 
   @override
   Widget build(BuildContext context) {
-    final login = widget.login != null;
+    final tokens = BlastoTokens.of(context);
     return Center(
         child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
             child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 400),
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 12,
-                    children: [
-                      Image.asset('assets/repo-icons/vibe-512.png',
-                          height: 48, excludeFromSemantics: true),
-                      Text(strings.appName,
-                          textAlign: TextAlign.center,
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleLarge
-                              ?.copyWith(fontWeight: FontWeight.w600)),
-                      if (login)
-                        Text(Uri.parse(widget.worker!.origin).authority,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                                color: BlastoTokens.of(context).muted)),
-                      const SizedBox(height: 4),
-                      if (!login)
-                        ...setup()
-                      else if (challenge == null)
-                        ...signIn()
-                      else
-                        ...secondFactor(),
-                      if (busy) const LinearProgressIndicator(),
-                      if (status.isNotEmpty)
-                        Text(status,
-                            style: TextStyle(
-                                color: BlastoTokens.of(context)
-                                    .status(statusTone)
-                                    .text)),
-                      if (login)
-                        link(strings.switchServer,
-                            () => run(() => widget.connect(''))),
-                      link(strings.offline,
-                          () => run(() => widget.connect(null))),
-                    ]))));
+                child: DecoratedBox(
+                    decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(cardRadius),
+                        boxShadow: [
+                          BoxShadow(
+                              color: tokens.barrier.withValues(alpha: 0.08),
+                              blurRadius: 24,
+                              offset: const Offset(0, 8))
+                        ]),
+                    child: Material(
+                        color: tokens.surface,
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(cardRadius),
+                            side: BorderSide(color: tokens.line)),
+                        clipBehavior: Clip.antiAlias,
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Container(
+                                  height: 4,
+                                  decoration: BoxDecoration(
+                                      gradient: LinearGradient(colors: [
+                                    tokens.accent,
+                                    tokens.accentStrong,
+                                    const Color(0xFFF2C14E)
+                                  ]))),
+                              Padding(
+                                  padding:
+                                      const EdgeInsets.fromLTRB(24, 28, 24, 24),
+                                  child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      spacing: 12,
+                                      children: [
+                                        Center(
+                                            child: ClipRRect(
+                                                borderRadius:
+                                                    BorderRadius.circular(16),
+                                                child: Image.asset(
+                                                    'assets/repo-icons/vibe-512.png',
+                                                    width: 72,
+                                                    height: 72,
+                                                    excludeFromSemantics:
+                                                        true))),
+                                        Text(strings.appName,
+                                            textAlign: TextAlign.center,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .titleLarge
+                                                ?.copyWith(
+                                                    fontWeight:
+                                                        FontWeight.w600)),
+                                        if (challenge == null) ...[
+                                          TextField(
+                                              controller: host,
+                                              keyboardType: TextInputType.url,
+                                              autocorrect: false,
+                                              decoration: InputDecoration(
+                                                  labelText: strings.urlLabel,
+                                                  hintText: strings.urlHint)),
+                                          button(strings.coreSignIn,
+                                              () => connectVibe(start: true)),
+                                          Text(strings.oneSignIn,
+                                              textAlign: TextAlign.center,
+                                              style: TextStyle(
+                                                  color: tokens.muted,
+                                                  fontSize: 13)),
+                                        ] else
+                                          ...secondFactor(),
+                                        Theme(
+                                            data: Theme.of(context).copyWith(
+                                                dividerColor:
+                                                    Colors.transparent),
+                                            child: ExpansionTile(
+                                                key: ValueKey(moreOpen),
+                                                initiallyExpanded: moreOpen,
+                                                maintainState: true,
+                                                tilePadding: EdgeInsets.zero,
+                                                childrenPadding:
+                                                    const EdgeInsets.only(
+                                                        top: 8),
+                                                title: Text(strings.moreOptions,
+                                                    style: TextStyle(
+                                                        color: tokens.muted,
+                                                        fontSize: 14)),
+                                                children: [
+                                                  Column(
+                                                      crossAxisAlignment:
+                                                          CrossAxisAlignment
+                                                              .stretch,
+                                                      spacing: 12,
+                                                      children: moreOptions())
+                                                ])),
+                                        if (busy)
+                                          const LinearProgressIndicator(),
+                                        if (status.isNotEmpty)
+                                          Text(status,
+                                              textAlign: TextAlign.center,
+                                              style: TextStyle(
+                                                  color: tokens
+                                                      .status(statusTone)
+                                                      .text)),
+                                      ]))
+                            ]))))));
   }
 }

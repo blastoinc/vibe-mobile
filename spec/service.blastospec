@@ -72,7 +72,7 @@
       "blob_backends": ["delegated_to_vibe_worker"],
       "worker_local_rules": [
         "Thin-client storage delegation: never connect directly to D1, Hyperdrive, R2, S3, Azure Blob, or GCS",
-        "Only local preferences, cached project trees, and session state live on device; bearer tokens stay in memory"
+        "Only local preferences, cached project trees, session state and the shared blasto_accounts_v1 store live on device. Access, refresh and ID tokens stay in that store and are sent only to the workspace origin"
       ]
     },
     "auth": {
@@ -81,8 +81,8 @@
       "mfa_methods": ["totp", "webauthn", "passkey"],
       "invariants": [
         "Verify /api/health before saving a server origin",
-        "Keep bearer tokens in memory only",
-        "Use Blasto Core sign-in only when the workspace reports sso_enabled, and keep email, GitHub and Cloudflare sign-in"
+        "Keep bearer tokens in the shared blasto_accounts_v1 store and send them only to the workspace origin",
+        "Show the unified Blasto login screen, resolve the workspace from the customer's Blasto URL, and keep email, GitHub and Cloudflare sign-in under More options"
       ]
     },
     "vcs_providers": ["github", "bitbucket", "origin"],
@@ -116,8 +116,18 @@
       "severity": "must"
     },
     {
+      "id": "shared-accounts",
+      "rule": "Share one blasto_accounts_v1 document across Blasto Bots, Blasto Vibe, Blasto Pulse and Blasto Command Center. The document is {activeAccountId, accounts:[{id, blastoUrl, email, displayName, accessToken, refreshToken, idToken, expiresAt, addedAt}]}. iOS reads and writes it in Keychain access group 4A65AJT797.dev.blasto.shared with service dev.blasto.shared.accounts. Android stores it encrypted and exposes a signature-protected ContentProvider at <applicationId>.blasto_accounts, then merges peer providers on startup. On launch, use activeAccountId when a saved account is present. The account menu lists the active account, other saved accounts, Add another account and Sign out.",
+      "severity": "must"
+    },
+    {
+      "id": "unified-login",
+      "rule": "The signed-out screen is one centered card with the Blasto Vibe icon, the title Blasto Vibe, one Blasto URL field, one Sign in with Blasto Core button and the subtitle One sign-in works across all Blasto apps. Add https when the customer omits it, strip trailing slashes and remember the saved Blasto URL. Resolve the Vibe workspace and Core sign-in origin from that URL with Core discovery or sibling hosts on the customer's domain. Never hardcode a vendor hostname. Keep Demo / Offline and other sign-in methods in a collapsed More options section.",
+      "severity": "must"
+    },
+    {
       "id": "core-sso",
-      "rule": "Offer Blasto Core sign-in only when GET /api/auth/status or GET /api/auth/session returns sso_enabled true with sso_login_url /api/auth/sso/login. Take the Core origin from that URL's redirect to /authorize and require HTTPS, an exact issuer match and same-origin endpoints in /.well-known/openid-configuration. Open the system browser with the public client vibe-mobile, Authorization Code, PKCE S256, scope openid profile email, state, nonce and redirect URI blasto-vibe://auth/callback. Reject callbacks with another state, an error or no single code. Keep Core tokens in memory, send the access token only to the workspace origin and share one renewal per single-use refresh token. Return to sign-in when Core ends the session. Sign-out calls POST /api/auth/logout and opens end_session_endpoint with id_token_hint, which ends the session in every Blasto app. Password, GitHub and Cloudflare sign-in stay available. Do not offer a standalone bearer or session token field.",
+      "rule": "The login screen always offers Sign in with Blasto Core. Start Core only when GET /api/auth/status or GET /api/auth/session returns sso_enabled true with sso_login_url /api/auth/sso/login. Take the Core origin from that URL's redirect to /authorize and require HTTPS, an exact issuer match and same-origin endpoints in /.well-known/openid-configuration. Open the system browser with the public client vibe-mobile, Authorization Code, PKCE S256, scope openid profile email, state, nonce and redirect URI blasto-vibe://auth/callback. Reject callbacks with another state, an error or no single code. Keep Core tokens in the shared blasto_accounts_v1 store, send the access token only to the workspace origin and share one renewal per single-use refresh token. Return to sign-in when Core ends the session. Sign-out calls POST /api/auth/logout and opens end_session_endpoint with id_token_hint, which ends the session in every Blasto app. Password, GitHub and Cloudflare sign-in stay available under More options. Do not offer a standalone bearer or session token field.",
       "severity": "must"
     },
     {
@@ -272,7 +282,11 @@
         { "method": "POST", "path": "/token" },
         { "method": "GET", "path": "/logout" }
       ],
-      "fallback_behavior": "Used only when the workspace reports sso_enabled. Otherwise, or while Core is unavailable, keep password, GitHub and Cloudflare sign-in available and never report an unconfirmed sign-out as done."
+      "optional_endpoints": [
+        { "method": "GET", "path": "/api/capabilities",
+          "notes": "Public Core discovery used when the customer enters a Core or base Blasto URL." }
+      ],
+      "fallback_behavior": "Used when the resolved workspace reports sso_enabled. Otherwise, or while Core is unavailable, keep password, GitHub and Cloudflare sign-in available under More options and never report an unconfirmed sign-out as done."
     },
     {
       "service": "vibe",

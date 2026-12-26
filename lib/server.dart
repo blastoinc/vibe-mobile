@@ -7,7 +7,7 @@ import 'core_sso.dart';
 import 'domain.dart';
 import 'schedule.dart';
 
-const invalidHostMessage = 'Enter a valid HTTPS host, such as vibe.blasto.dev';
+const invalidHostMessage = 'Enter a valid HTTPS host, such as blasto.yourdomain.com';
 String normalize(String input) {
   final raw = input.trim();
   final value = raw.contains('://') ? raw : 'https://$raw';
@@ -40,11 +40,27 @@ class Servers {
   final SharedPreferences prefs;
   List<String> get saved => prefs.getStringList('servers') ?? [];
   String? get active => prefs.getString('active');
+  String? get blastoUrl => prefs.getString('blastoUrl');
   bool get demo => prefs.getBool('demo') ?? false;
-  Future<void> select(String input) async {
+  Future<void> rememberBlastoUrl(String input) async {
+    try {
+      await prefs.setString('blastoUrl', Uri.parse(normalize(input)).authority);
+    } on FormatException {
+      final host = input
+          .trim()
+          .replaceFirst(RegExp(r'^https?://'), '')
+          .replaceAll(RegExp(r'/+$'), '');
+      if (host.isNotEmpty) await prefs.setString('blastoUrl', host);
+    }
+  }
+
+  Future<void> select(String input, {String? blastoUrl}) async {
     final url = normalize(input);
     await prefs.setStringList('servers', {...saved, url}.toList());
     await prefs.setString('active', url);
+    if (blastoUrl != null || this.blastoUrl == null) {
+      await rememberBlastoUrl(blastoUrl ?? input);
+    }
     await offline(false);
   }
 

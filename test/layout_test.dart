@@ -71,7 +71,7 @@ void main() {
       await launch(t, size: size, project: bound);
       expect(find.byType(SessionList), findsNothing);
       expect(find.byType(NavigationBar), findsNothing);
-      expect(inBar(find.byType(IconButton)), findsNWidgets(2));
+      expect(inBar(find.byType(IconButton)), findsNWidgets(3));
       expect(inBar(find.text('My project')), findsOneWidget);
       expect(t.getCenter(inBar(find.text('My project'))).dx,
           moreOrLessEquals(size.width / 2, epsilon: 6));

@@ -69,15 +69,23 @@ void main() {
 
   testWidgets('setup, normalization, email and MFA', (t) async {
     await launch(t, demo: false);
+    expect(find.text('Blasto URL'), findsOneWidget);
+    expect(find.text('Sign in with Blasto Core'), findsOneWidget);
+    expect(find.text('One sign-in works across all Blasto apps.'), findsOneWidget);
+    expect(find.text('Cloudflare URL'), findsNothing);
+    expect(find.text('Connect'), findsNothing);
+    expect(find.text('Demo / Offline'), findsNothing);
     await t.enterText(find.byType(TextField), 'http://unsafe.dev');
-    await tap(t, find.text('Connect'));
+    await tap(t, find.text('Sign in with Blasto Core'));
     expect(find.textContaining('valid HTTPS'), findsOneWidget);
     await t.enterText(find.byType(TextField), 'VIBE.blasto.dev/');
-    await tap(t, find.text('Connect'));
+    await tap(t, find.text('Sign in with Blasto Core'));
     expect(Servers(box.prefs).active, 'https://vibe.blasto.dev');
+    expect(Servers(box.prefs).blastoUrl, 'vibe.blasto.dev');
     await tap(t, find.text('Sign in'));
     expect(find.textContaining('Passkey'), findsOneWidget);
-    await t.enterText(find.byType(TextField), '123456');
+    await t.enterText(
+        find.widgetWithText(TextField, 'Current 6-digit code'), '123456');
     await tap(t, find.text('Verify'));
     expect(find.text('claude/haiku'), findsOneWidget);
   });

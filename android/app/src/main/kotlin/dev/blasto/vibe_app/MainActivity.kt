@@ -35,6 +35,28 @@ class MainActivity : FlutterActivity() {
                 }
                 result.success(TimeZone.getDefault().id)
             }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.blasto.vibe_app/accounts")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "read" -> result.success(BlastoAccountsStore.read(this))
+                    "write" -> {
+                        val json = call.arguments as? String
+                        if (json == null) {
+                            result.error("bad_args", "Expected JSON", null)
+                        } else {
+                            BlastoAccountsStore.write(this, json)
+                            result.success(null)
+                        }
+                    }
+                    "peers" -> {
+                        val peers = BlastoAccountsStore.peers(this)
+                        val merged = BlastoAccountsStore.merge(BlastoAccountsStore.read(this), peers)
+                        if (merged.isNotBlank()) BlastoAccountsStore.write(this, merged)
+                        result.success(peers)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.blasto.vibe_app/badges")
             .setMethodCallHandler { call, result ->
                 if (call.method != "setBadgeCount") {

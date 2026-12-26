@@ -7,6 +7,8 @@ import 'package:flutter/material.dart';
 
 import 'access.dart';
 import 'app_switcher.dart';
+import 'blasto_accounts.dart';
+import 'blasto_login.dart';
 import 'car_voice.dart';
 import 'chat.dart';
 import 'core_sso.dart';
@@ -44,6 +46,7 @@ class VibeApp extends StatefulWidget {
 class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
   late final servers = Servers(widget.inbox.prefs);
   late final themes = ThemeController(servers.prefs);
+  late final accounts = BlastoAccounts(servers.prefs);
   late bool setup = !servers.demo && servers.active == null;
   late Worker? worker = servers.demo || servers.active == null
       ? null
@@ -51,6 +54,9 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
   late final locales = LocaleController(servers.prefs);
   final navigator = GlobalKey<NavigatorState>();
   final coreCallbacks = StreamController<Uri>.broadcast();
+  bool restoring = true, addingAccount = false;
+  String accountEmail = '';
+  Future<void> accountWrites = Future.value();
 
   @override
   void initState() {
@@ -61,6 +67,60 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
     themes.addListener(refresh);
     locales.attach(worker);
     themes.attach(worker);
+    unawaited(restoreAccounts());
+  }
+
+  Future<void> restoreAccounts() async {
+    try {
+      await accounts.sync();
+      final account = accounts.store.active;
+      if (account != null && !servers.demo && account.accessToken.isNotEmpty) {
+        await useAccount(account);
+      }
+    } catch (_) {
+      // A missing peer store or expired session falls back to the login card.
+    }
+    if (mounted) setState(() => restoring = false);
+  }
+
+  Future<void> useAccount(BlastoAccount account) async {
+    final probe = widget.factory(
+        normalize(account.blastoUrl.isEmpty ? servers.active ?? '' : account.blastoUrl));
+    try {
+      final targets = await resolveBlasto(
+          account.blastoUrl.isEmpty ? probe.origin : account.blastoUrl,
+          probe.client);
+      if (worker?.origin != targets.vibe) await connect(targets.vibe);
+      await servers.rememberBlastoUrl(account.blastoUrl);
+      await accounts.activate(account.id);
+      if (account.idToken.isNotEmpty) {
+        try {
+          final provider =
+              await CoreProvider.find(targets.vibe, worker!.client);
+          final claims = idTokenClaims(account.idToken);
+          final session = CoreSession.restore(
+            provider,
+            worker!.client,
+            accessToken: account.accessToken,
+            idToken: account.idToken,
+            refreshToken:
+                account.refreshToken.isEmpty ? null : account.refreshToken,
+            expiresAt: DateTime.tryParse(account.expiresAt) ?? DateTime.now(),
+            subject: claims['sub'] is String && (claims['sub'] as String).isNotEmpty
+                ? claims['sub'] as String
+                : account.id,
+          );
+          await session.ensureFresh();
+          signedIn(core: session, persist: false);
+          return;
+        } on Exception {
+          // Fall through to the saved access token.
+        }
+      }
+      signedIn(token: account.accessToken, persist: false);
+    } finally {
+      if (probe.client != worker?.client) probe.client.close();
+    }
   }
 
   void refresh() => setState(() {});
@@ -73,7 +133,7 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
     return true;
   }
 
-  void signedIn({String? token, CoreSession? core}) {
+  void signedIn({String? token, CoreSession? core, bool persist = true}) {
     final old = worker!;
     final next = Worker(old.origin,
         client: old.client,
@@ -86,10 +146,47 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
       signedOut();
       next.client.close();
     };
-    setState(() => worker = next);
+    setState(() {
+      worker = next;
+      addingAccount = false;
+    });
     locales.attach(next);
     themes.attach(next);
     unawaited(next.acknowledgePairing());
+    if (persist) {
+      accountWrites = accountWrites.then((_) => rememberAccount(next));
+    }
+  }
+
+  Future<void> rememberAccount(Worker session) async {
+    final token = session.token;
+    if (token == null || token.isEmpty) return;
+    final core = session.core;
+    final claims = core == null ? const <String, dynamic>{} : idTokenClaims(core.idToken);
+    final email = claims['email'] is String
+        ? claims['email'] as String
+        : accountEmail;
+    final name = claims['name'] is String
+        ? claims['name'] as String
+        : (email.isNotEmpty ? email : session.origin);
+    final blastoUrl = servers.blastoUrl ?? Uri.parse(session.origin).authority;
+    final id = core != null
+        ? 'core:${core.subject}:$blastoUrl'
+        : 'session:${email.isEmpty ? session.origin : email}:$blastoUrl';
+    await accounts.upsert(BlastoAccount(
+      id: id,
+      blastoUrl: blastoUrl.startsWith('http') ? blastoUrl : 'https://$blastoUrl',
+      email: email,
+      displayName: name,
+      accessToken: token,
+      refreshToken: core?.refreshToken ?? '',
+      idToken: core?.idToken ?? '',
+      expiresAt: (core?.expiresAt ?? DateTime.now().add(const Duration(hours: 1)))
+          .toUtc()
+          .toIso8601String(),
+      addedAt: DateTime.now().toUtc().toIso8601String(),
+    ));
+    if (mounted) setState(() {});
   }
 
   /// Returns to the sign-in screen without closing the old worker.
@@ -112,9 +209,19 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
       }
     }
     if (!mounted || worker != old) return;
+    await accountWrites;
+    final remaining = await accounts.remove(accounts.store.active?.id ?? '');
     signedOut();
     final ended = await old.signOut();
     old.client.close();
+    if (remaining != null) {
+      try {
+        await useAccount(remaining);
+        return;
+      } catch (_) {
+        // Show the login card if the next saved account cannot be restored.
+      }
+    }
     // The browser holds the Core cookie that other Blasto apps share.
     final page = old.core?.logoutUrl;
     var opened = false;
@@ -127,6 +234,17 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
     }
     if (!ended && !opened) warnSignOut();
   }
+
+  Future<void> switchAccount(String id) async {
+    BlastoAccount? account;
+    for (final item in accounts.store.accounts) {
+      if (item.id == id) account = item;
+    }
+    if (account == null || account.id == accounts.store.active?.id) return;
+    await useAccount(account);
+  }
+
+  void addAccount() => setState(() => addingAccount = true);
 
   void warnSignOut() {
     final context = navigator.currentContext;
@@ -179,20 +297,38 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
       darkTheme: palette(true),
       themeMode: themes.mode,
       home: Builder(builder: (context) {
-        if (setup || worker != null && worker!.token == null) {
+        if (restoring) {
+          return const Scaffold(
+              body: Center(child: CircularProgressIndicator()));
+        }
+        if (setup ||
+            addingAccount ||
+            worker != null && worker!.token == null) {
           return Scaffold(
               body: SafeArea(
-                  child: Access(servers, connect,
-                      key: ValueKey(setup),
-                      factory: widget.factory,
-                      worker: worker,
-                      onAccount: locales.applyAccount,
-                      browse: widget.browse,
-                      coreCallbacks: coreCallbacks.stream,
-                      coreLogin:
-                          setup ? null : (session) => signedIn(core: session),
-                      login:
-                          setup ? null : (token) => signedIn(token: token))));
+                  child: Column(children: [
+            if (addingAccount)
+              Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                      onPressed: () => setState(() => addingAccount = false),
+                      child: Text(AppLocalizations.of(context)!.back))),
+            Expanded(
+                child: Access(servers, connect,
+                    factory: widget.factory,
+                    worker: addingAccount ? null : worker,
+                    onAccount: (data) {
+                      locales.applyAccount(data);
+                      final user = data['user'];
+                      final email = data['email'] ??
+                          (user is Map ? user['email'] : null);
+                      if (email is String) accountEmail = email;
+                    },
+                    browse: widget.browse,
+                    coreCallbacks: coreCallbacks.stream,
+                    coreLogin: (session) => signedIn(core: session),
+                    login: (token) => signedIn(token: token)))
+          ])));
         }
         return Workspace(
             key: ObjectKey(worker),
@@ -200,7 +336,10 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
             locales: locales,
             themes: themes,
             worker: worker,
+            accounts: accounts.store,
             signOut: signOut,
+            switchAccount: switchAccount,
+            addAccount: addAccount,
             switchServer: () => setState(() => setup = true));
       }));
 }
@@ -213,13 +352,18 @@ class Workspace extends StatefulWidget {
       required this.themes,
       required this.worker,
       required this.signOut,
-      required this.switchServer});
+      required this.switchAccount,
+      required this.addAccount,
+      required this.switchServer,
+      this.accounts = const BlastoAccountStore()});
   final LocaleController locales;
   final ThemeController themes;
   final VibeApp app;
   final Worker? worker;
+  final BlastoAccountStore accounts;
   final Future<void> Function() signOut;
-  final VoidCallback switchServer;
+  final Future<void> Function(String) switchAccount;
+  final VoidCallback addAccount, switchServer;
   @override
   State<Workspace> createState() => _WorkspaceState();
 }
@@ -594,10 +738,54 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     save();
   }
 
+  Widget accountMenu({bool compact = false}) {
+    final active = widget.accounts.active;
+    final others = [
+      for (final account in widget.accounts.accounts)
+        if (account.id != active?.id) account
+    ];
+    String label(BlastoAccount account) => account.displayName.isNotEmpty
+        ? account.displayName
+        : (account.email.isNotEmpty ? account.email : account.blastoUrl);
+    String initial(BlastoAccount? account) {
+      final text = account == null ? '' : label(account);
+      return text.isEmpty ? '?' : text.substring(0, 1).toUpperCase();
+    }
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      ListTile(
+          leading: CircleAvatar(child: Text(initial(active))),
+          title: Text(active == null ? strings.accounts : label(active)),
+          subtitle: active == null || active.email.isEmpty
+              ? null
+              : Text(active.email)),
+      for (final account in others)
+        ListTile(
+            leading: CircleAvatar(child: Text(initial(account))),
+            title: Text(label(account)),
+            subtitle:
+                account.email.isEmpty ? null : Text(account.email),
+            onTap: () => widget.switchAccount(account.id)),
+      ListTile(
+          leading: const Icon(Icons.person_add_outlined),
+          title: Text(strings.addAnotherAccount),
+          onTap: widget.addAccount),
+      if (api != null)
+        ListTile(
+            leading: const Icon(Icons.logout),
+            title: Text(api?.core == null
+                ? strings.signOut
+                : strings.signOutEverywhere),
+            onTap: () => widget.signOut()),
+      if (!compact) const Divider(),
+    ]);
+  }
+
   Widget settings() {
     const inset = EdgeInsets.symmetric(horizontal: 12);
     return ChatColumn(
         child: ListView(padding: const EdgeInsets.all(12), children: [
+      if (api != null) accountMenu(),
       ListTile(
           contentPadding: inset,
           title: Text(strings.appearance),
@@ -638,13 +826,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
               api == null ? strings.offline : Uri.parse(api!.origin).authority),
           trailing: const Icon(Icons.chevron_right),
           onTap: busy ? null : widget.switchServer),
-      if (api != null)
-        ListTile(
-            contentPadding: inset,
-            title: Text(api?.core == null
-                ? strings.signOut
-                : strings.signOutEverywhere),
-            onTap: busy ? null : () => run(widget.signOut)),
       ExpansionTile(
           tilePadding: inset,
           shape: const Border(),
@@ -1072,6 +1253,28 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                     tooltip: strings.newSession,
                     onPressed: startSession,
                     icon: const Icon(Icons.add)),
+              if (api != null)
+                IconButton(
+                    tooltip: strings.accounts,
+                    onPressed: () => showModalBottomSheet<void>(
+                        context: context,
+                        builder: (context) => SafeArea(
+                            child: Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: accountMenu(compact: true)))),
+                    icon: CircleAvatar(
+                        radius: 14,
+                        child: Text(() {
+                          final active = widget.accounts.active;
+                          final text = active == null
+                              ? ''
+                              : (active.displayName.isNotEmpty
+                                  ? active.displayName
+                                  : active.email);
+                          return (text.isEmpty ? '?' : text)
+                              .substring(0, 1)
+                              .toUpperCase();
+                        }()))),
               const SizedBox(width: 4)
             ]),
         body: SafeArea(
