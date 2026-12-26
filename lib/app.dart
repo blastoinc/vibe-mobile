@@ -956,6 +956,12 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       return true;
     }
     if (options == null) return false;
+    final binding = current.binding, bound = binding != null && binding.valid;
+    if (!homes.containsKey(id) &&
+        bound &&
+        binding.provider != VcsProvider.github) {
+      return false;
+    }
     // Work in Blasto Core takes words only. Say so instead of leaving a file behind.
     if (attached.isNotEmpty) throw PlainProblem(strings.workNoFiles);
     if (homes.containsKey(id)) {
@@ -970,12 +976,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       if (next == id) await openJob(id);
       return true;
     }
-    final binding = current.binding;
-    if (binding == null || !binding.valid) {
+    if (binding == null || !bound) {
       await startProject(text);
       return true;
     }
-    if (binding.provider != VcsProvider.github) return false;
     // The same words keep their ID until the server has them, so a repeated
     // send cannot ask for the same work twice.
     final key = '$id\n${binding.repo}\n$text';
