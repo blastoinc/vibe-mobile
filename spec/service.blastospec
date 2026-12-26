@@ -3,7 +3,7 @@
   "kind": "service",
   "service": "vibe-app",
   "repo": "blastoinc/vibe-mobile",
-  "revision": 14,
+  "revision": 13,
   "spec": "Blasto v5",
   "owner": "Blasto Inc",
   "repository": "blastoinc/vibe-mobile",
@@ -141,7 +141,12 @@
     },
     {
       "id": "idea-and-planning-parity",
-      "rule": "Chat still accepts clarifying questions from the Worker.",
+      "rule": "Chat still accepts clarifying questions from the Worker. Idea Generator and Planning Worksheet screens are not part of the mobile app.",
+      "severity": "must"
+    },
+    {
+      "id": "bot-activity-and-marking",
+      "rule": "Bot activity updates and item or milestone marks are displayed with server attribution that clearly tells bots from humans.",
       "severity": "must"
     },
     {
@@ -161,7 +166,7 @@
     },
     {
       "id": "minimal-chrome",
-      "rule": "The bar holds the menu, the session title and new session. The drawer, or a docked rail from 900 logical pixels, holds the app mark, new session, sessions and Settings. The composer holds attach, repository, branch, model and send. Settings holds appearance, language, workspace, sign-out and one More section with push, email preferences, guided setup, Voice & Car Mode, Help & Docs and Schedules. A session is a project. A new one inherits the repository binding and takes its title from the first message. Notification taps for assets or inbox open the session.",
+      "rule": "The bar holds the menu, the session title and new session. The drawer, or a docked rail from 900 logical pixels, holds the app mark, new session, sessions and Settings. The composer holds attach, repository, branch, model and send. Settings holds appearance, language, workspace, sign-out and one More section with push, email preferences, guided setup, Voice & Car Mode, Help & Docs and Schedules. A session is a project. A new one inherits the repository binding and takes its title from the first message. Idea, worksheet, context, sharing, activity, assets, inbox, sub-project, storage, email admin and BlastoSpec status screens are removed. Notification taps for assets or inbox open the session.",
       "severity": "must"
     },
     {
@@ -274,16 +279,79 @@
     },
     {
       "service": "vibe",
+      "interface": "vibe.ideas.v1",
+      "api_version": "v1",
+      "required_capabilities": ["interactive_idea_generator", "idea_promotion"],
+      "required_endpoints": [
+        { "method": "POST", "path": "/api/idea-generator/sessions" },
+        { "method": "POST", "path": "/api/idea-generator/sessions/{id}/message" },
+        { "method": "GET", "path": "/api/idea-generator/sessions/{id}" },
+        { "method": "POST", "path": "/api/idea-generator/sessions/{id}/answer" },
+        { "method": "POST", "path": "/api/idea-generator/sessions/{id}/generate" },
+        { "method": "POST", "path": "/api/idea-generator/sessions/{id}/refine" },
+        { "method": "POST", "path": "/api/idea-generator/sessions/{id}/create-project" },
+        { "method": "POST", "path": "/api/idea-generator/sessions/{id}/promote" }
+      ],
+      "fallback_behavior": "Show the Idea Generator as unavailable without blocking the workspace; never report an unsaved promotion as done."
+    },
+    {
+      "service": "vibe",
+      "interface": "vibe.planning.v1",
+      "api_version": "v1",
+      "required_capabilities": ["structured_clarifying_prompts", "planning_worksheets", "worksheet_jump_nav", "worksheet_one_click_apply"],
+      "required_endpoints": [
+        { "method": "POST", "path": "/api/prompts/clarify" },
+        { "method": "GET", "path": "/api/worksheets" },
+        { "method": "GET", "path": "/api/worksheets/{id}" },
+        { "method": "PATCH", "path": "/api/worksheets/{id}" },
+        { "method": "POST", "path": "/api/worksheets/{id}/apply" },
+        { "method": "POST", "path": "/api/worksheets" },
+        { "method": "POST", "path": "/api/worksheets/{id}/export" },
+        { "method": "POST", "path": "/api/worksheets/{id}/submit" }
+      ],
+      "fallback_behavior": "Keep free-form prompting available; never report an unsaved or unapplied worksheet as done."
+    },
+    {
+      "service": "vibe",
+      "interface": "vibe.context.v1",
+      "api_version": "v1",
+      "required_capabilities": ["system_learned_context", "bidirectional_sync", "context_pin", "context_forget"],
+      "required_endpoints": [
+        { "method": "GET", "path": "/api/context/system" },
+        { "method": "PUT", "path": "/api/context/system" },
+        { "method": "PUT", "path": "/api/context/system/settings" },
+        { "method": "POST", "path": "/api/context/system/{id}/pin" },
+        { "method": "DELETE", "path": "/api/context/system/{id}" },
+        { "method": "POST", "path": "/api/context/system/learn" },
+        { "method": "PATCH", "path": "/api/context/system/{id}" },
+        { "method": "POST", "path": "/api/context/system/sync" }
+      ],
+      "fallback_behavior": "Show learned context as unsynced; never report an unsaved edit, pin or forget as applied."
+    },
+    {
+      "service": "vibe",
       "interface": "vibe.collaboration.v1",
       "api_version": "v1",
-      "required_capabilities": ["per_user_tenant_isolation", "guided_setup_wizard", "email_preferences"],
+      "required_capabilities": ["per_user_tenant_isolation", "project_sharing_rbac", "bot_activity_updates", "bot_item_marking", "guided_setup_wizard", "email_preferences"],
       "required_endpoints": [
+        { "method": "GET", "path": "/api/projects/{id}/shares" },
+        { "method": "POST", "path": "/api/projects/{id}/shares" },
+        { "method": "GET", "path": "/api/projects/{id}/activity" },
+        { "method": "GET", "path": "/api/onboarding/status" },
         { "method": "GET", "path": "/api/notifications/email/preferences" },
         { "method": "PUT", "path": "/api/notifications/email/preferences" },
+        { "method": "DELETE", "path": "/api/projects/{id}/shares/{userId}" },
+        { "method": "POST", "path": "/api/projects/{id}/activity" },
+        { "method": "PATCH", "path": "/api/projects/{id}/activity/{activityId}/mark" },
+        { "method": "GET", "path": "/api/projects/shared" },
+        { "method": "GET", "path": "/api/vibe/capabilities" },
+        { "method": "GET", "path": "/api/vibe/projects" },
+        { "method": "GET", "path": "/api/vibe/projects/{id}/context" },
+        { "method": "POST", "path": "/api/vibe/projects/{id}/context" },
         { "method": "GET", "path": "/api/setup/walkthrough" },
         { "method": "POST", "path": "/api/setup/walkthrough/progress" }
       ],
-      "fallback_behavior": "Show setup status as unavailable and never report an unsaved preference as done. After authenticated Core sign-in, send {\"client\":\"vibe-mobile\"} once to POST /api/setup/walkthrough/progress. Ignore 404 and network errors so pairing and login continue."
+      "fallback_behavior": "Fail closed on shared-project access, show setup status and activity as unavailable and never report an unsaved share or preference as done. After authenticated Core sign-in, send {\"client\":\"vibe-mobile\"} once to POST /api/setup/walkthrough/progress. Ignore 404 and network errors so pairing and login continue."
     },
     {
       "service": "vibe",
@@ -308,6 +376,9 @@
       "interface": "vibe.setup.v1",
       "api_version": "v1",
       "required_endpoints": [
+        { "method": "GET", "path": "/api/storage/config" },
+        { "method": "PUT", "path": "/api/storage/config" },
+        { "method": "POST", "path": "/api/storage/test" },
         { "method": "POST", "path": "/api/auth/forgot-password" },
         { "method": "POST", "path": "/api/auth/reset-password" },
         { "method": "POST", "path": "/api/auth/verify-email/request" },
@@ -321,7 +392,7 @@
         { "method": "GET", "path": "/api/profile/theme", "notes": "Verified account theme_preference. Older Workers may omit it, and the app keeps the local choice." },
         { "method": "PUT", "path": "/api/profile/theme", "notes": "Save theme_preference for the verified account. Older Workers may omit it, and the app keeps the local choice." }
       ],
-      "fallback_behavior": "Show password reset, email verification and email setup as unavailable on older Workers, and never report a failed save, test or email as done."
+      "fallback_behavior": "Show storage setup, password reset, email verification and email setup as unavailable on older Workers, and never report a failed save, test or email as done."
     }
   ]
 }
