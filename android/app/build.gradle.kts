@@ -1,3 +1,6 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -5,6 +8,29 @@ plugins {
 }
 
 if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")
+
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("key.properties")
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+}
+
+fun signingValue(envName: String, propertyName: String): String? {
+    val fromEnv = System.getenv(envName)?.takeIf { it.isNotBlank() }
+    if (fromEnv != null) return fromEnv
+    return keystoreProperties.getProperty(propertyName)?.takeIf { it.isNotBlank() }
+}
+
+val releaseStoreFile = signingValue("CM_KEYSTORE_PATH", "storeFile")
+val releaseStorePassword = signingValue("CM_KEYSTORE_PASSWORD", "storePassword")
+val releaseKeyAlias = signingValue("CM_KEY_ALIAS", "keyAlias")
+val releaseKeyPassword = signingValue("CM_KEY_PASSWORD", "keyPassword")
+val hasReleaseSigning = listOf(
+    releaseStoreFile,
+    releaseStorePassword,
+    releaseKeyAlias,
+    releaseKeyPassword,
+).all { !it.isNullOrBlank() }
 
 android {
     namespace = "dev.blasto.vibe_app"
@@ -34,18 +60,23 @@ android {
         versionName = flutter.versionName
     }
 
-    val keystore = System.getenv("CM_KEYSTORE_PATH")
-    if (keystore != null) {
-        signingConfigs.create("production") {
-            storeFile = file(keystore)
-            storePassword = System.getenv("CM_KEYSTORE_PASSWORD")
-            keyAlias = System.getenv("CM_KEY_ALIAS")
-            keyPassword = System.getenv("CM_KEY_PASSWORD")
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseStoreFile!!)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
         }
     }
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName(if (keystore == null) "debug" else "production")
+            signingConfig = if (hasReleaseSigning) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 }

@@ -19,8 +19,10 @@ The device speech provider may process audio online. The app sends text through 
 
 ## Apple CarPlay and Siri
 
+Customer iOS builds omit the CarPlay scene and CarPlay capability until Apple grants a CarPlay entitlement. Phone voice and Siri stay available. Adding an entitlement alone does not restore CarPlay. Restoring it also requires a CarPlay scene in `Info.plist` and a CarPlay scene delegate on the Runner target.
+
 1. Request the [CarPlay entitlement](https://developer.apple.com/carplay/) for [voice-based conversation](https://developer.apple.com/documentation/carplay/voice-based-conversation). Explain the four actions and provide a review account. Enable the approved capability for the Runner App ID, add the exact granted `com.apple.developer.carplay-*` key to Runner's signed entitlements and regenerate provisioning profiles. The wildcard is descriptive. Never sign with a literal wildcard.
-2. Check the Runner target contains the Swift sources and English and Spanish strings. Use a signed build on a supported OS. Confirm the CarPlay scene loads a list and a voice template, test disconnect and reconnect, then verify phone badges still update.
+2. After the entitlement is granted, restore the CarPlay scene and scene delegate, then check the Runner target contains the Swift sources and English and Spanish strings. Use a signed build on a supported OS. Confirm the CarPlay scene loads a list and a voice template, test disconnect and reconnect, then verify phone badges still update.
 3. On iOS 16 or later enable Siri and Shortcuts for Blasto Vibe. Confirm the four [App Shortcuts](https://developer.apple.com/documentation/appintents/app-shortcuts) appear after installation. Set Siri and app language to match the voice picker. Say “Capture idea in Blasto Vibe”, “Check Blasto Vibe status” and “Capturar idea en Blasto Vibe”. Verify the idea prompt and a single dialog. Test the question and summary shortcuts in each language.
 
 ## Android Auto

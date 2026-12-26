@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -51,6 +52,13 @@ void main() {
   });
 
   tearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+  test('customer iOS builds omit the CarPlay scene', () {
+    final plist = File('ios/Runner/Info.plist').readAsStringSync();
+    expect(plist, isNot(contains('CPTemplateApplicationSceneSessionRoleApplication')));
+    expect(plist, isNot(contains('CarPlaySceneDelegate')));
+    expect(File('ios/Runner/CarPlaySceneDelegate.swift').existsSync(), isFalse);
+  });
 
   test('limits sentences and characters without splitting emoji', () {
     expect(drivingReply(' Done.\n  Ready? More!'), 'Done. Ready?');

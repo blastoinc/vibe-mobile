@@ -34,3 +34,65 @@ workflows:
       - flutter build ipa --release --build-number=$BUILD_NUMBER --export-options-plist=$HOME/export_options.plist
     artifacts:
       - build/ios/ipa/*.ipa
+  ios-testflight:
+    name: iOS TestFlight
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: blasto_asc
+    environment:
+      flutter: 3.47.9
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: dev.blasto.vibeApp
+    scripts:
+      - name: Get Flutter packages
+        script: flutter pub get
+      - name: Flutter analyze
+        script: flutter analyze
+      - name: Flutter tests
+        script: flutter test
+      - name: Set up code signing
+        script: xcode-project use-profiles
+      - name: Build signed IPA
+        script: flutter build ipa --release --build-number=$PROJECT_BUILD_NUMBER --export-options-plist=$HOME/export_options.plist
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+  android-release:
+    name: Android release
+    instance_type: linux_x2
+    environment:
+      flutter: 3.47.9
+      java: 17
+      android_signing:
+        - blasto_upload_keystore
+    scripts:
+      - name: Get Flutter packages
+        script: flutter pub get
+      - name: Flutter analyze
+        script: flutter analyze
+      - name: Flutter tests
+        script: flutter test
+      - name: Build signed release AAB
+        script: flutter build appbundle --release --build-number=$PROJECT_BUILD_NUMBER
+      - name: Build signed release APK
+        script: flutter build apk --release --build-number=$PROJECT_BUILD_NUMBER
+    artifacts:
+      - build/app/outputs/bundle/release/*.aab
+      - build/app/outputs/flutter-apk/*.apk
+    publishing:
+      scripts:
+        - name: Publish to Google Play internal track
+          script: |
+            if [ -z "${GCLOUD_SERVICE_ACCOUNT_CREDENTIALS:-}" ]; then
+              echo "GCLOUD_SERVICE_ACCOUNT_CREDENTIALS is not configured; skipping Google Play publish."
+              exit 0
+            fi
+            google-play bundles publish \
+              --credentials @env:GCLOUD_SERVICE_ACCOUNT_CREDENTIALS \
+              --bundle build/app/outputs/bundle/release/app-release.aab \
+              --track internal
