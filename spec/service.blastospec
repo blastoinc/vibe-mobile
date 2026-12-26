@@ -175,6 +175,11 @@
       "severity": "must"
     },
     {
+      "id": "markdown-replies",
+      "rule": "Render assistant chat replies, Help chat replies and schedule run findings as GitHub-Flavored Markdown: headings, bold, italic, strikethrough, ordered and unordered lists, blockquotes, inline code, fenced code, clickable http, https and mailto links, and tables. Keep user-typed messages as plain text. Never interpret HTML. Unsafe link schemes stay visible text.",
+      "severity": "must"
+    },
+    {
       "id": "compiled-only-distribution",
       "rule": "Customer builds are Flutter release builds (flutter build with --release). Ship only compiled output: no source checkout, raw source, source maps, tests or specs. A release must not ship if its artifact includes source files or source maps. Keep installation easy.",
       "severity": "must"

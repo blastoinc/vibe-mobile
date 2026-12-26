@@ -8,6 +8,7 @@ import 'package:vibe_mobile/core/i18n/date_time_format.dart';
 import 'package:vibe_mobile/help.dart';
 import 'package:vibe_mobile/help_docs.dart';
 import 'package:vibe_mobile/l10n/app_localizations.dart';
+import 'package:vibe_mobile/markdown.dart';
 import 'package:vibe_mobile/server.dart';
 
 void main() {
@@ -145,4 +146,37 @@ void main() {
       expect(find.text(strings.helpLocal), findsNothing);
     });
   }
+
+  testWidgets('Help assistant replies render Markdown and questions stay plain',
+      (tester) async {
+    final worker = Worker('https://vibe.blasto.dev',
+        token: 'session',
+        client: MockClient((request) async {
+          if (request.url.path.contains('/help/docs')) {
+            return http.Response(
+                '{"app_version":"$helpRelease","language":"en","articles":[]}',
+                200);
+          }
+          return http.Response(
+              '{"answer":"# Title\\n\\nUse **Core** and [docs](https://blasto.dev).","citations":[],"ai_configured":true,"language":"en"}',
+              200);
+        }));
+    await tester.pumpWidget(MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: HelpScreen(worker)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(en.helpAssistant));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '**not bold**');
+    await tester.tap(find.byTooltip(en.send));
+    await tester.pumpAndSettle();
+    expect(find.byType(MarkdownView), findsOneWidget);
+    expect(find.text('Title'), findsOneWidget);
+    expect(find.textContaining('Core'), findsWidgets);
+    expect(find.textContaining('docs'), findsOneWidget);
+    expect(find.text('**not bold**'), findsOneWidget);
+    expect(find.text('# Title'), findsNothing);
+  });
 }
