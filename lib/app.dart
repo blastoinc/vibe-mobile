@@ -956,6 +956,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       return true;
     }
     if (options == null) return false;
+    // Work in Blasto Core takes words only. Say so instead of leaving a file behind.
+    if (attached.isNotEmpty) throw PlainProblem(strings.workNoFiles);
     if (homes.containsKey(id)) {
       if (work == null) await openJob(id);
       final now = work;
@@ -1558,6 +1560,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                         strings.microphone,
                       StateError(message: 'Push token unavailable') =>
                         strings.pushError,
+                      PlainProblem(:final message) => message,
                       _ => strings.requestFailed
                     },
                     style: TextStyle(
@@ -1715,6 +1718,12 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
 String sessionTitle(String text) {
   final line = text.trim().split('\n').first.trim().characters;
   return line.length > 48 ? '${line.take(47)}…' : '$line';
+}
+
+/// A problem whose message says what to do, in the person's language.
+class PlainProblem implements Exception {
+  const PlainProblem(this.message);
+  final String message;
 }
 
 /// What happens with a piece of work, for people who never saw a pull request.

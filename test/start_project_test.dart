@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -49,11 +50,15 @@ void main() {
   /// The answers of each path, used up in order. The last one stays.
   late Map<String, List<http.Response>> answers;
 
+  /// The file that the picker answers with.
+  Asset? picked;
+
   /// Holds the reply to an answer until the test lets it go.
   Completer<http.Response>? slow;
 
   setUp(() {
     slow = null;
+    picked = null;
     calls = [];
     opened = [];
     answers = {
@@ -108,7 +113,9 @@ void main() {
       'coding-projects:$origin': jsonEncode(homes)
     });
     box = Inbox(await SharedPreferences.getInstance(), FakePush());
-    await t.pumpWidget(VibeApp(box, () async => null,
+    await t.pumpWidget(VibeApp(
+        box,
+        () async => picked,
         browse: (url) async {
           opened.add(url);
           return true;
@@ -379,6 +386,25 @@ void main() {
     expect(find.textContaining('Which color?'), findsOneWidget);
     expect(t.widget<TextField>(find.byType(TextField)).controller!.text,
         'And a foo');
+  });
+
+  testWidgets('a file is never left behind without a word', (t) async {
+    await launch(t, project: Project('root', ''));
+    final asset = File('${Directory.systemTemp.path}/screen.png')
+      ..writeAsStringSync('x');
+    addTearDown(asset.deleteSync);
+    picked = Asset('f', 'screen.png', asset.path, 1, 'image/png');
+    await t.enterText(find.byType(TextField), words);
+    await t.runAsync(() async {
+      await t.tap(find.byTooltip('Attach'));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
+    await t.pumpAndSettle();
+    expect(find.widgetWithText(InputChip, 'screen.png'), findsOneWidget);
+    await tap(t, find.byTooltip('Send'));
+    expect(find.textContaining('Files cannot go along'), findsOneWidget);
+    expect(find.widgetWithText(InputChip, 'screen.png'), findsOneWidget);
+    expect(posts('projects/start'), isEmpty);
   });
 
   testWidgets('a notification opens the work it is about', (t) async {

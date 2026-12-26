@@ -582,5 +582,6 @@
   "workReady": "This is ready for you to look at. Write a message to change something.",
   "workMerged": "These changes are now part of your project.",
   "workClosed": "These changes were not used. Your project stays as it was.",
-  "workSeeChanges": "See the changes on GitHub"
+  "workSeeChanges": "See the changes on GitHub",
+  "workNoFiles": "Files cannot go along with this yet. Remove the file and describe it in words."
 }

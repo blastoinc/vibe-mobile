@@ -582,5 +582,6 @@
   "workReady": "Esto está listo para que lo vea. Escriba un mensaje para cambiar algo.",
   "workMerged": "Estos cambios ya forman parte de su proyecto.",
   "workClosed": "Estos cambios no se usaron. Su proyecto sigue como estaba.",
-  "workSeeChanges": "Ver los cambios en GitHub"
+  "workSeeChanges": "Ver los cambios en GitHub",
+  "workNoFiles": "Todavía no se pueden enviar archivos con esto. Quite el archivo y descríbalo con palabras."
 }
