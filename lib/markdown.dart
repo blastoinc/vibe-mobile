@@ -46,14 +46,15 @@ class MarkdownView extends StatelessWidget {
         final size = compact
             ? (prose.fontSize ?? 16) + (level <= 2 ? 2 : 1)
             : [22.0, 20.0, 18.0, 17.0, 16.0, 16.0][level - 1];
+        final heading = prose.copyWith(
+            fontSize: size,
+            height: 1.3,
+            fontWeight: FontWeight.w600,
+            fontFamily: prose.fontFamily);
         return Padding(
             padding: EdgeInsets.only(top: compact ? 8 : 12, bottom: 6),
-            child: Text.rich(_inline(context, node.children, prose, tokens),
-                style: prose.copyWith(
-                    fontSize: size,
-                    height: 1.3,
-                    fontWeight: FontWeight.w600,
-                    fontFamily: prose.fontFamily)));
+            child: Text.rich(_inline(context, node.children, heading, tokens),
+                style: heading));
       case 'p':
         return Padding(
             padding: const EdgeInsets.only(bottom: 8),
@@ -123,12 +124,18 @@ class MarkdownView extends StatelessWidget {
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 10, vertical: 6),
                                   child: Text.rich(
-                                      _inline(context, cell.children, prose,
+                                      _inline(
+                                          context,
+                                          cell.children,
+                                          cell.tag == 'th'
+                                              ? prose.copyWith(
+                                                  fontWeight: FontWeight.w600)
+                                              : prose,
                                           tokens),
-                                      style: prose.copyWith(
-                                          fontWeight: cell.tag == 'th'
-                                              ? FontWeight.w600
-                                              : prose.fontWeight)))
+                                      style: cell.tag == 'th'
+                                          ? prose.copyWith(
+                                              fontWeight: FontWeight.w600)
+                                          : prose))
                           ])
                     ])));
       case 'hr':
@@ -494,18 +501,22 @@ String _outdent(String line, int count) =>
     '${' ' * (_columns(line) - count).clamp(0, 1 << 20)}${line.trimLeft()}';
 
 List<String> _cells(String line) {
-  final text = line.trim(), row = <String>[''];
-  for (final part
-      in RegExp(r'\\||[^|\\]+|\\|\|').allMatches(text).map((m) => m[0]!)) {
-    if (part == '|') {
-      row.add('');
+  final text = line.trim(), row = <String>[], cell = StringBuffer();
+  for (var i = 0; i < text.length; i++) {
+    if (text[i] == r'\' && i + 1 < text.length && text[i + 1] == '|') {
+      cell.write('|');
+      i++;
+    } else if (text[i] == '|') {
+      row.add(cell.toString());
+      cell.clear();
     } else {
-      row[row.length - 1] += part == r'\|' ? '|' : part;
+      cell.write(text[i]);
     }
   }
+  row.add(cell.toString());
   if (row.length > 1 && row.first.trim().isEmpty) row.removeAt(0);
   if (row.length > 1 && row.last.trim().isEmpty) row.removeLast();
-  return [for (final cell in row) cell.trim()];
+  return [for (final value in row) value.trim()];
 }
 
 List<String>? _tableAt(List<String> lines, int index) {

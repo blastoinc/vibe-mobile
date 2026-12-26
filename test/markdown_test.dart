@@ -84,6 +84,8 @@ void main() {
     final table = findTag(blocks, 'table')!;
     expect(plain(table), contains('Ada'));
     expect(plain(table), contains('Admin'));
+    expect(parseMarkdown('| a\\|b | c |\n| --- | --- |\n| 1 | 2 |').single.tag,
+        'table');
   });
 
   test('unsafe links stay text and HTML is not parsed', () {
