@@ -525,6 +525,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   /// The IDs of new work whose arrival the server has not confirmed.
   final unconfirmed = <String, String>{};
 
+  /// Words that never left their session, put back when it opens again.
+  final unsent = <String, String>{};
+
   String active = 'root';
   String projectName(Project p) =>
       p.id == root.id && (p.name.isEmpty || p.name == 'My project')
@@ -708,6 +711,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     stop();
     leave();
     active = p.id;
+    draft.text = unsent.remove(active) ?? '';
     tab = PageTab.workspace;
     inbox.read(active);
   }
@@ -940,8 +944,16 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   /// takes no work that way, so they go out as a chat message.
   Future<bool> sendWork(Worker worker, String text) async {
     final id = active;
+    if (!homes.containsKey(id) && messages.isNotEmpty) return false;
+    final options = starting ?? await loadStart();
+    if (!mounted) return true;
+    if (active != id) {
+      // The person went on before the words left. They wait in their own session.
+      unsent[id] = text;
+      return true;
+    }
+    if (options == null) return false;
     if (homes.containsKey(id)) {
-      if ((starting ?? await loadStart()) == null) return false;
       if (work == null) await openJob(id);
       final now = work;
       if (now == null || now.id != id) throw const HttpException('No answer');
@@ -953,9 +965,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       if (next == id) await openJob(id);
       return true;
     }
-    if (messages.isNotEmpty) return false;
-    if ((starting ?? await loadStart()) == null) return false;
-    if (!mounted || active != id) return true;
     final binding = current.binding;
     if (binding == null || !binding.valid) {
       await startProject(text);
@@ -1361,7 +1370,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
 
   Widget transcript() {
     final list = messages, view = work;
-    if (view != null && view.id == active) return workTranscript(view);
+    // Voice writes its transcript as chat messages.
+    if (view != null && view.id == active && flow != FlowMode.voice) {
+      return workTranscript(view);
+    }
     final blank = list.isEmpty && !homes.containsKey(active);
     if (starting != null &&
         blank &&
