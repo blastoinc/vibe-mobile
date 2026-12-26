@@ -888,14 +888,14 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       if (view != null) {
         setState(() => work = view);
         // The session goes on in newer work, which also shows what came before.
-        // A voice conversation ends first, because the change would cut it off.
-        if (view.next.isNotEmpty && session == null) {
+        // A message on its way and a voice conversation finish first.
+        if (goesOn(view) && session == null && !busy) {
           return followWork(view.next);
         }
       }
       watch?.cancel();
       // A read that failed is tried again too.
-      if (work == null || work!.open || work!.next.isNotEmpty) {
+      if (work == null || work!.open || goesOn(work!)) {
         watch = Timer(const Duration(seconds: 5), () => unawaited(openJob(id)));
       }
     }
@@ -908,6 +908,12 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       setState(() {});
     }
   }
+
+  /// Whether newer work continues this one. Archived and deleted work stays away.
+  bool goesOn(WorkView view) =>
+      view.next.isNotEmpty &&
+      !deletedJobs.contains(view.next) &&
+      !root.all.any((p) => p.id == view.next && p.archived);
 
   /// Asks what to make, sets the project up and opens the work on it.
   Future<void> startProject([String idea = '']) async {

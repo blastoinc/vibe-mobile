@@ -407,6 +407,28 @@ void main() {
     expect(posts('projects/start'), isEmpty);
   });
 
+  testWidgets('archived work does not come back through earlier work', (t) async {
+    answers['jobs/old'] = [
+      answer({
+        'task_id': 'old',
+        'status': 'completed',
+        'report': 'The first version.',
+        'chat_next': 'job-1'
+      })
+    ];
+    await launch(t, homes: {
+      'old': 'shop',
+      'job-1': 'shop'
+    }, project: Project('root', '', subprojects: [
+      Project('old', 'A shop'),
+      Project('job-1', 'Newer', archivedAt: '2026-12-26T00:00:00Z')
+    ]));
+    await openSessions(t);
+    await tap(t, find.text('A shop'));
+    expect(find.textContaining('The first version.'), findsOneWidget);
+    expect(find.textContaining('Which color?'), findsNothing);
+  });
+
   testWidgets('a notification opens the work it is about', (t) async {
     answers['state'] = [
       answer({
