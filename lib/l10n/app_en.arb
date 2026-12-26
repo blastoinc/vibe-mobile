@@ -127,6 +127,7 @@
   "scheduleEdit": "Edit schedule",
   "scheduleRequired": "Required",
   "scheduleRepo": "Repository (optional)",
+  "scheduleConvert": "Choose Daily or Weekly to change this schedule.",
   "scheduleUnnamed": "Untitled schedule",
   "scheduleQueued": "Queued",
   "scheduleCancelled": "Cancelled",

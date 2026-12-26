@@ -127,6 +127,7 @@
   "scheduleEdit": "Editar tarea programada",
   "scheduleRequired": "Campo obligatorio",
   "scheduleRepo": "Repositorio (opcional)",
+  "scheduleConvert": "Elija Todos los días o Cada semana para cambiar esta programación.",
   "scheduleUnnamed": "Tarea sin nombre",
   "scheduleQueued": "En cola",
   "scheduleCancelled": "Cancelada",

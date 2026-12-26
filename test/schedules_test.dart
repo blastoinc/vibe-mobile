@@ -312,6 +312,47 @@ void main() {
     expect(find.text('No schedules for this project yet.'), findsOneWidget);
   });
 
+  testWidgets('editing an interval schedule keeps the current trigger',
+      (t) async {
+    final writes = <http.Request>[];
+    final interval = {
+      ...schedule,
+      'trigger': {'kind': 'interval', 'every_minutes': 60}
+    };
+    final api = worker((r) {
+      if (r.url.path == '/api/capabilities') return reply(capabilities);
+      if (r.url.path == '/api/projects') {
+        return reply({
+          'projects': [
+            {
+              'id': 'p',
+              'name': 'Mobile',
+              'role': 'editor',
+              'repo': 'blastoinc/vibe'
+            }
+          ]
+        });
+      }
+      if (r.method == 'GET') {
+        return reply({
+          'schedules': [interval]
+        });
+      }
+      writes.add(r);
+      return reply({'schedule': interval, 'run': run});
+    });
+    await showSchedules(t, api);
+    expect(find.textContaining('Every 60 min'), findsOneWidget);
+    await tap(t, 'Edit');
+    expect(find.text('Every 60 min'), findsOneWidget);
+    expect(find.text('Choose Daily or Weekly to change this schedule.'),
+        findsOneWidget);
+    await t.enterText(find.byType(TextFormField).first, 'Renamed');
+    await tap(t, 'Save');
+    expect(writes.last.method, 'PATCH');
+    expect((jsonDecode(writes.last.body) as Json).containsKey('trigger'), isFalse);
+  });
+
   testWidgets(
       'a device-only project requires selection and a missing repo is requested',
       (t) async {

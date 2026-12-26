@@ -24,10 +24,12 @@ class _ScheduleEditorState extends State<ScheduleEditor> {
   AppLocalizations get strings => AppLocalizations.of(context)!;
   Schedule? get schedule => widget.schedule;
   late String name, prompt, repo, taskKind;
-  late String frequency, time, zone;
+  late String? frequency;
+  late String time, zone;
   late int weekday;
   late final String? originalKind;
   late Json originalTrigger;
+  late final bool legacy;
   bool busy = false;
   Object? error;
 
@@ -45,24 +47,35 @@ class _ScheduleEditorState extends State<ScheduleEditor> {
     };
     originalKind = s == null ? null : taskKind;
     final t = s?.trigger;
-    frequency = t?.kind == 'weekly' ? 'weekly' : 'daily';
+    legacy = t != null && t.kind != 'daily' && t.kind != 'weekly';
+    frequency = t == null || t.kind == 'daily'
+        ? 'daily'
+        : t.kind == 'weekly'
+            ? 'weekly'
+            : null;
     time = t != null && t.validTime ? t.time : '09:00';
     weekday = t != null && t.validWeekday ? t.weekday : DateTime.now().weekday;
-    zone = 'UTC';
-    originalTrigger = trigger();
-    loadZone();
+    zone = t != null && t.timezone.isNotEmpty ? t.timezone : 'UTC';
+    originalTrigger = storedTrigger();
+    if (s == null) loadZone();
+  }
+
+  Json storedTrigger() {
+    final t = schedule?.trigger;
+    if (t == null) return trigger();
+    if (legacy) return {'kind': t.kind};
+    return {
+      'kind': t.kind,
+      'time': t.time,
+      'timezone': t.timezone,
+      if (t.kind == 'weekly') 'weekday': t.weekday,
+    };
   }
 
   Future<void> loadZone() async {
     final next = await deviceTimeZone();
     if (!mounted) return;
-    setState(() {
-      final previous = zone;
-      zone = next;
-      if (originalTrigger['timezone'] == previous) {
-        originalTrigger = {...originalTrigger, 'timezone': next};
-      }
-    });
+    setState(() => zone = next);
   }
 
   Json trigger() => {
@@ -71,6 +84,18 @@ class _ScheduleEditorState extends State<ScheduleEditor> {
         'timezone': zone,
         if (frequency == 'weekly') 'weekday': weekday,
       };
+
+  String legacySummary() {
+    final t = schedule!.trigger;
+    final seconds = t.seconds;
+    if (t.kind == 'interval' && seconds > 0) {
+      return seconds % 60 == 0
+          ? strings.scheduleEveryMinutes((seconds ~/ 60).toString())
+          : strings.scheduleEverySeconds(seconds.toString());
+    }
+    if (t.kind == 'event') return strings.scheduleOnEvent(t.eventType);
+    return strings.unknown;
+  }
 
   Future<void> pickTime() async {
     final parts = time.split(':');
@@ -85,10 +110,16 @@ class _ScheduleEditorState extends State<ScheduleEditor> {
 
   Future<void> save() async {
     if (busy || !form.currentState!.validate()) return;
-    zone = await deviceTimeZone();
-    if (!mounted) return;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    if (schedule == null || legacy) {
+      zone = await deviceTimeZone();
+      if (!mounted) return;
+    }
     final s = schedule;
-    final next = trigger();
+    final next = frequency == null ? originalTrigger : trigger();
     final input = {
       'name': name.trim(),
       'task': {
@@ -98,12 +129,10 @@ class _ScheduleEditorState extends State<ScheduleEditor> {
       if (repo.trim() != (s?.repo ?? widget.project.repo))
         'repo': repo.trim().isEmpty ? null : repo.trim(),
       // Core recomputes the deadline whenever a trigger is supplied.
-      if (s == null || !mapEquals(next, originalTrigger)) 'trigger': next,
+      if (s == null ||
+          frequency != null && !mapEquals(next, originalTrigger))
+        'trigger': next,
     };
-    setState(() {
-      busy = true;
-      error = null;
-    });
     try {
       if (s == null) {
         await widget.api.createSchedule(widget.project.id, input);
@@ -186,14 +215,23 @@ class _ScheduleEditorState extends State<ScheduleEditor> {
                             ? null
                             : strings.enterRepo,
                         onChanged: (v) => repo = v),
-                    dropdown(
-                        strings.scheduleTrigger,
-                        frequency,
-                        {
-                          'daily': strings.scheduleDaily,
-                          'weekly': strings.scheduleWeekly
-                        },
-                        (v) => frequency = v),
+                    if (legacy) ...[
+                      Text(legacySummary()),
+                      Text(strings.scheduleConvert),
+                    ],
+                    DropdownButtonFormField<String>(
+                        initialValue: frequency,
+                        decoration:
+                            InputDecoration(labelText: strings.scheduleTrigger),
+                        items: [
+                          DropdownMenuItem(
+                              value: 'daily', child: Text(strings.scheduleDaily)),
+                          DropdownMenuItem(
+                              value: 'weekly',
+                              child: Text(strings.scheduleWeekly))
+                        ],
+                        onChanged: (value) =>
+                            setState(() => frequency = value)),
                     if (frequency == 'weekly')
                       DropdownButtonFormField<int>(
                           initialValue: weekday,
@@ -208,11 +246,12 @@ class _ScheduleEditorState extends State<ScheduleEditor> {
                           ],
                           onChanged: (value) =>
                               setState(() => weekday = value!)),
-                    OutlinedButton.icon(
-                        onPressed: pickTime,
-                        icon: const Icon(Icons.schedule),
-                        label: Text(
-                            '${strings.scheduleTime} · ${formatWallTime(time, strings.localeName)}')),
+                    if (frequency != null)
+                      OutlinedButton.icon(
+                          onPressed: pickTime,
+                          icon: const Icon(Icons.schedule),
+                          label: Text(
+                              '${strings.scheduleTime} · ${formatWallTime(time, strings.localeName)}')),
                     if (error != null)
                       Text(switch (error) {
                         WorkerError(status: 400) =>
