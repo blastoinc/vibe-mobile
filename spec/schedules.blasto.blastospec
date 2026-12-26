@@ -30,7 +30,7 @@
   "invariants": [
     "Expose one Schedules screen from Settings, More. Offer Daily and Weekly only, in the device time zone. Refresh after writes. Never retry a mutation automatically.",
     "Use only the authenticated Vibe Worker. No device scheduler, local run store, direct Core calls or copies in shared activity.",
-    "Match recent findings by schedule and run ID. Render reports as plain text. Prefer job_status over submission status.",
+    "Match recent findings by schedule and run ID. Render reports as Markdown. Prefer job_status over submission status.",
     "Localize controls and statuses in English and Spanish. Format daily wall times and local run timestamps through lib/core/i18n/date_time_format.dart."
   ]
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'domain.dart';
 import 'l10n/app_localizations.dart';
+import 'markdown.dart';
 import 'theme.dart';
 
 const _mono = 'Menlo';
@@ -74,7 +75,7 @@ class MessageView extends StatelessWidget {
   }
 }
 
-/// Plain prose, with fenced code in its own scrollable block.
+/// Assistant replies render GitHub-Flavored Markdown. User messages stay plain.
 class _Reply extends StatelessWidget {
   const _Reply(this.text);
   final String text;
@@ -86,30 +87,9 @@ class _Reply extends StatelessWidget {
         fontFamily: tokens.dark ? null : 'Georgia',
         fontFamilyFallback: tokens.dark ? null : const ['serif'],
         fontSize: tokens.dark ? 16 : 17.5,
-        height: 1.55);
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      for (final (i, part) in text.split('```').indexed)
-        if (part.trim().isNotEmpty)
-          i.isOdd
-              ? Container(
-                  width: double.infinity,
-                  margin: const EdgeInsets.symmetric(vertical: 10),
-                  decoration: BoxDecoration(
-                      color: tokens.surface,
-                      border: Border.all(color: tokens.line),
-                      borderRadius: BorderRadius.circular(inputRadius)),
-                  child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.all(12),
-                      child: SelectableText(
-                          part.replaceFirst(RegExp(r'^\S*\n'), '').trimRight(),
-                          style: const TextStyle(
-                              fontFamily: _mono,
-                              fontFamilyFallback: _monoFallback,
-                              fontSize: 12.5,
-                              height: 1.65))))
-              : SelectableText(part.trim(), style: prose),
-    ]);
+        height: 1.55,
+        color: tokens.ink);
+    return MarkdownView(text, style: prose);
   }
 }
 

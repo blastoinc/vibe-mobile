@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'core/i18n/date_time_format.dart';
 import 'help_docs.dart';
 import 'l10n/app_localizations.dart';
+import 'markdown.dart';
 import 'server.dart';
 
 class HelpScreen extends StatelessWidget {
@@ -143,9 +144,12 @@ class _HelpSessionState extends State<_HelpSession> {
                         Text(source.join(' · '),
                             style: theme.textTheme.labelMedium?.copyWith(
                                 color: theme.colorScheme.primary)),
-                      SelectableText(message.content,
-                          style: message.assistant ? null :
-                              TextStyle(color: theme.colorScheme.onPrimary)),
+                      if (message.assistant)
+                        MarkdownView(message.content, compact: true)
+                      else
+                        SelectableText(message.content,
+                            style: TextStyle(
+                                color: theme.colorScheme.onPrimary)),
                       for (final citation in message.citations)
                         ActionChip(
                             avatar: const Icon(Icons.menu_book_outlined, size: 18),

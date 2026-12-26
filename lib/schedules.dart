@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'core/i18n/date_time_format.dart';
 import 'l10n/app_localizations.dart';
+import 'markdown.dart';
 import 'repo_picker.dart';
 import 'schedule.dart';
 import 'schedule_editor.dart';
@@ -324,7 +325,7 @@ class _RunDetails extends StatelessWidget {
         const SizedBox(height: 8),
         Text(strings.scheduleFindings,
             style: Theme.of(context).textTheme.labelLarge),
-        SelectableText(run.findings, maxLines: latest ? 4 : null),
+        MarkdownView(run.findings, compact: true),
       ]
     ]);
   }

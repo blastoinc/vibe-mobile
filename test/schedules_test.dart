@@ -7,6 +7,7 @@ import 'package:http/testing.dart';
 import 'package:vibe_mobile/core/i18n/date_time_format.dart';
 import 'package:vibe_mobile/domain.dart';
 import 'package:vibe_mobile/l10n/app_localizations.dart';
+import 'package:vibe_mobile/markdown.dart';
 import 'package:vibe_mobile/schedule.dart';
 import 'package:vibe_mobile/schedules.dart';
 import 'package:vibe_mobile/server.dart';
@@ -247,6 +248,40 @@ void main() {
       expect(find.text(strings.scheduleMore), findsNothing);
     });
   }
+
+  testWidgets('schedule findings render Markdown', (t) async {
+    final api = worker((r) {
+      switch (r.url.path) {
+        case '/api/capabilities':
+          return reply(capabilities);
+        case '/api/projects':
+          return reply({
+            'projects': [
+              {'id': 'p', 'name': 'Mobile', 'role': 'viewer'}
+            ]
+          });
+        case '/api/projects/p/schedules':
+          return reply({
+            'schedules': [schedule],
+            'runs': [
+              {
+                ...report,
+                'findings':
+                    '## Report\n\n- **Bug** on line 7\n\n| File | Line |\n| --- | --- |\n| app.dart | 7 |'
+              }
+            ]
+          });
+        default:
+          throw StateError(r.url.toString());
+      }
+    });
+    await showSchedules(t, api);
+    expect(find.byType(MarkdownView), findsOneWidget);
+    expect(find.text('Report'), findsOneWidget);
+    expect(find.textContaining('Bug'), findsOneWidget);
+    expect(find.text('app.dart'), findsOneWidget);
+    expect(find.text('## Report'), findsNothing);
+  });
 
   testWidgets(
       'editor, one-tap preset, run, pause, resume and confirmed deletion',
