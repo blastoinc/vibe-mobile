@@ -10,7 +10,11 @@ BlastoSpec files use the `.blastospec` extension by default. The checks also rea
 4. `scheduled_review`: the same drift scan, used by the daily Core spec review (`scripts/blastospec_review.py`). When it is not off and drift is found, the review opens a pull request with `docs/blastospec-drift.md`. It never merges.
 5. `pr_reminder`: reports a missing pull request template, or one that does not ask whether the BlastoSpec was updated.
 
-Each check is `off`, `warn` or `required`. The default is `warn`: findings are printed and the check passes. Set a check to `required` once the existing gaps are cleaned up, and it fails when it finds a gap.
+Each check is `off`, `warn` or `required`. A `warn` check prints its findings and passes. A `required` check fails when it finds a gap. A check with no setting uses `warn`.
+
+This repository sets `coverage_check` and `require_spec` to `required`, so a pull request that adds an unlisted route, command or screen fails until the BlastoSpec lists it. The other checks stay at `warn`.
+
+The scan covers `.blasto` sources too. It ignores commented-out routes and commands. `python3 scripts/test_blastospec_coverage.py` tests the scan, and the workflow runs it before the coverage check.
 
 ## Settings
 
@@ -18,15 +22,15 @@ The repository setting is `blastospec.enforcement.json` in the repo root. It is 
 
 ```json
 {
-  "coverage_check": "warn",
-  "require_spec": "warn",
+  "coverage_check": "required",
+  "require_spec": "required",
   "cross_repo": "warn",
   "scheduled_review": "warn",
   "pr_reminder": "warn"
 }
 ```
 
-A repository variable with the same name in capitals overrides the file:
+A repository variable overrides the file, so leave `BLASTOSPEC_COVERAGE_CHECK` and `BLASTOSPEC_REQUIRE_SPEC` unset, or set them to `required`, to keep those checks strict:
 
 - GitHub: Settings, Secrets and variables, Actions, Variables. The workflow passes each variable to the check.
 - Bitbucket: Repository settings, Pipelines, Repository variables. Pipelines exposes them as environment variables.
