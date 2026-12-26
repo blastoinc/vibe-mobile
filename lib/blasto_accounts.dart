@@ -158,14 +158,18 @@ class BlastoAccounts {
   Future<void> save(BlastoAccountStore next) async {
     store = next;
     final json = next.encode();
-    await prefs.setString(blastoAccountsKey, json);
-    if (!_nativeAccounts) return;
+    if (!_nativeAccounts) {
+      await prefs.setString(blastoAccountsKey, json);
+      return;
+    }
     try {
       await blastoAccountsChannel.invokeMethod<void>('write', json);
+      await prefs.remove(blastoAccountsKey);
     } on MissingPluginException {
-      // Desktop keep the fallback copy.
+      await prefs.setString(blastoAccountsKey, json);
     } on PlatformException {
       // Native storage can be unavailable before the first unlock.
+      await prefs.setString(blastoAccountsKey, json);
     }
   }
 

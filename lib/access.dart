@@ -88,7 +88,6 @@ class _AccessState extends State<Access> {
   }
 
   Future<Worker> readyWorker() async {
-    if (api != null) return api!;
     await connectVibe();
     await WidgetsBinding.instance.endOfFrame;
     final worker = api;
@@ -99,11 +98,17 @@ class _AccessState extends State<Access> {
   Future<void> connectVibe({bool start = false}) async {
     final targets = await resolve();
     host.text = displayBlastoUrl(widget.servers.blastoUrl, targets.vibe);
-    if (widget.worker?.origin != targets.vibe) {
+    if (widget.worker?.origin != targets.vibe || widget.worker?.token != null) {
       await widget.connect(targets.vibe);
       await WidgetsBinding.instance.endOfFrame;
     }
     if (start) await startCore();
+  }
+
+  Future<void> openEmail(EmailPage page) async {
+    final worker = await readyWorker();
+    if (!mounted) return;
+    page.open(context, worker, email: emailField.text.trim());
   }
 
   Future<void> startCore() async {
@@ -325,7 +330,7 @@ class _AccessState extends State<Access> {
         OutlinedButton(
             onPressed: busy ? null : () => run(test),
             child: Text(strings.testConnection)),
-        link(strings.guidedSetup, () => EmailPage.setup.open(context, api)),
+        link(strings.guidedSetup, () => run(() => openEmail(EmailPage.setup))),
         link(strings.offline, () => run(() => widget.connect(null))),
         AutofillGroup(
             child: Column(
@@ -353,10 +358,8 @@ class _AccessState extends State<Access> {
         button(strings.signIn, authenticate),
         provider('GitHub', 'github'),
         provider('Cloudflare Access', 'cloudflare'),
-        link(
-            strings.forgotPassword,
-            () => EmailPage.forgot
-                .open(context, api, email: email.trim())),
+        link(strings.forgotPassword,
+            () => run(() => openEmail(EmailPage.forgot))),
         if (awaitingToken) ...[
           TextField(
               obscureText: true,
@@ -383,7 +386,7 @@ class _AccessState extends State<Access> {
           (EmailPage.reset, strings.resetPassword),
           (EmailPage.verify, strings.verifyEmail),
         ])
-          link(title, () => page.open(context, api, email: email.trim())),
+          link(title, () => run(() => openEmail(page))),
       ];
 
   @override

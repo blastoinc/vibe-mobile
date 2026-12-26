@@ -302,6 +302,12 @@ void main() {
         );
       }
       expect(worker.token, 'access-2');
+      var renewed = 0;
+      session.onRenewed = () => renewed++;
+      fake.expiresIn = 1;
+      await session.refresh();
+      expect(renewed, 1);
+      expect(session.accessToken, 'access-3');
     });
 
     test('a renewal for another person is refused', () async {
@@ -520,6 +526,33 @@ void main() {
       await receive(t, coreRedirectUri);
       expect(find.text('Sign in with Blasto Core'), findsOneWidget);
       expect(t.takeException(), isNull);
+    });
+
+    testWidgets('Core sign-out ends the browser session before restoring another account',
+        (t) async {
+      await launch(t);
+      await tap(t, 'Sign in with Blasto Core');
+      final query = opened.single.queryParameters;
+      fake.claims = {'nonce': query['nonce']};
+      await receive(t, '$coreRedirectUri?code=abc&state=${query['state']}');
+      expect(find.text('claude/haiku'), findsOneWidget);
+      final stored = jsonDecode(box.prefs.getString('blasto_accounts_v1')!);
+      stored['accounts'].add({
+        'id': 'other',
+        'blastoUrl': vibe,
+        'email': 'other@example.com',
+        'displayName': 'Other',
+        'accessToken': 'other-token',
+        'refreshToken': '',
+        'idToken': '',
+        'expiresAt': '2026-12-26T12:00:00Z',
+        'addedAt': '2026-12-26T11:00:00Z',
+      });
+      await box.prefs.setString('blasto_accounts_v1', jsonEncode(stored));
+      await openSettings(t);
+      await tap(t, 'Sign out of all Blasto apps');
+      expect(opened.last.path, '/logout');
+      expect(find.text('claude/haiku'), findsOneWidget);
     });
 
     testWidgets('pairing acknowledgment errors never block Core sign-in',

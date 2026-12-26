@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -137,5 +138,52 @@ void main() {
     expect(find.text('Add another account'), findsOneWidget);
     expect(find.text('Scan QR to sign in another device'), findsOneWidget);
     expect(find.text('Sign out'), findsOneWidget);
+  });
+
+  testWidgets('add another account can sign in with email and password',
+      (t) async {
+    SharedPreferences.setMockInitialValues({
+      'blasto_accounts_v1': jsonEncode({
+        'activeAccountId': 'a1',
+        'accounts': [
+          {
+            'id': 'a1',
+            'blastoUrl': 'https://vibe.example.com',
+            'email': 'ada@example.com',
+            'displayName': 'Ada',
+            'accessToken': 'saved-token',
+            'refreshToken': '',
+            'idToken': '',
+            'expiresAt': '2026-12-26T12:00:00Z',
+            'addedAt': '2026-12-26T11:00:00Z',
+          }
+        ],
+      }),
+    });
+    final box = Inbox(await SharedPreferences.getInstance(), FakePush());
+    await t.pumpWidget(VibeApp(box, () async => null,
+        factory: (url) => Worker(url, client: MockClient((request) async {
+              if (request.url.path == '/api/auth/login') {
+                return http.Response('{"token":"second-token"}', 200);
+              }
+              return http.Response('{"ok":true}', 200);
+            }))));
+    await t.pumpAndSettle();
+    await openSettings(t);
+    await t.tap(find.text('Add another account'));
+    await t.pumpAndSettle();
+    expect(find.text('Sign in with Blasto Core'), findsOneWidget);
+    await t.tap(find.text('More options'));
+    await t.pumpAndSettle();
+    await t.enterText(find.widgetWithText(TextField, 'Email'), 'bob@example.com');
+    await t.enterText(find.widgetWithText(TextField, 'Password'), 'secret');
+    await t.ensureVisible(find.text('Sign in'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Sign in'));
+    await t.pumpAndSettle();
+    expect(find.text('My project'), findsOneWidget);
+    final stored = jsonDecode(box.prefs.getString('blasto_accounts_v1')!);
+    expect(stored['accounts'], hasLength(2));
+    expect(stored['accounts'].last['accessToken'], 'second-token');
   });
 }

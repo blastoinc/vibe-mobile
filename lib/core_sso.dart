@@ -338,6 +338,9 @@ class CoreSession {
   /// Called once if Core ends the session, such as after a sign-out elsewhere.
   void Function()? onEnded;
 
+  /// Called after a successful token rotation so the shared store can persist it.
+  void Function()? onRenewed;
+
   String get accessToken => _tokens.access;
   String get idToken => _tokens.id;
   String? get refreshToken => _tokens.refresh;
@@ -380,6 +383,7 @@ class CoreSession {
           subject: current.subject);
       if (_closed) throw ended;
       _tokens = next;
+      onRenewed?.call();
     } on CoreSsoException catch (error) {
       if (error.refused && !_closed) {
         _closed = true;

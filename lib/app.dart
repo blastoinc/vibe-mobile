@@ -57,6 +57,7 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
   final navigator = GlobalKey<NavigatorState>();
   final coreCallbacks = StreamController<Uri>.broadcast();
   bool restoring = true, addingAccount = false;
+  Worker? heldSession;
   String accountEmail = '';
   Future<void> accountWrites = Future.value();
 
@@ -148,10 +149,18 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
       signedOut();
       next.client.close();
     };
+    core?.onRenewed = () {
+      accountWrites = accountWrites.then((_) => rememberAccount(next));
+    };
+    final previous = heldSession;
     setState(() {
       worker = next;
       addingAccount = false;
+      heldSession = null;
     });
+    if (previous != null && previous.client != next.client) {
+      previous.client.close();
+    }
     locales.attach(next);
     themes.attach(next);
     unawaited(next.acknowledgePairing());
@@ -215,15 +224,6 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
     final remaining = await accounts.remove(accounts.store.active?.id ?? '');
     signedOut();
     final ended = await old.signOut();
-    old.client.close();
-    if (remaining != null) {
-      try {
-        await useAccount(remaining);
-        return;
-      } catch (_) {
-        // Show the login card if the next saved account cannot be restored.
-      }
-    }
     // The browser holds the Core cookie that other Blasto apps share.
     final page = old.core?.logoutUrl;
     var opened = false;
@@ -232,6 +232,15 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
         opened = await widget.browse(page);
       } catch (_) {
         opened = false;
+      }
+    }
+    old.client.close();
+    if (remaining != null) {
+      try {
+        await useAccount(remaining);
+        return;
+      } catch (_) {
+        // Show the login card if the next saved account cannot be restored.
       }
     }
     if (!ended && !opened) warnSignOut();
@@ -246,7 +255,32 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
     await useAccount(account);
   }
 
-  void addAccount() => setState(() => addingAccount = true);
+  void addAccount() {
+    heldSession = worker;
+    setState(() {
+      addingAccount = true;
+      if (worker != null) {
+        worker = widget.factory(worker!.origin);
+        locales.attach(worker);
+        themes.attach(worker);
+      }
+    });
+  }
+
+  void cancelAddAccount() {
+    final previous = heldSession;
+    final current = worker;
+    heldSession = null;
+    setState(() {
+      addingAccount = false;
+      if (previous != null) worker = previous;
+    });
+    if (current != null && current.client != previous?.client) {
+      current.client.close();
+    }
+    locales.attach(worker);
+    themes.attach(worker);
+  }
 
   Future<void> acceptQrAccount(BlastoAccount account) async {
     await accounts.upsert(account);
@@ -382,12 +416,12 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
               Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton(
-                      onPressed: () => setState(() => addingAccount = false),
+                      onPressed: cancelAddAccount,
                       child: Text(AppLocalizations.of(context)!.back))),
             Expanded(
                 child: Access(servers, connect,
                     factory: widget.factory,
-                    worker: addingAccount ? null : worker,
+                    worker: worker,
                     onAccount: (data) {
                       locales.applyAccount(data);
                       final user = data['user'];
