@@ -249,18 +249,19 @@ class Worker {
   /// is new when the earlier one was finished.
   Future<String> sendToWork(
       String project, String id, String status, String text) async {
-    final (action, data) = switch (status) {
-      'needs_human' => ('answer', {'answer': text}),
-      'waiting' => ('append', {'text': text}),
-      'paused' || 'stopped' || 'blocked' => (
-          'messages',
-          {'text': text, 'mode': 'steer'}
-        ),
-      _ => ('messages', {'text': text, 'mode': 'queue'})
+    final job = Uri.encodeComponent(id), query = _codingQuery(project);
+    final result = await switch (status) {
+      'needs_human' =>
+        request('/coding/jobs/$job/answer?$query', data: {'answer': text}),
+      'waiting' =>
+        request('/coding/jobs/$job/append?$query', data: {'text': text}),
+      _ => request('/coding/jobs/$job/messages?$query', data: {
+          'text': text,
+          'mode': const ['paused', 'stopped', 'blocked'].contains(status)
+              ? 'steer'
+              : 'queue'
+        })
     };
-    final result = await request(
-        '/coding/jobs/${Uri.encodeComponent(id)}/$action?${_codingQuery(project)}',
-        data: data);
     final next = result['task_id'];
     return next is String && next.isNotEmpty ? next : id;
   }

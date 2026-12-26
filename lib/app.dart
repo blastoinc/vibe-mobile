@@ -920,12 +920,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       if (now == null || now.id != id) throw const HttpException('No answer');
       final next = await worker.sendToWork(home(id), id, now.status, text);
       if (!mounted || active != id) return true;
-      draft.clear();
-      if (next == id) {
-        await openJob(id);
-      } else {
-        followWork(next);
-      }
+      final rest = typedSince(text);
+      if (next != id) followWork(next);
+      draft.text = rest;
+      if (next == id) await openJob(id);
       return true;
     }
     if (messages.isNotEmpty) return false;
@@ -939,10 +937,17 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     if (binding.provider != VcsProvider.github) return false;
     final job = await worker
         .submitWork(Worker.codingProject, binding.repo, text, id: newId());
-    if (mounted) {
-      showWork(job, Worker.codingProject, sessionTitle(text), binding.repo);
-    }
+    if (!mounted) return true;
+    final rest = active == id ? typedSince(text) : '';
+    showWork(job, Worker.codingProject, sessionTitle(text), binding.repo);
+    draft.text = rest;
     return true;
+  }
+
+  /// What the person typed while [sent] was on its way. It stays in the composer.
+  String typedSince(String sent) {
+    final now = draft.text.trim();
+    return now.startsWith(sent) ? now.substring(sent.length).trimLeft() : now;
   }
 
   /// Finished work goes on as new work that knows what came before.

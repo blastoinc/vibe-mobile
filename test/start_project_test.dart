@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -48,7 +49,11 @@ void main() {
   /// The answers of each path, used up in order. The last one stays.
   late Map<String, List<http.Response>> answers;
 
+  /// Holds the reply to an answer until the test lets it go.
+  Completer<http.Response>? slow;
+
   setUp(() {
+    slow = null;
     calls = [];
     opened = [];
     answers = {
@@ -82,6 +87,7 @@ void main() {
     calls.add(r);
     final path = r.url.path.replaceFirst('/api/coding/', '');
     final list = answers['${r.method} $path'] ?? answers[path];
+    if (path == 'jobs/job-1/answer' && slow != null) return slow!.future;
     if (list == null) return http.Response('{}', 200);
     return list.length > 1 ? list.removeAt(0) : list.first;
   }
@@ -248,8 +254,17 @@ void main() {
     expect(find.text(words), findsOneWidget);
     expect(find.textContaining('Which color?'), findsOneWidget);
     expect(box.prefs.getString('coding-start:$origin'), isNull);
+    // Words typed while an answer is on its way stay in the composer.
+    final held = Completer<http.Response>();
+    slow = held;
     await tap(t, find.widgetWithText(ActionChip, 'Green'));
-    await tap(t, find.byTooltip('Send'));
+    await t.tap(find.byTooltip('Send'));
+    await t.pump();
+    await t.enterText(find.byType(TextField), 'Green and a footer');
+    held.complete(http.Response('{}', 200));
+    await t.pumpAndSettle();
+    expect(t.widget<TextField>(find.byType(TextField)).controller!.text,
+        'and a footer');
     final reply = posts('jobs/job-1/answer').single;
     expect(reply.url.queryParameters, {'project': 'recipe-box'});
     expect(jsonDecode(reply.body), {'answer': 'Green'});
