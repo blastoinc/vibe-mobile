@@ -35,6 +35,10 @@ void main() {
     expect(searchDocs(frozenDocs(en), 'pull request').first.id, 'git');
     expect(searchDocs(frozenDocs(en), 'archive').first.id, 'start');
     expect(searchDocs(frozenDocs(es), 'archivar').first.id, 'start');
+    expect(searchDocs(frozenDocs(en), 'schedule').first.id, 'planning');
+    expect(searchDocs(frozenDocs(es), 'programacion').first.id, 'planning');
+    expect(frozenDocs(en)[2].body, contains('daily or weekly'));
+    expect(frozenDocs(es)[2].body, contains('diaria o semanal'));
     expect(frozenDocs(en).first.body, contains('Open Archived to restore'));
     expect(frozenDocs(es).first.body, contains('Abra Archivadas para restaurar'));
     expect(HelpMessage('x' * 4001).content.length, helpLimit);

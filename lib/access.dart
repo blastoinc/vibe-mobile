@@ -41,7 +41,7 @@ class _AccessState extends State<Access> {
   late final host = TextEditingController(text: widget.servers.active);
   String token = '', email = '', password = '', code = '', method = 'totp';
   Json? challenge;
-  bool busy = false;
+  bool busy = false, awaitingToken = false;
   String status = '';
   StatusTone statusTone = StatusTone.info;
   bool core = false;
@@ -209,6 +209,7 @@ class _AccessState extends State<Access> {
                     mode: LaunchMode.externalApplication)) {
                   throw StateError('Browser');
                 }
+                awaitingToken = true;
                 status = strings.pasteToken;
                 statusTone = StatusTone.info;
               }),
@@ -260,25 +261,28 @@ class _AccessState extends State<Access> {
             () => EmailPage.forgot
                 .open(context, widget.worker, email: email.trim())),
         more([
-          TextField(
-              obscureText: true,
-              onChanged: (v) => token = v,
-              decoration: InputDecoration(labelText: strings.tokenLabel)),
-          OutlinedButton(
-              onPressed: busy
-                  ? null
-                  : () => run(() async {
-                        final value = token
-                            .trim()
-                            .replaceFirst(
-                                RegExp(r'^Bearer\s+', caseSensitive: false), '')
-                            .trim();
-                        if (value.isEmpty) {
-                          throw FormatException(strings.enterToken);
-                        }
-                        widget.login!(value);
-                      }),
-              child: Text(strings.useToken)),
+          if (awaitingToken) ...[
+            TextField(
+                obscureText: true,
+                onChanged: (v) => token = v,
+                decoration: InputDecoration(labelText: strings.tokenLabel)),
+            OutlinedButton(
+                onPressed: busy
+                    ? null
+                    : () => run(() async {
+                          final value = token
+                              .trim()
+                              .replaceFirst(
+                                  RegExp(r'^Bearer\s+', caseSensitive: false),
+                                  '')
+                              .trim();
+                          if (value.isEmpty) {
+                            throw FormatException(strings.enterToken);
+                          }
+                          widget.login!(value);
+                        }),
+                child: Text(strings.continueAction)),
+          ],
           for (final (page, title) in [
             (EmailPage.reset, strings.resetPassword),
             (EmailPage.verify, strings.verifyEmail),

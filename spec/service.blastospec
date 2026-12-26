@@ -81,7 +81,7 @@
       "invariants": [
         "Verify /api/health before saving a server origin",
         "Keep bearer tokens in memory only",
-        "Use Blasto Core sign-in only when the workspace reports sso_enabled, and keep every older sign-in method"
+        "Use Blasto Core sign-in only when the workspace reports sso_enabled, and keep email, GitHub and Cloudflare sign-in"
       ]
     },
     "vcs_providers": ["github", "bitbucket", "origin"],
@@ -96,7 +96,7 @@
   "invariants": [
     {
       "id": "blastospec-adoption",
-      "rule": "Use optional starter_briefs from GET /api/projects and starter_presets from Idea Generator sessions. Send starter_preset for idea projects. Worksheet creation supports topic and existing_repo. Copy the server export for unsaved answers and show the optional walkthrough rule_example. When the blastoSpec feature is enabled, Code shows a status pill for known GitHub repository scans and prefills an editable generation or coverage prompt without discarding the draft. Missing fields preserve existing controls and offline behavior.",
+      "rule": "Show the optional walkthrough rule_example. Missing fields preserve existing controls and offline behavior. Code does not show a BlastoSpec status pill.",
       "severity": "must"
     },
     {
@@ -116,7 +116,7 @@
     },
     {
       "id": "core-sso",
-      "rule": "Offer Blasto Core sign-in only when GET /api/auth/status or GET /api/auth/session returns sso_enabled true with sso_login_url /api/auth/sso/login. Take the Core origin from that URL's redirect to /authorize and require HTTPS, an exact issuer match and same-origin endpoints in /.well-known/openid-configuration. Open the system browser with the public client vibe-mobile, Authorization Code, PKCE S256, scope openid profile email, state, nonce and redirect URI blasto-vibe://auth/callback. Reject callbacks with another state, an error or no single code. Keep Core tokens in memory, send the access token only to the workspace origin and share one renewal per single-use refresh token. Return to sign-in when Core ends the session. Sign-out calls POST /api/auth/logout and opens end_session_endpoint with id_token_hint, which ends the session in every Blasto app. Password, token, GitHub and Cloudflare sign-in stay unchanged.",
+      "rule": "Offer Blasto Core sign-in only when GET /api/auth/status or GET /api/auth/session returns sso_enabled true with sso_login_url /api/auth/sso/login. Take the Core origin from that URL's redirect to /authorize and require HTTPS, an exact issuer match and same-origin endpoints in /.well-known/openid-configuration. Open the system browser with the public client vibe-mobile, Authorization Code, PKCE S256, scope openid profile email, state, nonce and redirect URI blasto-vibe://auth/callback. Reject callbacks with another state, an error or no single code. Keep Core tokens in memory, send the access token only to the workspace origin and share one renewal per single-use refresh token. Return to sign-in when Core ends the session. Sign-out calls POST /api/auth/logout and opens end_session_endpoint with id_token_hint, which ends the session in every Blasto app. Password, GitHub and Cloudflare sign-in stay available. Do not offer a standalone bearer or session token field.",
       "severity": "must"
     },
     {
@@ -131,7 +131,7 @@
     },
     {
       "id": "vcs-merge-confirmation",
-      "rule": "Merge only an open, mergeable, conflict-free pull request with passing checks, after the user confirms target and method.",
+      "rule": "Merge only an open, mergeable, conflict-free pull request with passing checks, after the user confirms the target. Always squash.",
       "severity": "must"
     },
     {
@@ -141,7 +141,7 @@
     },
     {
       "id": "idea-and-planning-parity",
-      "rule": "The interactive Idea Generator and Planning Worksheets stay in parity with Blasto Vibe web.",
+      "rule": "Chat still accepts clarifying questions from the Worker. Idea Generator and Planning Worksheet screens are not part of the mobile app.",
       "severity": "must"
     },
     {
@@ -166,7 +166,7 @@
     },
     {
       "id": "minimal-chrome",
-      "rule": "The bar holds the menu, the session title and new session. The drawer, or a docked rail from 900 logical pixels, holds the app mark, new session, sessions and Settings. The composer holds attach, repository, branch, model and send. Settings holds appearance, language, workspace, sign-out and one More section with push, email preferences, guided setup, Voice & Car Mode and Help & Docs. A session is a project. A new one inherits the repository binding and takes its title from the first message. Surfaces in lib/features.dart are hidden by default. Keep their screens, models, API clients and notification routes working so VibeApp.features can restore each one under More.",
+      "rule": "The bar holds the menu, the session title and new session. The drawer, or a docked rail from 900 logical pixels, holds the app mark, new session, sessions and Settings. The composer holds attach, repository, branch, model and send. Settings holds appearance, language, workspace, sign-out and one More section with push, email preferences, guided setup, Voice & Car Mode, Help & Docs and Schedules. A session is a project. A new one inherits the repository binding and takes its title from the first message. Idea, worksheet, context, sharing, activity, assets, inbox, sub-project, storage, email admin and BlastoSpec status screens are removed. Notification taps for assets or inbox open the session.",
       "severity": "must"
     },
     {
@@ -261,7 +261,7 @@
         { "method": "POST", "path": "/token" },
         { "method": "GET", "path": "/logout" }
       ],
-      "fallback_behavior": "Used only when the workspace reports sso_enabled. Otherwise, or while Core is unavailable, keep password, token, GitHub and Cloudflare sign-in available and never report an unconfirmed sign-out as done."
+      "fallback_behavior": "Used only when the workspace reports sso_enabled. Otherwise, or while Core is unavailable, keep password, GitHub and Cloudflare sign-in available and never report an unconfirmed sign-out as done."
     },
     {
       "service": "vibe",

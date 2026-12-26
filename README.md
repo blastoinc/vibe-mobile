@@ -13,11 +13,11 @@ flutter test
 flutter run
 ```
 
-Choose **Demo / Offline** to explore without credentials. Demo keeps project and asset metadata on the device, displays your messages locally and lets you type a simulated transcript. The simulated transcript does not contact a model or use the microphone. Messages are session-only. File picker paths can point to temporary files.
+Choose **Demo / Offline** to explore without credentials. Demo keeps project and asset metadata on the device and displays your messages locally. Messages are session-only. File picker paths can point to temporary files. Release builds do not offer demo transcript controls.
 
 On phones the menu button opens your sessions. From 900 logical pixels they stay in a rail that the same button hides. **New session** starts on the current repository and takes its title from your first message. Long-press a session to delete it. The composer holds attachments, the repository, the branch and the model. Tap the model to choose Chat, Code or Voice, or to override the automatic model. Settings controls appearance, language, the workspace and sign-out. Push, email preferences, guided setup, Voice & Car Mode and Help & Docs are under **More**.
 
-Some screens are hidden by default: ideas, worksheets, schedules, learned and linked context, sharing, activity, assets, inbox, sub-projects, storage, email admin and BlastoSpec status. Their code and API clients stay in place. To list one under **Settings → More** again, pass it to `VibeApp` in lib/main.dart, for example `features: const {Feature.schedules}`. See lib/features.dart.
+**Settings → More** includes push, email preferences, guided setup, Voice & Car Mode, Help & Docs and Schedules. Schedules offer Daily and Weekly in the time zone of this device.
 
 Appearance uses `theme_preference`: System (default, follows the device), Light (Warm Light) or Dark (Focused Dark). The app stores the choice locally. After sign-in it reads and writes optional `GET`/`PUT /api/profile/theme` when the Worker exposes Core profile sync. Older deployments can omit that route.
 
@@ -25,13 +25,13 @@ Open **Settings → More → Voice & Car Mode** to try spoken commands in Englis
 
 ## Source control
 
-Tap the repository in the composer. Select GitHub, Bitbucket or Origin (Cursor/Grok) and set the repository (such as `blastoinc/core`, `blastoinc/vibe` or `blastoinc/bots`) and default branch separately for each session. When GitHub is connected, search the repository list or create a new private repository. If GitHub is not connected, enter owner/repo manually. Re-run pipelines, read comments and submit reviews. Only open, conflict-free, mergeable PRs with passing checks allow merge. Every merge requires confirmation of the target and method. Demo actions are simulated while the view is open.
+Tap the repository in the composer. Select GitHub, Bitbucket or Origin (Cursor/Grok) and set the repository (such as `blastoinc/core`, `blastoinc/vibe` or `blastoinc/bots`) and default branch separately for each session. When GitHub is connected, search the repository list or create a new private repository. If GitHub is not connected, enter owner/repo manually. Re-run pipelines, read comments and submit reviews. Only open, conflict-free, mergeable PRs with passing checks allow merge. Every merge requires confirmation of the target and always squashes. Demo actions are simulated while the view is open.
 
 ## Connect a Worker
 
 Enter an origin such as `https://vibe.yourdomain.workers.dev` or `https://vibe.blasto.dev`. A bare hostname defaults to HTTPS. HTTP is allowed only for localhost and 127.0.0.1, which refer to the device itself. Connect checks `GET /api/health` before saving. Allow this endpoint through Cloudflare Access and return a successful JSON object such as `{"ok":true}`.
 
-If the workspace uses Blasto Core, choose **Sign in with Blasto Core**. The system browser shares one Core login across Blasto apps, and **Settings → Sign out of all Blasto apps** ends it everywhere. You can also use a bearer token, email and password, or open the provider in your browser and paste the returned token. Bearer tokens stay in memory. Sign in again after restarting. Saved servers, local trees and notification history use shared preferences. Local data is scoped by origin, shared across accounts on that origin. Signing out removes the push registration when the server is reachable. Disable push before retiring a server.
+If the workspace uses Blasto Core, choose **Sign in with Blasto Core**. The system browser shares one Core login across Blasto apps, and **Settings → Sign out of all Blasto apps** ends it everywhere. You can also use email and password, or open GitHub or Cloudflare in your browser and paste the returned session token. Tokens stay in memory. Sign in again after restarting. Saved servers, local trees and notification history use shared preferences. Local data is kept by origin, shared across accounts on that origin. Signing out removes the push registration when the server is reachable. Disable push before retiring a server.
 
 ### Expected integration contract
 
@@ -62,7 +62,7 @@ The VCS client in lib/vcs.dart uses `/api/vcs/{github|bitbucket|origin}/repos/{o
 | POST /pipelines/{runId}/rerun | Re-run the selected pipeline with an empty JSON object. |
 | GET /pulls | Return a pulls array with number, title, branch, optional base, status, checks (e.g. passed), checksSummary, boolean mergeable and conflicts, and comments as display strings. |
 | POST /pulls/{number}/comments | Send body and action (comment, approve or requestChanges). |
-| POST /pulls/{number}/merge | Send method (merge, squash or rebase). |
+| POST /pulls/{number}/merge | Send method squash. |
 
 Auto chooses claude/haiku for Chat and Voice, claude/sonnet for Code and openai/gpt-realtime-mini for the separate voice picker. Tap either model to override it or restore auto. Each exchange keeps its original model details.
 
@@ -84,7 +84,7 @@ Send a notification with a data payload like this one. Use string values for FCM
 {"id":"event-42","title":"Build finished","body":"Open the result","projectId":"root","tab":"workspace","flow":"code","unreadDelta":"1"}
 ```
 
-Use the local project ID, including for a nested project. Tabs are workspace, assets, vcs, notifications and settings. Flows are chat, code and voice. Unknown project IDs open as children of the root. Foreground arrivals populate the notification center. Background and cold-start notifications enter through the system notification tap. Repeated event IDs count once. A dot marks a session with unread items. Opening the session or its notification clears them. **Mark all read** in the optional inbox clears all counts on the current server.
+Use the local project ID, including for a nested project. Tabs are workspace, vcs and settings. Assets and inbox tabs open the session. Flows are chat, code and voice. Unknown project IDs open as children of the root. Foreground arrivals update unread counts. Background and cold-start notifications enter through the system notification tap. Repeated event IDs count once. A dot marks a session with unread items. Opening the session or its notification clears them.
 
 The injectable badge updater sends the total to setBadgeCount on dev.blasto.vibe_app/badges. iOS sets the app badge. Android posts a low-priority summary with a count, whose display depends on the launcher. Missing handlers are tolerated.
 

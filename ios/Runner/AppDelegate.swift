@@ -15,6 +15,14 @@ import UIKit
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     let messenger = engineBridge.pluginRegistry.registrar(forPlugin: "VibeBadge")!.messenger()
     CarVoice.shared.register(messenger)
+    FlutterMethodChannel(name: "dev.blasto.vibe_app/timezone", binaryMessenger: messenger)
+      .setMethodCallHandler { call, result in
+        guard call.method == "iana" else {
+          result(FlutterMethodNotImplemented)
+          return
+        }
+        result(TimeZone.current.identifier)
+      }
     FlutterMethodChannel(name: "dev.blasto.vibe_app/badges", binaryMessenger: messenger)
       .setMethodCallHandler { call, result in
         guard call.method == "setBadgeCount", let count = call.arguments as? Int else {

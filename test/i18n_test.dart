@@ -226,6 +226,8 @@ void main() {
     expect(formatDate(date, 'es', numeric: true), '31/12/2025');
     expect(formatDateOnly('2025-12-31', 'es-MX'), contains('31 dic'));
     expect(formatWallTime('17:04', 'es'), '17:04');
+    expect(formatWeekday(1, 'en'), 'Monday');
+    expect(formatWeekday(1, 'es'), 'lunes');
     expect(formatTime(date, 'en'), matches(RegExp(r'5:04\s*PM')));
     expect(formatDateTime(date, 'en'), contains('Dec 31, 2025 at'));
     expect(formatDateTime(date, 'es'), contains('a las 17:04'));

@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vibe_mobile/app.dart';
 import 'package:vibe_mobile/domain.dart';
-import 'package:vibe_mobile/features.dart';
 import 'package:vibe_mobile/push.dart';
 import 'package:vibe_mobile/server.dart';
 import 'package:http/testing.dart';
@@ -18,10 +17,9 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     box = Inbox(await SharedPreferences.getInstance(), FakePush());
   });
-  Future<void> launch(WidgetTester t,
-      {bool demo = true, Set<Feature> features = const {}}) async {
+  Future<void> launch(WidgetTester t, {bool demo = true}) async {
     if (demo) await Servers(box.prefs).offline(true);
-    await t.pumpWidget(VibeApp(box, features: features,
+    await t.pumpWidget(VibeApp(box,
         () async => const Asset('f', 'sound.wav', '/sound', 512, 'audio/wav'),
         factory: (url) => Worker(url,
             client: MockClient((r) async => http.Response(
@@ -116,22 +114,14 @@ void main() {
     await tap(t, find.byTooltip('Stop'));
     expect(find.byTooltip('Start'), findsOneWidget);
   });
-  testWidgets('tablet subprojects, scoped assets and unread routing',
-      (t) async {
+  testWidgets('tablet sessions, attachments and unread routing', (t) async {
     t.view.physicalSize = const Size(1024, 768);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
-    await launch(t,
-        features: {Feature.subprojects, Feature.assets, Feature.inbox});
-    await openSettings(t, more: true);
-    await tap(t, find.text('New sub-project'));
-    await t.enterText(find.widgetWithText(TextField, 'Name'), 'Child');
-    await tap(t, find.text('Create'));
-    await openSettings(t, more: true);
-    await tap(t, find.text('Assets'));
-    await tap(t, find.text('Add asset'));
-    expect(find.textContaining('audio/wav'), findsOneWidget);
-    await tap(t, find.text('My project'));
+    await launch(t);
+    await tap(t, find.text('New session'));
+    await tap(t, find.byTooltip('Attach'));
+    expect(find.widgetWithText(InputChip, 'sound.wav'), findsOneWidget);
     final id = Project.read(jsonDecode(box.prefs.getString('tree:demo')!))
         .subprojects
         .single
@@ -148,18 +138,8 @@ void main() {
     expect(find.byKey(ValueKey('unread:$id')), findsOneWidget);
     expect(find.byKey(const ValueKey('unread:root')), findsOneWidget);
     expect(box.total, 4);
-    await openSettings(t, more: true);
-    await tap(t, find.text('Inbox'));
-    await tap(t, find.text('New sound'));
-    expect(find.text('sound.wav'), findsOneWidget);
+    await tap(t, find.byKey(ValueKey('unread:$id')));
     expect(box.total, 1);
-    await tap(t, find.text('sound.wav'));
-    await tap(t, find.text('Remove'));
-    expect(find.text('sound.wav'), findsNothing);
-    await openSettings(t, more: true);
-    await tap(t, find.text('Inbox'));
-    await tap(t, find.text('Mark all read'));
-    expect(box.total, 0);
   });
 
   testWidgets('drawer selection clears project unread and restores appearance',
@@ -232,80 +212,11 @@ void main() {
     expect(tree.subprojects.single.binding!.defaultBranch, 'develop');
   });
 
-  testWidgets('linked bot context and demo notes', (t) async {
-    await launch(t, features: {Feature.context});
+  testWidgets('More lists schedules and hides removed tools', (t) async {
+    await launch(t);
     await openSettings(t, more: true);
-    await tap(t, find.text('Context'));
-    expect(find.text('Linked Bot Conversations'), findsOneWidget);
-    expect(find.text('Planner · launch'), findsOneWidget);
-    expect(find.text('Synced Context Timeline'), findsOneWidget);
-    expect(find.text('Bots'), findsOneWidget);
-    expect(find.text('Launch checklist ready'), findsOneWidget);
-    await tap(t, find.text('Add context note'));
-    await t.enterText(find.byType(TextField), 'Ship today');
-    await tap(t, find.text('Add note'));
-    expect(find.text('Vibe'), findsOneWidget);
-    expect(find.text('Ship today'), findsOneWidget);
-  });
-
-  testWidgets('remote storage changes fields by provider', (t) async {
-    await launch(t, features: {Feature.storage});
-    await openSettings(t, more: true);
-    await tap(t, find.text('Server Storage & Database (Remote)'));
-    expect(find.textContaining('No cloud credentials'), findsOneWidget);
-    await tap(t, find.text('Test Server Config'));
-    expect(find.textContaining('Demo validation passed'), findsOneWidget);
-    for (final option in {
-      'Cloudflare R2': 'Binding',
-      'S3-compatible': 'Secret key env var',
-      'Azure Blob Storage': 'Container',
-      'Google Cloud Storage (GCS)': 'Project ID'
-    }.entries) {
-      await tap(t, find.byType(DropdownButtonFormField<ObjectStorageProvider>));
-      await tap(t, find.text(option.key).last);
-      expect(find.text(option.value), findsOneWidget);
-      expect(t.takeException(), isNull);
-    }
-    expect(find.text('Container'), findsNothing);
-    await tap(t, find.text('Test Server Config'));
-    expect(find.text('Required'), findsWidgets);
-  });
-
-  testWidgets('server project selection scopes linked threads and note writes',
-      (t) async {
-    await Servers(box.prefs).select('vibe.blasto.dev');
-    final posts = <http.Request>[];
-    await t.pumpWidget(VibeApp(box, () async => null,
-        features: const {Feature.context},
-        factory: (url) =>
-            Worker(url, token: 'session', client: MockClient((r) async {
-              if (r.method == 'POST') {
-                posts.add(r);
-                return http.Response(
-                    '{"entry":{"summary":"Accepted note"}}', 201);
-              }
-              return switch (r.url.path) {
-                '/api/vibe/projects' => http.Response(
-                    '{"projects":[{"id":"p","name":"Launch","linked_threads":["review"],"bot_id":"planner"}]}',
-                    200),
-                '/api/vibe/projects/p/context' => http.Response(
-                    '{"context_entries":[{"id":"1","origin":"bots","summary":"Ready"}]}',
-                    200),
-                _ => http.Response('Missing', 404)
-              };
-            }))));
-    await t.pumpAndSettle();
-    await openSettings(t, more: true);
-    await tap(t, find.text('Context'));
-    await tap(t, find.byType(DropdownButtonFormField<String>));
-    await tap(t, find.text('Launch').last);
-    expect(find.text('planner · review'), findsOneWidget);
-    expect(find.text('Ready'), findsOneWidget);
-    await tap(t, find.text('Add context note'));
-    await t.enterText(find.byType(TextField), 'Review');
-    await tap(t, find.text('Add note'));
-    expect(posts.single.url.path, '/api/vibe/projects/p/context');
-    expect(jsonDecode(posts.single.body)['summary'], 'Review');
-    expect(find.text('Accepted note'), findsOneWidget);
+    expect(find.text('Schedules'), findsOneWidget);
+    expect(find.text('Vibe Idea Generator'), findsNothing);
+    expect(find.text('Peer URLs'), findsNothing);
   });
 }

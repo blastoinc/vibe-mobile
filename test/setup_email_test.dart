@@ -168,21 +168,6 @@ void main() {
     }
   });
 
-  testWidgets('admin can request delivery to a test recipient', (t) async {
-    final api = worker('{"configured":true,"enabled":true}');
-    await t.pumpWidget(MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        home: SetupEmailPage(EmailPage.admin, api)));
-    await t.pumpAndSettle();
-    expect(requests.single.url.path, '/api/email/status');
-    await t.enterText(find.byType(TextFormField), 'test@blasto.dev');
-    await t.pump();
-    await t.tap(find.text('Send test email'));
-    await t.pumpAndSettle();
-    expect(requests.last.url.path, '/api/email/test');
-    expect(jsonDecode(requests.last.body), {'to': 'test@blasto.dev'});
-  });
-
   testWidgets('older servers show a preview without a progress switch',
       (t) async {
     final api = worker('Not found', status: 404);

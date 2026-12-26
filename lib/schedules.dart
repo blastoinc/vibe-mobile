@@ -13,6 +13,9 @@ String _summary(ScheduleTrigger trigger, AppLocalizations strings) {
   return switch (trigger.kind) {
     'daily' when trigger.validTime => strings.scheduleDailyAt(
         formatWallTime(trigger.time, strings.localeName), trigger.timezone),
+    'weekly' when trigger.validTime => strings.scheduleWeeklyAt(
+        formatWeekday(trigger.weekday, strings.localeName),
+        formatWallTime(trigger.time, strings.localeName)),
     'interval' when seconds > 0 => seconds % 60 == 0
         ? strings.scheduleEveryMinutes((seconds ~/ 60).toString())
         : strings.scheduleEverySeconds(seconds.toString()),

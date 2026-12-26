@@ -11,7 +11,7 @@
   "envelope": {"success": ["ok", "api_version"], "failure": ["ok", "code", "error"]},
   "contracts": {
     "Input": "Optional name, repo, task (prompt string or object with prompt, optional kind code, research or plan and repo), prompt shorthand, trigger and preset. Use daily_bug_review with the project repository or ask for one. The server supplies the localized task and default daily time in UTC.",
-    "Trigger": "Daily time HH:MM and optional IANA timezone, interval every_seconds >= 60 or every_minutes >= 1, or event_type with optional filter for future use. Omit an unchanged trigger on PATCH to preserve the deadline.",
+    "Trigger": "Daily or weekly time HH:MM in the device IANA time zone. Weekly includes weekday 1 to 7. Older interval and event schedules still display. Omit an unchanged trigger on PATCH to preserve the deadline.",
     "Schedule": ["id", "name", "project", "owner_user_id", "task", "source", "trigger", "status", "next_run_at", "created_at", "updated_at", "last_run"],
     "Source": ["kind", "vibe_project_id", "repo"],
     "Run": ["run_id", "schedule_id", "job_id", "triggered_by", "status", "started_at", "error", "job_status", "findings"]
@@ -28,7 +28,7 @@
     "GET /api/projects/{projectId}/schedules/{scheduleId}/runs": "Show runs with findings, newest first. Pass next_offset as offset until null."
   },
   "invariants": [
-    "Expose Schedules directly in the project workspace. Refresh after writes. Never retry a mutation automatically.",
+    "Expose one Schedules screen from Settings, More. Offer Daily and Weekly only, in the device time zone. Refresh after writes. Never retry a mutation automatically.",
     "Use only the authenticated Vibe Worker. No device scheduler, local run store, direct Core calls or copies in shared activity.",
     "Match recent findings by schedule and run ID. Render reports as plain text. Prefer job_status over submission status.",
     "Localize controls and statuses in English and Spanish. Format daily wall times and local run timestamps through lib/core/i18n/date_time_format.dart."

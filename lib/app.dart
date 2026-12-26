@@ -2,36 +2,29 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'access.dart';
 import 'app_switcher.dart';
 import 'car_voice.dart';
 import 'chat.dart';
-import 'context.dart';
 import 'core_sso.dart';
-import 'core/i18n/date_time_format.dart';
 import 'core/i18n/locale_controller.dart';
 import 'core/theme/theme_controller.dart';
 import 'domain.dart';
-import 'features.dart';
 import 'help.dart';
-import 'ideas.dart';
 import 'l10n/app_localizations.dart';
-import 'project_panel.dart';
 import 'push.dart';
 import 'questions.dart';
-import 'repo_picker.dart';
 import 'schedules.dart';
 import 'server.dart';
 import 'sessions.dart';
 import 'setup_email.dart';
-import 'shared.dart';
 import 'source.dart';
 import 'switcher_view.dart';
 import 'voice.dart';
 import 'theme.dart';
-import 'worksheets.dart';
 
 export 'theme.dart' show palette;
 
@@ -39,9 +32,7 @@ class VibeApp extends StatefulWidget {
   const VibeApp(this.inbox, this.pick,
       {super.key,
       this.factory = Worker.new,
-      this.browse = openBrowser,
-      this.features = const {}});
-  final Set<Feature> features;
+      this.browse = openBrowser});
   final Inbox inbox;
   final Future<Asset?> Function() pick;
   final Worker Function(String) factory;
@@ -261,17 +252,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   late bool legacyLifecycle;
   late Project root;
   late final CarVoiceController car;
-  final demoNotes = <String, List<SharedContextEntry>>{};
-  RemoteStorageConfig demoConfig = const RemoteStorageConfig();
-
-  void openDetails(String title, Widget body) {
-    Navigator.push<void>(
-        context,
-        MaterialPageRoute(
-            builder: (_) => Scaffold(
-                appBar: AppBar(title: Text(title)),
-                body: SafeArea(child: body))));
-  }
 
   String active = 'root';
   String projectName(Project p) =>
@@ -292,7 +272,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   final attached = <Asset>[];
   String? sending;
   bool rail = true, showArchived = false;
-  bool has(Feature feature) => widget.app.features.contains(feature);
   Conversation? session;
   bool live = false, muted = false, busy = false;
   Object? error;
@@ -357,7 +336,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     stop();
     leave();
     active = n.project;
-    tab = n.tab;
+    tab = n.tab == PageTab.assets || n.tab == PageTab.notifications
+        ? PageTab.workspace
+        : n.tab;
     flow = n.flow;
   }
 
@@ -396,85 +377,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       error = e;
     }
     if (mounted) setState(() => busy = false);
-  }
-
-  Future<void> create(Project parent) async {
-    var name = '';
-    var repo = '';
-    String? starter;
-    final form = GlobalKey<FormState>();
-    final options = api?.request('/projects', allowMissing: true);
-    final value = await showDialog<String>(
-        context: context,
-        builder: (c) => AlertDialog(
-                title: Text(strings.newProject),
-                scrollable: true,
-                content: Form(
-                    key: form,
-                    child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      TextField(
-                          autofocus: true,
-                          decoration: InputDecoration(labelText: strings.name),
-                          onChanged: (s) => name = s),
-                      const SizedBox(height: 12),
-                      RepoPicker(
-                          worker: api,
-                          project: parent.id,
-                          labelText: strings.repoOptional,
-                          hintText: strings.ownerRepo,
-                          validator: (_) => repo.trim().isEmpty ||
-                                  RepoBinding(VcsProvider.github, repo.trim())
-                                      .valid
-                              ? null
-                              : strings.enterRepo,
-                          onChanged: (s) => repo = s.trim()),
-                      if (options != null)
-                        FutureBuilder<Json>(
-                            future: options,
-                            builder: (_, snapshot) {
-                              final briefs = snapshot.data?['starter_briefs'];
-                              if (briefs is! Json) {
-                                return const SizedBox.shrink();
-                              }
-                              return StatefulBuilder(
-                                  builder: (_, update) => Wrap(children: [
-                                        for (final id in [
-                                          'blasto',
-                                          'guardrail'
-                                        ])
-                                          if (briefs[id] is String)
-                                            ChoiceChip(
-                                                label: Text(id == 'blasto'
-                                                    ? strings.starterBlasto
-                                                    : strings.starterGuardrail),
-                                                selected: starter == briefs[id],
-                                                onSelected: (on) => update(() =>
-                                                    starter = on
-                                                        ? briefs[id]
-                                                        : null)),
-                                      ]));
-                            }),
-                    ])),
-                actions: [
-                  TextButton(
-                      onPressed: () => Navigator.pop(c),
-                      child: Text(strings.cancel)),
-                  FilledButton(
-                      onPressed: () {
-                        if (form.currentState!.validate()) {
-                          Navigator.pop(c, name.trim());
-                        }
-                      },
-                      child: Text(strings.create))
-                ]));
-    if (value == null || value.isEmpty || !mounted) return;
-    final child = Project(newId(), value);
-    root = root.add(parent.id, child: child);
-    final binding = RepoBinding(VcsProvider.github, repo.trim());
-    if (binding.valid) root = root.bind(child.id, binding);
-    save();
-    select(child);
-    draft.text = starter ?? '';
   }
 
   /// Clears what belongs to the session on screen.
@@ -614,8 +516,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     if (!showArchived && current.archived) leaveGone();
   }
 
-  Widget pill(int count, Widget child) =>
-      Badge(isLabelVisible: count > 0, label: Text('$count'), child: child);
   Widget sessions() => SessionList(
       switcher: switcher,
       active: tab == PageTab.workspace ? active : null,
@@ -666,76 +566,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         tab = page;
       });
 
-  String? ideaBrief;
-  final demoContext = DemoContext();
-  final demoSheets = <Json>[];
-  Future<void> openTool(Widget screen) async {
-    final project = await Navigator.push<Project>(
-        context, MaterialPageRoute(builder: (_) => screen));
-    if (project == null || !mounted) return;
-    setState(() {
-      if (!root.all.any((p) => p.id == project.id)) {
-        root = root.add(root.id, child: project);
-        save();
-      }
-      select(project);
-      draft.text = ideaBrief ?? '';
-      ideaBrief = null;
-    });
-  }
-
-  /// Entry points for surfaces that are hidden by default.
-  List<Widget> extras() {
-    Widget? link(Feature feature, String title, VoidCallback? open) =>
-        has(feature)
-            ? ListTile(title: Text(title), onTap: busy || live ? null : open)
-            : null;
-    return [
-      link(Feature.subprojects, strings.newProject, () => create(current)),
-      link(Feature.assets, strings.assets, () => show(PageTab.assets)),
-      link(Feature.inbox, strings.inbox, () => show(PageTab.notifications)),
-      link(
-          Feature.context,
-          strings.projectContext,
-          () => openDetails(
-              projectName(current),
-              ContextView(api, current,
-                  demoNotes.putIfAbsent(active, () => [])))),
-      link(Feature.schedules, strings.schedules,
-          () => openTool(SchedulesView(api, projectId: active))),
-      link(
-          Feature.ideas,
-          strings.ideaGenerator,
-          () => openTool(
-              IdeaGenerator(api, onBrief: (brief) => ideaBrief = brief))),
-      link(Feature.worksheets, strings.planningWorksheets,
-          () => openTool(Worksheets(api, demoSheets))),
-      link(Feature.learnedContext, strings.learnedContext,
-          () => openTool(SystemContextScreen(api, demoContext))),
-      if (api != null) ...[
-        link(Feature.sharing, strings.sharedWithMe,
-            () => openPanel(ProjectPanel.shared)),
-        link(Feature.sharing, strings.projectSharing,
-            () => openPanel(ProjectPanel.sharing, current)),
-        link(Feature.activity, strings.activity,
-            () => openPanel(ProjectPanel.activity, current)),
-        link(Feature.emailAdmin, EmailPage.admin.localizedTitle(strings),
-            () => EmailPage.admin.open(context, api)),
-      ],
-      link(
-          Feature.storage,
-          storageTitle,
-          () => openDetails(storageTitle,
-              StorageView(api, demoConfig, (config) => demoConfig = config))),
-    ].nonNulls.toList();
-  }
-
-  void openPanel(ProjectPanel panel, [Project? project]) {
-    Navigator.push(
+  Future<void> openSchedules() async {
+    await Navigator.push<void>(
         context,
-        MaterialPageRoute<void>(
-            builder: (_) => ProjectPanelView(api!, panel,
-                projectId: project?.id ?? '', name: project == null ? '' : projectName(project))));
+        MaterialPageRoute(
+            builder: (_) => SchedulesView(api, projectId: active)));
   }
 
   Future<Asset?> attach() async {
@@ -761,45 +596,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     save();
   }
 
-  Widget assets() => ListView(padding: const EdgeInsets.all(16), children: [
-        FilledButton.icon(
-            onPressed: busy ? null : () => run(attach),
-            icon: const Icon(Icons.add),
-            label: Text(strings.addAsset)),
-        for (final a in current.assets)
-          Card(
-              child: ExpansionTile(
-                  title: Text(a.name),
-                  subtitle: Text('${switch (a.type) {
-                    'audio' => strings.audio,
-                    'image' => strings.image,
-                    'video' => strings.video,
-                    _ => strings.file
-                  }} · ${a.mime} · ${a.bytes}'),
-                  children: [
-                SelectableText(a.path),
-                TextButton(
-                    onPressed: busy ? null : () => run(() => detach(a)),
-                    child: Text(strings.remove))
-              ]))
-      ]);
-  Widget notifications() => ListView(children: [
-        TextButton(
-            onPressed: () => inbox.read(), child: Text(strings.markRead)),
-        if (inbox.items.isEmpty) Center(child: Text(strings.noNotifications)),
-        for (final n in inbox.items)
-          ListTile(
-              leading: pill(n.count, const Icon(Icons.notifications_outlined)),
-              title: Text(n.title),
-              subtitle: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(n.body),
-                    if (n.sentTime case final time?)
-                      Text(formatDateTime(time, strings.localeName)),
-                  ]),
-              onTap: () => inbox.open(n))
-      ]);
   Widget settings() {
     const inset = EdgeInsets.symmetric(horizontal: 12);
     return ChatColumn(
@@ -883,7 +679,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                 title: Text(strings.helpOpen),
                 onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
                     builder: (_) => HelpScreen(api)))),
-            ...extras()
+            ListTile(
+                contentPadding: inset,
+                title: Text(strings.schedules),
+                onTap: busy || live ? null : openSchedules),
           ]),
     ]));
   }
@@ -966,20 +765,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       }
       if (!mounted || list != messages) return;
       final payload = reply['reply'] is Json ? reply['reply'] as Json : reply;
-      final sheet = payload['worksheet'] ??
-          (payload['kind'] == 'worksheet' ? payload : null);
       final questions = payload['clarifying_questions'] ??
           payload['questions'] ??
           payload['next_question'] ??
           payload['question'];
-      if (sheet is Json) {
-        await Navigator.push<void>(
-          context,
-          MaterialPageRoute(
-            builder: (_) => WorksheetScreen(api, PlanningWorksheet.read(sheet)),
-          ),
-        );
-      } else if (questions != null) {
+      if (questions != null) {
         final items = questions is List ? questions : [questions];
         if (items.isEmpty) return;
         final answers = await Navigator.push<List<Json>>(
@@ -1051,7 +841,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
 
   Widget composer(bool roomy) {
     final audio = flow == FlowMode.voice;
-    final typing = !audio || api == null && live && !muted;
+    final demoVoice = api == null && !kReleaseMode;
+    final typing = !audio || demoVoice && live && !muted;
     final binding = current.binding;
     final bound = binding != null && binding.valid;
     final split = roomy || BlastoTokens.of(context).dark;
@@ -1078,7 +869,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                     focusedBorder: InputBorder.none,
                     hintStyle: style,
                     hintText: audio
-                        ? strings.addTranscript
+                        ? (demoVoice
+                            ? strings.addTranscript
+                            : strings.transcript)
                         : messages.isEmpty
                             ? strings.messageVibe
                             : strings.replyVibe))
@@ -1087,7 +880,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                 child: Text(
                     !live
                         ? strings.voice
-                        : api == null
+                        : demoVoice
                             ? strings.demoTranscript
                             : strings.transcript,
                     style: style)),
@@ -1138,8 +931,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   }
 
   Widget workspace() => LayoutBuilder(builder: (context, size) {
-        final binding = current.binding;
-        final worker = api;
         final gap = size.maxWidth >= 700 ? 28.0 : 12.0;
         return Column(children: [
           Expanded(child: transcript()),
@@ -1169,18 +960,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                                         : () => setArchived(active, false),
                                     child: Text(strings.restore))
                               ])),
-                        if (has(Feature.blastoSpec) &&
-                            flow == FlowMode.code &&
-                            worker != null &&
-                            binding != null &&
-                            binding.valid &&
-                            binding.provider == VcsProvider.github)
-                          _RepositoryActions(
-                              key: ValueKey((worker, active, binding.repo)),
-                              worker: worker,
-                              project: active,
-                              repo: binding.repo,
-                              draft: draft),
                         if (attached.isNotEmpty)
                           Padding(
                               padding: const EdgeInsets.only(bottom: 8),
@@ -1306,8 +1085,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                 child: problem()),
           Expanded(
               child: switch (tab) {
-            PageTab.workspace => workspace(),
-            PageTab.assets => assets(),
+            PageTab.workspace ||
+            PageTab.assets ||
+            PageTab.notifications =>
+              workspace(),
             PageTab.vcs => SourceView(
                 key: ValueKey((active, current.binding, strings.localeName)),
                 worker: api,
@@ -1317,7 +1098,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                   setState(() => root = root.bind(active, binding));
                   save();
                 }),
-            PageTab.notifications => notifications(),
             PageTab.settings => settings()
           })
         ])));
@@ -1343,64 +1123,4 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
 String sessionTitle(String text) {
   final line = text.trim().split('\n').first.trim().characters;
   return line.length > 48 ? '${line.take(47)}…' : '$line';
-}
-
-class _RepositoryActions extends StatefulWidget {
-  const _RepositoryActions(
-      {required super.key,
-      required this.worker,
-      required this.project,
-      required this.repo,
-      required this.draft});
-
-  final Worker worker;
-  final String project, repo;
-  final TextEditingController draft;
-
-  @override
-  State<_RepositoryActions> createState() => _RepositoryActionsState();
-}
-
-class _RepositoryActionsState extends State<_RepositoryActions> {
-  late final status = widget.worker.repositoryStatus(widget.project, widget.repo);
-
-  @override
-  Widget build(BuildContext context) => FutureBuilder<RepositoryStatus>(
-        future: status,
-        builder: (context, snapshot) {
-          final strings = AppLocalizations.of(context)!;
-          final label = switch (snapshot.data) {
-            RepositoryStatus.missing => strings.specMissing,
-            RepositoryStatus.blastoOnly => strings.blastoSpecMissing,
-            RepositoryStatus.specOnly => strings.specPresent,
-            RepositoryStatus.blastoAndSpec => strings.blastoSpecPresent,
-            _ => null,
-          };
-          if (label == null) return const SizedBox.shrink();
-          final generate = snapshot.data == RepositoryStatus.missing ||
-              snapshot.data == RepositoryStatus.blastoOnly;
-          return Wrap(
-            spacing: 8,
-            alignment: WrapAlignment.center,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              StatusPill(label,
-                  tone: generate ? StatusTone.warning : StatusTone.success),
-              ActionChip(
-                label: Text(generate ? strings.generateSpec : strings.checkSpec),
-                onPressed: () {
-                  final prompt = generate
-                      ? strings.generateSpecPrompt(widget.repo)
-                      : strings.checkSpecPrompt(widget.repo);
-                  final draft = widget.draft;
-                  if (draft.text.startsWith(prompt)) return;
-                  draft.text = draft.text.isEmpty
-                      ? prompt
-                      : '$prompt\n\n${draft.text}';
-                },
-              ),
-            ],
-          );
-        },
-      );
 }

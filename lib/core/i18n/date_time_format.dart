@@ -28,6 +28,10 @@ String formatDateOnly(String date, String language) =>
 String formatWallTime(String time, String language) =>
     formatTime(DateTime.parse('2000-01-01T$time:00Z'), language);
 
+String formatWeekday(int weekday, String language) =>
+    DateFormat.EEEE(_locale(language))
+        .format(DateTime.utc(2026, 1, 4 + weekday.clamp(1, 7)));
+
 String formatPipelineDuration(String value, AppLocalizations strings) =>
     value.replaceAllMapped(
         RegExp(r'([0-9]+)([hms])\b'),
