@@ -454,7 +454,7 @@ List<Object> parseInline(String text) {
       final from = brackets.isEmpty ? null : brackets.removeLast();
       final target =
           from == null ? null : _destination.matchAsPrefix(text, match.end);
-      if (target == null) {
+      if (from == null || target == null) {
         out.add(']');
       } else {
         last = target.end;
