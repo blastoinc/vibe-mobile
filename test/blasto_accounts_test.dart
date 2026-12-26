@@ -135,6 +135,7 @@ void main() {
     await openSettings(t);
     expect(find.text('Ada'), findsWidgets);
     expect(find.text('Add another account'), findsOneWidget);
+    expect(find.text('Scan QR to sign in another device'), findsOneWidget);
     expect(find.text('Sign out'), findsOneWidget);
   });
 }

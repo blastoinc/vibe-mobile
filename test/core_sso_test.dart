@@ -407,6 +407,9 @@ void main() {
     expect(manifest, contains('dev.blasto.bots_app'));
     expect(manifest, contains('dev.blasto.pulse_mobile'));
     expect(manifest, contains('dev.blasto.command.center'));
+    expect(plist, contains('NSCameraUsageDescription'));
+    expect(manifest, contains('android.permission.CAMERA'));
+    expect(manifest, contains('com.linusu.flutter_web_auth_2.CallbackActivity'));
   });
 
   group('app', () {
@@ -455,10 +458,21 @@ void main() {
     testWidgets('sign-in keeps Core and email and hides token entry', (t) async {
       await launch(t);
       expect(find.text('Sign in with Blasto Core'), findsOneWidget);
+      expect(find.text('Scan QR code'), findsOneWidget);
       expect(find.text('Blasto URL'), findsOneWidget);
       expect(find.text('Email'), findsNothing);
       await tap(t, 'More options');
       expect(find.text('Email'), findsOneWidget);
+      expect(
+        t.widget<TextField>(find.widgetWithText(TextField, 'Email')).autofillHints,
+        containsAll([AutofillHints.username, AutofillHints.email]),
+      );
+      expect(
+        t
+            .widget<TextField>(find.widgetWithText(TextField, 'Password'))
+            .autofillHints,
+        [AutofillHints.password],
+      );
       expect(find.text('Use token'), findsNothing);
       expect(find.text('Bearer or session token'), findsNothing);
     });

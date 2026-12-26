@@ -2,17 +2,21 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'blasto_accounts.dart';
 import 'blasto_login.dart';
 import 'core_sso.dart';
 import 'domain.dart';
 import 'l10n/app_localizations.dart';
+import 'qr_login.dart';
+import 'qr_scan.dart';
 import 'server.dart';
 import 'setup_email.dart';
 import 'theme.dart';
 
 Future<bool> openBrowser(Uri url) =>
-    launchUrl(url, mode: LaunchMode.externalApplication);
+    launchUrl(url, mode: LaunchMode.inAppBrowserView);
 
 class Access extends StatefulWidget {
   const Access(this.servers, this.connect,
@@ -20,6 +24,7 @@ class Access extends StatefulWidget {
       this.worker,
       this.login,
       this.coreLogin,
+      this.qrLogin,
       this.coreCallbacks,
       this.browse = openBrowser,
       this.onAccount,
@@ -31,6 +36,7 @@ class Access extends StatefulWidget {
   final Future<void> Function(String?) connect;
   final void Function(String)? login;
   final void Function(CoreSession)? coreLogin;
+  final Future<void> Function(BlastoAccount)? qrLogin;
   final Stream<Uri>? coreCallbacks;
   final Future<bool> Function(Uri) browse;
   @override
@@ -41,6 +47,8 @@ class _AccessState extends State<Access> {
   AppLocalizations get strings => AppLocalizations.of(context)!;
   late final host = TextEditingController(
       text: displayBlastoUrl(widget.servers.blastoUrl, widget.servers.active));
+  late final emailField = TextEditingController();
+  late final passwordField = TextEditingController();
   String token = '', email = '', password = '', code = '', method = 'totp';
   Json? challenge;
   bool busy = false, awaitingToken = false, moreOpen = false;
@@ -113,10 +121,48 @@ class _AccessState extends State<Access> {
     final attempt = coreSignIn = CoreSignIn(provider);
     status = strings.coreContinue;
     statusTone = StatusTone.info;
+    if (widget.browse == openBrowser) {
+      try {
+        final callback = await FlutterWebAuth2.authenticate(
+          url: attempt.url.toString(),
+          callbackUrlScheme: 'blasto-vibe',
+        );
+        await finishCore(Uri.parse(callback));
+        return;
+      } on Exception {
+        // Fall back to the in-app browser when the auth session is unavailable.
+      }
+    }
     if (!await widget.browse(attempt.url)) {
       coreSignIn = null;
       throw const CoreSsoException('Browser unavailable');
     }
+  }
+
+  Future<void> scanQr() async {
+    final raw = await scanQrLogin(context);
+    if (raw == null || !mounted) return;
+    final QrLoginLink link;
+    try {
+      link = parseQrLogin(raw);
+    } on FormatException {
+      throw FormatException(strings.qrInvalid);
+    }
+    if (!link.isLink) throw FormatException(strings.qrInvalid);
+    final client =
+        api?.client ?? (probe ??= widget.factory(link.core)).client;
+    final BlastoAccount account;
+    try {
+      account = await redeemQrLogin(link, client);
+    } on FormatException {
+      throw FormatException(strings.qrFailed);
+    }
+    await widget.servers.rememberBlastoUrl(account.blastoUrl);
+    if (widget.qrLogin != null) {
+      await widget.qrLogin!(account);
+      return;
+    }
+    throw FormatException(strings.qrFailed);
   }
 
   Future<void> finishCore(Uri callback) async {
@@ -131,6 +177,8 @@ class _AccessState extends State<Access> {
   void dispose() {
     callbacks?.cancel();
     host.dispose();
+    emailField.dispose();
+    passwordField.dispose();
     if (probe != null && probe!.client != widget.worker?.client) {
       probe!.client.close();
     }
@@ -184,6 +232,8 @@ class _AccessState extends State<Access> {
   }
 
   Future<void> authenticate() async {
+    email = emailField.text;
+    password = passwordField.text;
     final worker = await readyWorker();
     final data = challenge;
     final response = data == null
@@ -201,6 +251,7 @@ class _AccessState extends State<Access> {
     final session = response['token'] ?? response['sessionToken'];
     if (session is String && session.isNotEmpty) {
       if (!mounted) return;
+      TextInput.finishAutofillContext(shouldSave: true);
       widget.onAccount?.call(response);
       widget.login!(session);
       return;
@@ -276,14 +327,29 @@ class _AccessState extends State<Access> {
             child: Text(strings.testConnection)),
         link(strings.guidedSetup, () => EmailPage.setup.open(context, api)),
         link(strings.offline, () => run(() => widget.connect(null))),
-        TextField(
-            keyboardType: TextInputType.emailAddress,
-            onChanged: (v) => email = v,
-            decoration: InputDecoration(labelText: strings.email)),
-        TextField(
-            obscureText: true,
-            onChanged: (v) => password = v,
-            decoration: InputDecoration(labelText: strings.password)),
+        AutofillGroup(
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 12,
+                children: [
+              TextField(
+                  controller: emailField,
+                  keyboardType: TextInputType.emailAddress,
+                  textInputAction: TextInputAction.next,
+                  autofillHints: const [
+                    AutofillHints.username,
+                    AutofillHints.email
+                  ],
+                  decoration: InputDecoration(labelText: strings.email)),
+              TextField(
+                  controller: passwordField,
+                  obscureText: true,
+                  keyboardType: TextInputType.visiblePassword,
+                  textInputAction: TextInputAction.done,
+                  autofillHints: const [AutofillHints.password],
+                  onSubmitted: (_) => run(authenticate),
+                  decoration: InputDecoration(labelText: strings.password)),
+            ])),
         button(strings.signIn, authenticate),
         provider('GitHub', 'github'),
         provider('Cloudflare Access', 'cloudflare'),
@@ -390,6 +456,11 @@ class _AccessState extends State<Access> {
                                                   hintText: strings.urlHint)),
                                           button(strings.coreSignIn,
                                               () => connectVibe(start: true)),
+                                          OutlinedButton(
+                                              onPressed: busy
+                                                  ? null
+                                                  : () => run(scanQr),
+                                              child: Text(strings.scanQr)),
                                           Text(strings.oneSignIn,
                                               textAlign: TextAlign.center,
                                               style: TextStyle(

@@ -1,3 +1,4 @@
+"NSCameraUsageDescription" = "Escanee un código QR de Blasto para iniciar sesión.";
 "NSMicrophoneUsageDescription" = "Use el micrófono para conversaciones, comandos e ideas.";
 "NSPhotoLibraryUsageDescription" = "Permita el acceso a la fototeca para adjuntar fotos y archivos a una sesión.";
 "NSCameraUsageDescription" = "Permita el uso de la cámara para tomar una foto y adjuntarla a una sesión.";

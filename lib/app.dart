@@ -18,6 +18,8 @@ import 'domain.dart';
 import 'help.dart';
 import 'l10n/app_localizations.dart';
 import 'push.dart';
+import 'qr_login.dart';
+import 'qr_scan.dart';
 import 'questions.dart';
 import 'schedules.dart';
 import 'server.dart';
@@ -246,6 +248,75 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
 
   void addAccount() => setState(() => addingAccount = true);
 
+  Future<void> acceptQrAccount(BlastoAccount account) async {
+    await accounts.upsert(account);
+    await useAccount(account);
+  }
+
+  Future<void> approveDevice() async {
+    final context = navigator.currentContext;
+    if (context == null) return;
+    final strings = AppLocalizations.of(context)!;
+    final raw = await scanQrLogin(context);
+    if (raw == null || !context.mounted) return;
+    final QrLoginLink link;
+    try {
+      link = parseQrLogin(raw);
+    } on FormatException {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(strings.qrInvalid)));
+      }
+      return;
+    }
+    if (!link.isApprove) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(strings.qrInvalid)));
+      return;
+    }
+    final approved = await showModalBottomSheet<bool>(
+        context: context,
+        builder: (sheet) => SafeArea(
+            child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+                child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(strings.approveDeviceTitle,
+                          style: Theme.of(sheet).textTheme.titleMedium),
+                      const SizedBox(height: 8),
+                      Text(link.host),
+                      const SizedBox(height: 16),
+                      FilledButton(
+                          onPressed: () => Navigator.pop(sheet, true),
+                          child: Text(strings.approve)),
+                      TextButton(
+                          onPressed: () => Navigator.pop(sheet, false),
+                          child: Text(strings.cancel)),
+                    ]))));
+    if (approved != true || !context.mounted) return;
+    final token = accounts.store.active?.accessToken ?? worker?.token ?? '';
+    final client = worker?.client;
+    if (token.isEmpty || client == null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(strings.qrFailed)));
+      return;
+    }
+    try {
+      await approveQrLogin(link, token, client);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(strings.qrApproved)));
+      }
+    } on Exception {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(strings.qrFailed)));
+      }
+    }
+  }
+
   void warnSignOut() {
     final context = navigator.currentContext;
     if (context == null) return;
@@ -327,6 +398,7 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
                     browse: widget.browse,
                     coreCallbacks: coreCallbacks.stream,
                     coreLogin: (session) => signedIn(core: session),
+                    qrLogin: acceptQrAccount,
                     login: (token) => signedIn(token: token)))
           ])));
         }
@@ -340,6 +412,7 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
             signOut: signOut,
             switchAccount: switchAccount,
             addAccount: addAccount,
+            approveDevice: approveDevice,
             switchServer: () => setState(() => setup = true));
       }));
 }
@@ -354,6 +427,7 @@ class Workspace extends StatefulWidget {
       required this.signOut,
       required this.switchAccount,
       required this.addAccount,
+      required this.approveDevice,
       required this.switchServer,
       this.accounts = const BlastoAccountStore()});
   final LocaleController locales;
@@ -364,6 +438,7 @@ class Workspace extends StatefulWidget {
   final Future<void> Function() signOut;
   final Future<void> Function(String) switchAccount;
   final VoidCallback addAccount, switchServer;
+  final Future<void> Function() approveDevice;
   @override
   State<Workspace> createState() => _WorkspaceState();
 }
@@ -770,6 +845,13 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           leading: const Icon(Icons.person_add_outlined),
           title: Text(strings.addAnotherAccount),
           onTap: widget.addAccount),
+      ListTile(
+          leading: const Icon(Icons.qr_code_scanner),
+          title: Text(strings.scanQrApprove),
+          onTap: () {
+            if (compact) Navigator.pop(context);
+            widget.approveDevice();
+          }),
       if (api != null)
         ListTile(
             leading: const Icon(Icons.logout),
