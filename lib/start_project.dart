@@ -170,7 +170,10 @@ class _StartProjectPageState extends State<StartProjectPage> {
   Widget build(BuildContext context) {
     final tokens = BlastoTokens.of(context);
     final titles = Theme.of(context).textTheme;
-    return Scaffold(
+    // The work opens when the server has it, so nobody leaves in that moment.
+    return PopScope(
+        canPop: !making,
+        child: Scaffold(
         appBar: AppBar(title: Text(strings.newProject)),
         body: SafeArea(
             child: Center(
@@ -254,7 +257,7 @@ class _StartProjectPageState extends State<StartProjectPage> {
                       FilledButton(
                           onPressed: busy ? null : go,
                           child: Text(strings.start))
-                    ])))));
+                    ]))))));
   }
 }
 

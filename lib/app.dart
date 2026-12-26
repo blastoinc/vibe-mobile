@@ -886,11 +886,14 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       if (view != null) {
         setState(() => work = view);
         // The session goes on in newer work, which also shows what came before.
-        if (view.next.isNotEmpty) return followWork(view.next);
+        // A voice conversation ends first, because the change would cut it off.
+        if (view.next.isNotEmpty && session == null) {
+          return followWork(view.next);
+        }
       }
       watch?.cancel();
       // A read that failed is tried again too.
-      if (work?.open ?? true) {
+      if (work == null || work!.open || work!.next.isNotEmpty) {
         watch = Timer(const Duration(seconds: 5), () => unawaited(openJob(id)));
       }
     }
