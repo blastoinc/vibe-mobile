@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.os.Build
+import java.util.TimeZone
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -26,6 +27,14 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         voice = CarVoiceBridgeHelper(this, flutterEngine.dartExecutor.binaryMessenger)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.blasto.vibe_app/timezone")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "iana") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                result.success(TimeZone.getDefault().id)
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.blasto.vibe_app/badges")
             .setMethodCallHandler { call, result ->
                 if (call.method != "setBadgeCount") {

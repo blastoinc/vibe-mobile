@@ -11,8 +11,7 @@ enum EmailPage {
   forgot,
   reset,
   verify,
-  preferences,
-  admin;
+  preferences;
 
   String get title =>
       localizedTitle(lookupAppLocalizations(const Locale('en')));
@@ -23,7 +22,6 @@ enum EmailPage {
         EmailPage.reset => strings.resetPassword,
         EmailPage.verify => strings.verifyEmail,
         EmailPage.preferences => strings.emailPreferencesTitle,
-        EmailPage.admin => strings.emailAdminTitle,
       };
 
   void open(BuildContext context, Worker? api, {String email = ''}) {
@@ -46,7 +44,6 @@ class _SetupEmailPageState extends State<SetupEmailPage> {
   AppLocalizations get strings => AppLocalizations.of(context)!;
   Walkthrough? guide;
   EmailPreferences? preferences;
-  EmailStatus? status;
   late String email = widget.email;
   String token = '', password = '', message = '';
   bool busy = false;
@@ -55,7 +52,6 @@ class _SetupEmailPageState extends State<SetupEmailPage> {
   bool get loadsData => const [
         EmailPage.setup,
         EmailPage.preferences,
-        EmailPage.admin
       ].contains(widget.page);
 
   @override
@@ -93,8 +89,6 @@ class _SetupEmailPageState extends State<SetupEmailPage> {
             guide = await api.walkthrough();
           case EmailPage.preferences:
             preferences = await api.emailPreferences();
-          case EmailPage.admin:
-            status = await api.emailStatus();
           default:
             break;
         }
@@ -249,21 +243,6 @@ class _SetupEmailPageState extends State<SetupEmailPage> {
     ];
   }
 
-  List<Widget> admin() {
-    final info = status;
-    if (info == null) return [];
-    return [
-      ListTile(
-          title: Text(!info.configured
-              ? 'Not configured'
-              : info.enabled
-                  ? 'Sending enabled'
-                  : 'Sending disabled'),
-          subtitle: Text(info.from ?? 'Sender unavailable')),
-      ...testEmail(info.configured && info.enabled),
-    ];
-  }
-
   @override
   Widget build(BuildContext context) => Scaffold(
       appBar:
@@ -292,7 +271,6 @@ class _SetupEmailPageState extends State<SetupEmailPage> {
                             ...switch (widget.page) {
                               EmailPage.setup => setup(),
                               EmailPage.preferences => settings(),
-                              EmailPage.admin => admin(),
                               _ => account(),
                             },
                             if (busy) const LinearProgressIndicator(),

@@ -164,20 +164,21 @@ void main() {
       'Origin (Cursor/Grok)',
       'blastoinc/bots',
       'Update labels',
-      'Checks: passed · 2/2',
-      'merge'
+      'Checks: passed · 2/2'
     ]) {
       expect(
           find.descendant(
               of: find.byType(AlertDialog), matching: find.text(label)),
           findsOneWidget);
     }
+    expect(
+        find.descendant(
+            of: find.byType(AlertDialog), matching: find.text('Merge method')),
+        findsNothing);
     expect(merges, isEmpty);
     await tap('Cancel');
     expect(merges, isEmpty);
     await tap('Merge');
-    await tap('merge');
-    await tap('squash');
     expect(merges, isEmpty);
     await tap('Confirm merge');
     expect(jsonDecode(merges.single.body), {'method': 'squash'});

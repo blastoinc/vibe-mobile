@@ -9,7 +9,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vibe_mobile/app.dart';
 import 'package:vibe_mobile/chat.dart';
 import 'package:vibe_mobile/domain.dart';
-import 'package:vibe_mobile/features.dart';
 import 'package:vibe_mobile/push.dart';
 import 'package:vibe_mobile/server.dart';
 import 'package:vibe_mobile/sessions.dart';
@@ -29,7 +28,6 @@ void main() {
       Project? project,
       String theme = 'light',
       String language = 'en',
-      Set<Feature> features = const {},
       Future<http.Response> Function(http.Request)? respond}) async {
     t.view.physicalSize = size;
     t.view.devicePixelRatio = 1;
@@ -45,7 +43,6 @@ void main() {
         box,
         () async =>
             const Asset('f', 'screen.png', '/screen.png', 512, 'image/png'),
-        features: features,
         factory: (url) => Worker(url,
             token: 'session',
             client: MockClient((r) async =>
@@ -145,13 +142,13 @@ void main() {
     ]);
   });
 
-  testWidgets('hidden surfaces appear only when enabled', (t) async {
-    const hidden = [
+  testWidgets('removed surfaces stay gone and schedules stay in More',
+      (t) async {
+    const gone = [
       'New sub-project',
       'Assets',
       'Inbox',
       'Context',
-      'Schedules',
       'Vibe Idea Generator',
       'Planning worksheets',
       'System-wide learned context',
@@ -161,22 +158,18 @@ void main() {
       'Cloudflare Email · Admin',
       'Server Storage & Database (Remote)',
     ];
-    await launch(t, project: bound);
+    await launch(t, size: const Size(390, 2400), project: bound);
     await openSettings(t, more: true);
-    for (final title in hidden) {
+    for (final title in gone) {
       expect(find.text(title), findsNothing, reason: title);
     }
-    for (final title in ['Guided setup', 'Voice & Car Mode', 'Help & Docs']) {
+    for (final title in [
+      'Guided setup',
+      'Voice & Car Mode',
+      'Help & Docs',
+      'Schedules'
+    ]) {
       expect(find.text(title), findsOneWidget);
-    }
-    await t.pumpWidget(const SizedBox());
-    await launch(t,
-        size: const Size(390, 2400),
-        project: bound,
-        features: Feature.values.toSet());
-    await openSettings(t, more: true);
-    for (final title in hidden) {
-      expect(find.text(title), findsOneWidget, reason: title);
     }
   });
 
@@ -313,12 +306,11 @@ void main() {
     expect(find.byTooltip('Attach'), findsOneWidget);
   });
 
-  testWidgets('a notification for a hidden page still opens it', (t) async {
+  testWidgets('a notification for a removed page opens the session', (t) async {
     await launch(t, project: bound);
     box.receive({'id': 'n', 'projectId': 'a', 'tab': 'assets'}, opened: true);
     await t.pumpAndSettle();
-    expect(find.text('Add asset'), findsOneWidget);
-    await goBack(t);
+    expect(find.text('Add asset'), findsNothing);
     expect(inBar(find.text('Fix taps')), findsOneWidget);
   });
 

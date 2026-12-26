@@ -1,3 +1,7 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+
 import 'collaboration.dart';
 import 'domain.dart';
 
@@ -22,6 +26,46 @@ class ScheduleProject {
   final ProjectRole role;
 }
 
+const _timeZoneChannel = MethodChannel('dev.blasto.vibe_app/timezone');
+
+bool _ianaZone(String value) => value == 'UTC' || value.contains('/');
+
+String? _zoneFromDisk() {
+  try {
+    final target = Link('/etc/localtime').targetSync();
+    const marker = 'zoneinfo/';
+    final index = target.indexOf(marker);
+    if (index >= 0) {
+      final zone = target.substring(index + marker.length);
+      if (_ianaZone(zone)) return zone;
+    }
+  } catch (_) {}
+  try {
+    final zone = File('/etc/timezone').readAsStringSync().trim();
+    if (_ianaZone(zone)) return zone;
+  } catch (_) {}
+  return null;
+}
+
+Future<String> deviceTimeZone() async {
+  if (Platform.isIOS || Platform.isAndroid) {
+    try {
+      final native =
+          (await _timeZoneChannel.invokeMethod<String>('iana'))?.trim();
+      if (native != null && native.isNotEmpty) {
+        return native == 'GMT' ? 'UTC' : native;
+      }
+    } catch (_) {}
+  }
+  final reported = DateTime.now().timeZoneName.trim();
+  if (_ianaZone(reported) || reported == 'GMT') {
+    return reported == 'GMT' ? 'UTC' : reported;
+  }
+  final env = Platform.environment['TZ']?.trim();
+  if (env != null && _ianaZone(env)) return env;
+  return _zoneFromDisk() ?? 'UTC';
+}
+
 class ScheduleTrigger {
   ScheduleTrigger.read(Json j)
       : kind = _text(j['kind']),
@@ -29,6 +73,11 @@ class ScheduleTrigger {
         timezone = _text(j['timezone'] ?? 'UTC'),
         eventType = _text(j['event_type']),
         filter = _map(j['filter']),
+        weekday = j['weekday'] is num
+            ? (j['weekday'] as num).toInt()
+            : j['day'] is num
+                ? (j['day'] as num).toInt()
+                : 1,
         seconds = j['every_seconds'] is num
             ? j['every_seconds'] as num
             : j['every_minutes'] is num
@@ -37,9 +86,11 @@ class ScheduleTrigger {
 
   final String kind, time, timezone, eventType;
   final Json filter;
+  final int weekday;
   final num seconds;
 
   bool get validTime => RegExp(r'^([01]\d|2[0-3]):[0-5]\d$').hasMatch(time);
+  bool get validWeekday => weekday >= 1 && weekday <= 7;
 }
 
 class ScheduleRun {

@@ -65,8 +65,7 @@ class _SourceViewState extends State<SourceView> {
   }
 
   Future<void> confirm(PullRequest p) async {
-    var method = MergeMethod.merge;
-    final result = await showDialog<MergeMethod>(
+    final result = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
                 scrollable: true,
@@ -79,32 +78,18 @@ class _SourceViewState extends State<SourceView> {
                       Text(p.title),
                       Text('${p.branch} → ${p.base ?? binding.defaultBranch}'),
                       Text(checks(p)),
-                      const SizedBox(height: 16),
-                      DropdownButtonFormField<MergeMethod>(
-                          decoration:
-                              InputDecoration(labelText: strings.mergeMethod),
-                          initialValue: method,
-                          items: [
-                            for (final m in MergeMethod.values)
-                              DropdownMenuItem(
-                                  value: m,
-                                  child: Text([
-                                    strings.mergeOption,
-                                    strings.squash,
-                                    strings.rebase
-                                  ][m.index]))
-                          ],
-                          onChanged: (m) => method = m!)
                     ]),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(c),
                       child: Text(strings.cancel)),
                   FilledButton(
-                      onPressed: () => Navigator.pop(c, method),
+                      onPressed: () => Navigator.pop(c, true),
                       child: Text(strings.confirmMerge))
                 ]));
-    if (mounted && result != null) await run(() => api.merge(p, result));
+    if (mounted && result == true) {
+      await run(() => api.merge(p, MergeMethod.squash));
+    }
   }
 
   Future<void> review(PullRequest p) async {

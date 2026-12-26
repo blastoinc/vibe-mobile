@@ -441,6 +441,14 @@ void main() {
       await t.pumpAndSettle();
     }
 
+    testWidgets('sign-in keeps Core and email and hides token entry', (t) async {
+      await launch(t);
+      expect(find.text('Sign in with Blasto Core'), findsOneWidget);
+      expect(find.text('Email'), findsOneWidget);
+      expect(find.text('Use token'), findsNothing);
+      expect(find.text('Bearer or session token'), findsNothing);
+    });
+
     testWidgets('Core sign-in and sign-out everywhere', (t) async {
       await launch(t);
       await tap(t, 'Sign in with Blasto Core');
