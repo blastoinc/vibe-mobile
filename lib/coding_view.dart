@@ -72,6 +72,49 @@ String actionLabel(AppLocalizations strings, SessionAction action) =>
       SessionAction.stop => strings.stopTask
     };
 
+String pullLabel(AppLocalizations strings, String status) => switch (status) {
+      'open' => strings.pullOpen,
+      'conflict' => strings.pullConflict,
+      'merged' => strings.jobMerged,
+      'closed' => strings.jobClosed,
+      'archived' => strings.pullArchived,
+      _ => strings.pullUnknown
+    };
+
+/// A pull request with its status. A tap opens it on GitHub.
+class PullRow extends StatelessWidget {
+  const PullRow(this.pull, {super.key, required this.onOpen});
+  final SessionPull pull;
+  final ValueChanged<Uri> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context)!;
+    return InkWell(
+        onTap: () => onOpen(pull.url),
+        child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: minTouchTarget),
+            child: Row(children: [
+              StatusPill(pullLabel(strings, pull.status),
+                  tone: switch (pull.status) {
+                    'open' => StatusTone.success,
+                    'conflict' => StatusTone.warning,
+                    'merged' => StatusTone.info,
+                    'closed' => StatusTone.danger,
+                    _ => StatusTone.neutral
+                  }),
+              const SizedBox(width: 8),
+              Expanded(
+                  child: Text(
+                      pull.title.isEmpty
+                          ? '${pull.repo} #${pull.number}'
+                          : pull.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis)),
+            ])));
+  }
+}
+
 /// What happens in a session now, under its messages. Callbacks are null while
 /// a request runs.
 class SessionFooter extends StatelessWidget {
@@ -112,10 +155,7 @@ class SessionFooter extends StatelessWidget {
         Text(failureText(strings, session.turn.error), style: danger),
       if (session.pullFailed) Text(strings.pullFailed, style: danger),
       if (running) StatusLine(strings.working),
-      if (pull != null && session.pullTitle.isNotEmpty)
-        Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(session.pullTitle)),
+      for (final pull in session.pulls) PullRow(pull, onOpen: onPull),
       if (status != null ||
           pull != null ||
           session.options.isNotEmpty ||
@@ -139,7 +179,7 @@ class SessionFooter extends StatelessWidget {
                         onPressed: onResume, child: Text(strings.resumeTask)),
                   if (pull != null)
                     OutlinedButton(
-                        onPressed: () => onPull(pull),
+                        onPressed: () => onPull(pull.url),
                         child: Text(strings.openPull)),
                   if (session.mergeHead.isNotEmpty)
                     OutlinedButton(

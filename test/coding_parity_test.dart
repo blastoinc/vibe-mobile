@@ -9,6 +9,7 @@ import 'package:vibe_mobile/attachments.dart';
 import 'package:vibe_mobile/coding.dart';
 import 'package:vibe_mobile/coding_view.dart';
 import 'package:vibe_mobile/core/i18n/date_time_format.dart';
+import 'package:vibe_mobile/core_sso.dart';
 import 'package:vibe_mobile/domain.dart';
 import 'package:vibe_mobile/l10n/app_localizations.dart';
 import 'package:vibe_mobile/push.dart';
@@ -76,6 +77,7 @@ void main() {
       {String language = 'en',
       Project? project,
       Asset? file,
+      CoreSession? core,
       double height = 844}) async {
     t.view.physicalSize = Size(390, height);
     t.view.devicePixelRatio = 1;
@@ -91,8 +93,8 @@ void main() {
     });
     box = Inbox(await SharedPreferences.getInstance(), FakePush());
     await t.pumpWidget(VibeApp(box, () async => file,
-        factory: (url) =>
-            Worker(url, token: 'session', client: MockClient(server.call)),
+        factory: (url) => Worker(url,
+            token: 'session', core: core, client: MockClient(server.call)),
         browse: (page) async {
           opened.add(page);
           return true;
@@ -171,8 +173,8 @@ void main() {
       'pr_head': 'abc'
     };
     expect(CodingSession.read(pull).mergeHead, 'abc');
-    expect(CodingSession.read(pull).pullTarget,
-        (repo: 'blastoinc/vibe', number: 7));
+    expect(CodingSession.read(pull).pull!.repo, 'blastoinc/vibe');
+    expect(CodingSession.read(pull).pull!.number, 7);
     for (final change in [
       {'merge_status': 'merged'},
       {'status': 'running'},
@@ -189,6 +191,52 @@ void main() {
           'review': {'version': 1, 'cleared': true}
         }).version,
         isNull);
+  });
+
+  test('a session lists its pull requests once with their status', () {
+    String url(int number) => 'https://github.com/blastoinc/vibe/pull/$number';
+    List<(int, String)> read(Json job) => [
+          for (final pull in SessionPull.list(job)) (pull.number, pull.status)
+        ];
+    expect(
+        read({
+          'pr_url': url(1),
+          'merge_status': 'merged',
+          'prs': [
+            {'url': url(2), 'mergeable': false},
+            url(1),
+            {'url': 'https://example.com/blastoinc/vibe/pull/3'}
+          ]
+        }),
+        [(1, 'merged'), (2, 'conflict')]);
+    expect(read({'pr_url': url(3), 'pr_unlinked': true}), isEmpty);
+    for (final (pull, status) in <(Json, String)>[
+      ({}, 'open'),
+      ({'merged': true, 'mergeable': false}, 'merged'),
+      ({'state': 'closed'}, 'closed'),
+      ({'state': 'closed', 'archived': true}, 'archived'),
+      ({'mergeable_state': 'dirty'}, 'conflict'),
+      ({'merge_status': 'conflict'}, 'conflict'),
+      ({'status': 'weird'}, '')
+    ]) {
+      expect(
+          read({
+            'prs': [
+              {'url': url(4), ...pull}
+            ]
+          }),
+          [(4, status)]);
+    }
+    // Only the pull request of the job itself can be merged here.
+    expect(
+        CodingSession.read({
+          'id': 'core',
+          'task_id': 'a',
+          'status': 'review',
+          'pr_head': 'abc',
+          'prs': [url(5)]
+        }).mergeHead,
+        '');
   });
 
   test('only turns that can still move are read again', () {
@@ -522,6 +570,35 @@ void main() {
         expect(find.text(strings.approve), findsNothing);
       });
 
+      testWidgets('pull requests show their status as it changes', (t) async {
+        final job = server.jobs['a'] = {
+          'task_id': 'a',
+          'title': 'Fix taps',
+          'status': 'completed',
+          'chat_messages': ['First'],
+          'pr_url': 'https://github.com/blastoinc/vibe/pull/7',
+          'prs': [
+            {
+              'url': 'https://github.com/blastoinc/core/pull/8',
+              'title': 'Second change',
+              'state': 'closed'
+            }
+          ]
+        };
+        await launch(t, language: language);
+        await open(t, 'Fix taps');
+        expect(find.text('blastoinc/vibe #7'), findsOneWidget);
+        expect(find.text(strings.pullOpen), findsOneWidget);
+        expect(find.text(strings.jobClosed), findsOneWidget);
+        job['merge_status'] = 'conflict';
+        await t.pump(const Duration(seconds: 10));
+        await settle(t);
+        expect(find.text(strings.pullOpen), findsNothing);
+        expect(find.text(strings.pullConflict), findsOneWidget);
+        await tap(t, find.text('Second change'));
+        expect('${opened.single}', 'https://github.com/blastoinc/core/pull/8');
+      });
+
       testWidgets('past turns show how they ended and offer their files',
           (t) async {
         server.jobs['a'] = {
@@ -570,6 +647,65 @@ void main() {
       });
     });
   }
+
+  testWidgets('Core links follow the Core that signed the account in',
+      (t) async {
+    const core = 'https://core.customer.example';
+    await launch(t,
+        height: 2400,
+        core: CoreSession.restore(
+            CoreProvider(
+                issuer: core,
+                authorization: Uri.parse('$core/authorize'),
+                token: Uri.parse('$core/token')),
+            MockClient(server.call),
+            accessToken: 'session',
+            idToken: 'id',
+            expiresAt: DateTime.now().add(const Duration(hours: 1)),
+            subject: 'user'));
+    await openSettings(t);
+    await tap(t, find.text(catalogs['en']!.coreKeys));
+    expect('${opened.single}', '$core/');
+  });
+
+  testWidgets('an open session that another device deleted closes', (t) async {
+    for (final id in ['a', 'b']) {
+      server.jobs[id] = {
+        'task_id': id,
+        'title': 'Task $id',
+        'status': 'completed'
+      };
+    }
+    Future<void> refresh() async {
+      await t.pump(const Duration(seconds: 5));
+      await settle(t);
+    }
+
+    await launch(t);
+    await open(t, 'Task a');
+    // The list alone does not tell, because a session can move to a new job.
+    server.answers['coding/state'] = ({
+      'jobs': [server.jobs['b']]
+    }, 200);
+    await refresh();
+    expect(find.text('Task a'), findsOneWidget);
+
+    server.jobs.remove('a');
+    await refresh();
+    expect(find.text('Task a'), findsNothing);
+    expect(find.text('Task b'), findsOneWidget);
+    expect(tree().subprojects.map((p) => p.id), ['b']);
+
+    // What was typed moves to a new session.
+    await t.enterText(find.byType(TextField), 'Keep me');
+    server.answers['coding/state'] = ({'jobs': <Json>[]}, 200);
+    server.jobs.remove('b');
+    await refresh();
+    expect(find.text('Task b'), findsNothing);
+    expect(t.widget<TextField>(find.byType(TextField)).controller!.text,
+        'Keep me');
+    expect(tree().subprojects.single.name, '');
+  });
 
   testWidgets('changes from other devices arrive while the app is open',
       (t) async {

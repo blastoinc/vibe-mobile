@@ -93,6 +93,30 @@ void main() {
     expect(reply.citations.single, (id: 'core', title: 'IA', category: 'Ajustes'));
   });
 
+  test('a matching release keeps the guides about phone screens', () async {
+    for (final strings in [en, es]) {
+      final worker = Worker('https://vibe.blasto.dev',
+          client: MockClient((request) async => http.Response(
+              jsonEncode({
+                'app_version': helpRelease,
+                'language': strings.localeName,
+                'articles': [
+                  for (final doc in frozenDocs(strings))
+                    {'id': doc.id, 'title': 'Web', 'body': 'Web guide'}
+                ]
+              }),
+              200)));
+      final docs = await worker.helpDocs(strings);
+      expect(docs, hasLength(6));
+      expect([
+        for (final doc in docs)
+          if (doc.body == 'Web guide') doc.id
+      ], ['core', 'git']);
+      expect(docs.first.title, strings.helpStartTitle);
+      expect(docs.first.body, strings.helpStartBody);
+    }
+  });
+
   test('legacy, mismatched and unreachable services retain local help', () async {
     for (final status in [404, 200, 0]) {
       final worker = Worker('https://vibe.blasto.dev',
@@ -121,6 +145,10 @@ void main() {
       await tester.pumpWidget(app(null));
       await tester.pumpAndSettle();
       expect(find.text(strings.helpOpen), findsOneWidget);
+      expect(
+          find.text(
+              '${strings.helpVersion} · ${formatDateOnly('2026-12-27', lang)}'),
+          findsOneWidget);
       await tester.enterText(find.byType(TextField).first, 'github');
       await tester.pumpAndSettle();
       expect(find.text(strings.helpGitTitle), findsOneWidget);

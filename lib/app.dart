@@ -645,6 +645,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     if (!state.saved && !legacyLifecycle) forgetGone();
     final now = jobs[active], shown = coding[active], old = before[active];
     setState(() {});
+    if (now?.trashed ?? false) return leaveDeleted();
+    if (gone(active)) return openJob(active);
     if (now == null || shown == null) return;
     // A queued message may have become the next turn, in a job of its own.
     if ((old == null
@@ -655,8 +657,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     }
   }
 
-  /// Drops sessions that were deleted on another device. The open one stays
-  /// until another is opened.
+  /// Drops sessions that were deleted on another device. The open one may have
+  /// moved on to its next job, so [openJob] asks for it first.
   void forgetGone() {
     final gone = known.difference(jobs.keys.toSet());
     for (final id in gone) {
@@ -666,6 +668,30 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     if (setEquals(next, known)) return;
     known = next;
     inbox.prefs.setStringList(knownKey, known.toList());
+  }
+
+  /// The server listed this session before and does not any more.
+  bool gone(String id) =>
+      listed?.saved == false &&
+      !legacyLifecycle &&
+      known.contains(id) &&
+      !jobs.containsKey(id);
+
+  /// Leaves the open session after another device deleted it. What was typed
+  /// moves to a new session.
+  void leaveDeleted() {
+    if (sending != null) return;
+    final id = active, page = tab, text = draft.text, files = [...attached];
+    if (text.trim().isNotEmpty || files.isNotEmpty) {
+      startSession();
+      draft.text = text;
+      attached.addAll(files);
+      for (final file in files) {
+        root = root.remove(file.id).add(active, asset: file);
+      }
+    }
+    drop(id);
+    setState(() => tab = page);
   }
 
   /// Forgets a session with everything kept for it here.
@@ -884,11 +910,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       });
 
   Future<void> merge(CodingSession session) async {
-    final (:repo, :number) = session.pullTarget;
-    final sha = session.mergeHead;
+    final pull = session.pull!, sha = session.mergeHead;
     if (!await confirm(
-        strings.confirmMergePull(
-            repo, '$number', sha.substring(0, math.min(8, sha.length))),
+        strings.confirmMergePull(pull.repo, '${pull.number}',
+            sha.substring(0, math.min(8, sha.length))),
         strings.merge)) {
       return;
     }
@@ -1009,6 +1034,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     if (!mounted || api != worker || request != reading) return;
     if (session != null) {
       showSession(id, session);
+    } else if (failure == null && from == null && active == id && gone(id)) {
+      leaveDeleted();
+      return;
     } else if (failure != null && !coding.containsKey(id) && active == id) {
       setState(() => error = failure);
     }
@@ -1044,17 +1072,21 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     if (moved) inbox.read(active);
   }
 
-  /// Reads the open session again while its answer is on the way, or when the
-  /// job that has the last message could not be read.
+  /// Reads the open session again while its answer is on the way, when the job
+  /// that has the last message could not be read, or while a pull request can
+  /// still change.
   void watch({String? from, bool failed = false}) {
     poll?.cancel();
     final session = coding[active];
-    if (session == null || !session.live && from == null || asleep) return;
+    if (session == null || asleep) return;
+    final soon = session.live || from != null;
+    // A merge or a conflict on GitHub shows too, only not as fast.
+    if (!soon && !session.pulls.any((pull) => pull.changes)) return;
     // Nothing starts while the work is paused. The list tells when that ends.
     if (session.status == 'waiting' && from == null && listed?.paused == true) {
       return;
     }
-    poll = Timer(Duration(seconds: failed ? 4 : 2), () {
+    poll = Timer(Duration(seconds: !soon ? 10 : (failed ? 4 : 2)), () {
       // The server sends queued messages when it lists the sessions.
       if (session.queue.isNotEmpty && !listing) unawaited(loadJobs());
       unawaited(openJob(active, from: from));
@@ -1157,12 +1189,14 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     ]);
   }
 
-  /// Blasto Core as the server names it, or else the one that belongs to the
-  /// address of Vibe.
+  /// Blasto Core as the server names it, or else the one that signed this
+  /// account in, or the one that belongs to the address of Vibe.
   Uri get coreHome {
     final app = switcher.apps.where((app) => app.id == 'core').firstOrNull;
     final dev = Uri.parse(api!.origin).host.endsWith('.dev.blasto.dev');
+    final issuer = api!.core?.provider.issuer;
     return app?.web.replace(path: '/') ??
+        (issuer == null ? null : Uri.parse(issuer).replace(path: '/')) ??
         Uri.https(dev ? 'core.dev.blasto.dev' : 'core.blasto.dev', '/');
   }
 

@@ -178,7 +178,7 @@ void main() {
     expect(session.options, ['A', 'B']);
     expect(session.repos, ['blastoinc/vibe']);
     expect(session.model, 'claude/opus');
-    expect(session.pull!.path, '/blastoinc/vibe/pull/7');
+    expect(session.pull!.url.path, '/blastoinc/vibe/pull/7');
     expect(
         CodingSession.read({'task_id': 'c', 'pr': 'https://evil.dev/a/b/pull/1'})
             .pull,

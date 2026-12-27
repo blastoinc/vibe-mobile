@@ -99,6 +99,78 @@ enum SessionAction {
       };
 }
 
+/// A pull request of a session.
+class SessionPull {
+  const SessionPull(this.url, {this.title = '', this.status = ''});
+  final Uri url;
+  final String title;
+
+  /// open, conflict, merged, closed or archived. Empty when the server says
+  /// something else.
+  final String status;
+  String get repo => url.pathSegments.take(2).join('/');
+  int get number => int.parse(url.pathSegments[3]);
+
+  /// It can still change on GitHub.
+  bool get changes => ['open', 'conflict', ''].contains(status);
+
+  /// The linked pull request of a job comes first, then the others, once each.
+  static List<SessionPull> list(Json job) {
+    final linked = [
+      job['pr'],
+      if (!_set(job['pr_unlinked'])) job['pr_url']
+    ].map(_text).where((url) => url.isNotEmpty).firstOrNull;
+    final others = job['prs'];
+    final found = <String, SessionPull>{};
+    for (final item in [
+      if (linked != null)
+        {
+          'url': linked,
+          'title': job['pr_title'],
+          'merge_status': job['merge_status'] ??
+              switch (job['status']) {
+                'pr' => 'open',
+                'merged' || 'closed' => job['status'],
+                _ => null
+              }
+        },
+      if (others is List) ...others
+    ]) {
+      final Json data = item is Json ? item : {'url': item};
+      final url = Uri.tryParse(_text(data['url']));
+      if (url == null ||
+          url.scheme != 'https' ||
+          url.host != 'github.com' ||
+          !RegExp(r'^/[\w.-]+/[\w.-]+/pull/[1-9]\d*/?$').hasMatch(url.path)) {
+        continue;
+      }
+      final pull = SessionPull(url,
+          title: _text(data['title']),
+          status: _status(data, archived: _set(job['archived_at'])));
+      found.putIfAbsent(
+          '${pull.repo}#${pull.number}'.toLowerCase(), () => pull);
+    }
+    return found.values.toList();
+  }
+
+  /// Merged or closed wins over an old conflict.
+  static String _status(Json pull, {required bool archived}) {
+    final status =
+        _text(pull['merge_status'] ?? pull['status'] ?? pull['state'])
+            .toLowerCase();
+    archived = archived || _set(pull['archived']);
+    if (_set(pull['merged']) || status == 'merged') return 'merged';
+    if (status == 'closed') return archived ? 'archived' : 'closed';
+    if (_set(pull['archived']) || status == 'archived') return 'archived';
+    if (['conflict', 'conflicting'].contains(status) ||
+        pull['mergeable'] == false ||
+        pull['mergeable_state'] == 'dirty') {
+      return 'conflict';
+    }
+    return ['', 'open'].contains(status) ? 'open' : '';
+  }
+}
+
 /// One coding job with the whole session around it.
 class CodingSession {
   const CodingSession(
@@ -110,8 +182,7 @@ class CodingSession {
       this.queue = const [],
       this.options = const [],
       this.next,
-      this.pull,
-      this.pullTitle = '',
+      this.pulls = const [],
       this.pullFailed = false,
       this.mergeHead = '',
       this.version,
@@ -129,8 +200,7 @@ class CodingSession {
 
   /// The job that continues this session.
   final String? next;
-  final Uri? pull;
-  final String pullTitle;
+  final List<SessionPull> pulls;
 
   /// GitHub refused to open the pull request.
   final bool pullFailed;
@@ -147,11 +217,8 @@ class CodingSession {
 
   String get id => job.id;
 
-  /// The repository and number in [pull].
-  ({String repo, int number}) get pullTarget {
-    final parts = pull!.pathSegments;
-    return (repo: '${parts[0]}/${parts[1]}', number: int.parse(parts[3]));
-  }
+  /// The pull request that this session opens and merges.
+  SessionPull? get pull => pulls.firstOrNull;
 
   /// More can appear without a new message.
   bool get live =>
@@ -166,25 +233,11 @@ class CodingSession {
         values.map(_text).firstWhere((v) => v.isNotEmpty, orElse: () => '');
     final asked = j['status'] == 'needs_human';
     final repos = _texts(j['repos']), repo = _text(j['repo']);
-    final url = Uri.tryParse(
-        first([j['pr'], if (!_set(j['pr_unlinked'])) j['pr_url']]));
-    final pull = url != null &&
-            url.scheme == 'https' &&
-            url.host == 'github.com' &&
-            RegExp(r'^/[\w.-]+/[\w.-]+/pull/[1-9]\d*/?$').hasMatch(url.path)
-        ? url
-        : null;
     final status = _text(j['status']), review = _map(j['review']);
-    final state = first([
-      j['merge_status'],
-      switch (status) {
-        'pr' => 'open',
-        'merged' || 'closed' => status,
-        _ => _set(j['pr_url']) && !_set(j['pr_unlinked']) ? 'open' : ''
-      }
-    ]);
-    final mergeable = pull != null &&
-        state == 'open' &&
+    final pulls = SessionPull.list(j);
+    // The commit to merge belongs to the linked pull request alone.
+    final linked = SessionPull.list({...j, 'prs': null}).firstOrNull;
+    final mergeable = linked?.status == 'open' &&
         _set(j['id']) &&
         (j['kind'] ?? 'code') == 'code' &&
         ['review', 'completed', 'pr'].contains(status);
@@ -222,8 +275,7 @@ class CodingSession {
         ],
         options: asked ? _texts(question['options']) : const [],
         next: _text(j['chat_next']).isEmpty ? null : _text(j['chat_next']),
-        pull: pull,
-        pullTitle: _text(j['pr_title']),
+        pulls: pulls,
         pullFailed: _set(j['pr_error']),
         mergeHead: mergeable ? _text(j['pr_head']) : '',
         version: approved || _set(review['trashed']) ? null : review['version'],
@@ -380,10 +432,10 @@ extension CodingApi on Worker {
   /// The server checks the pull request again and squashes it. False means
   /// that GitHub did not confirm the merge.
   Future<bool> mergePull(CodingSession session) async {
-    final (:repo, :number) = session.pullTarget;
+    final pull = session.pull!;
     final data = await request(_path('github/pulls/merge'), data: {
-      'repo': repo,
-      'number': number,
+      'repo': pull.repo,
+      'number': pull.number,
       'sha': session.mergeHead,
       'strategy': 'squash'
     });
