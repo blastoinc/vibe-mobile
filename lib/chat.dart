@@ -10,8 +10,12 @@ const _monoFallback = ['monospace'];
 const _column = 760.0;
 
 class ChatMessage {
-  const ChatMessage(this.text, this.selections, {this.mine = false});
+  const ChatMessage(this.text, this.selections,
+      {this.mine = false, this.caption});
   final String text;
+
+  /// The model that the server resolved, instead of [selections].
+  final String? caption;
   final List<Selection> selections;
   final bool mine;
 }
@@ -120,10 +124,16 @@ class StatusLine extends StatelessWidget {
 }
 
 /// A quiet composer control. With a [suffix] the text shrinks instead of
-/// being cut, so a model always shows its speed.
+/// being cut, so a model always shows its speed. An [outlined] one has a
+/// border and an arrow, so that it reads as a button.
 class ComposerPill extends StatelessWidget {
   const ComposerPill(this.name, this.label,
-      {super.key, this.icon, this.suffix, this.onTap});
+      {super.key,
+      this.icon,
+      this.suffix,
+      this.outlined = false,
+      this.onTap});
+  final bool outlined;
   final String name, label;
   final IconData? icon;
   final String? suffix;
@@ -147,7 +157,8 @@ class ComposerPill extends StatelessWidget {
       else ...[
         Text(label, maxLines: 1),
         Text(' · $suffix', maxLines: 1)
-      ]
+      ],
+      if (outlined) const Icon(Icons.expand_more, size: 16)
     ]);
     return Tooltip(
         message: name,
@@ -157,6 +168,7 @@ class ComposerPill extends StatelessWidget {
                 disabledForegroundColor: tokens.muted,
                 textStyle: style.copyWith(fontWeight: FontWeight.w400),
                 minimumSize: const Size(minTouchTarget, minTouchTarget),
+                side: outlined ? BorderSide(color: tokens.lineStrong) : null,
                 padding: const EdgeInsets.symmetric(horizontal: 8)),
             onPressed: onTap,
             child: suffix == null
@@ -286,7 +298,13 @@ class ModelSheet extends StatelessWidget {
       required this.describe,
       required this.onModel,
       this.flow,
-      this.onFlow});
+      this.flows = FlowMode.values,
+      this.onFlow,
+      this.fixed});
+  final List<FlowMode> flows;
+
+  /// The model of a session that has started. It cannot change any more.
+  final String? fixed;
   final List<Model> models;
   final Model? selected;
   final String automatic;
@@ -309,28 +327,36 @@ class ModelSheet extends StatelessWidget {
                     showSelectedIcon: false,
                     expandedInsets: EdgeInsets.zero,
                     segments: [
-                      ButtonSegment(
-                          value: FlowMode.chat, label: Text(strings.chat)),
-                      ButtonSegment(
-                          value: FlowMode.code, label: Text(strings.code)),
-                      ButtonSegment(
-                          value: FlowMode.voice, label: Text(strings.voice)),
+                      for (final item in flows)
+                        ButtonSegment(
+                            value: item,
+                            label: Text(switch (item) {
+                              FlowMode.chat => strings.chat,
+                              FlowMode.code => strings.code,
+                              FlowMode.voice => strings.voice
+                            })),
                     ],
                     selected: {flow!},
                     onSelectionChanged: (value) => onFlow!(value.single))),
-          for (final model in <Model?>[null, ...models])
+          if (fixed != null)
             ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-                minVerticalPadding: 6,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(inputRadius)),
-                title: Text(model?.id ?? strings.automatic),
-                subtitle: Text(model == null ? automatic : describe(model)),
-                trailing: model == selected
-                    ? const Icon(Icons.check, size: 20)
-                    : null,
-                selected: model == selected,
-                onTap: () => onModel(model)),
+                title: Text(fixed!),
+                subtitle: Text(strings.sessionModel))
+          else
+            for (final model in <Model?>[null, ...models])
+              ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                  minVerticalPadding: 6,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(inputRadius)),
+                  title: Text(model?.id ?? strings.automatic),
+                  subtitle: Text(model == null ? automatic : describe(model)),
+                  trailing: model == selected
+                      ? const Icon(Icons.check, size: 20)
+                      : null,
+                  selected: model == selected,
+                  onTap: () => onModel(model)),
         ]);
   }
 }

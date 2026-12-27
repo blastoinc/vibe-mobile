@@ -495,7 +495,7 @@ void main() {
       expect(fake.to('/token'), isEmpty);
 
       await receive(t, '$coreRedirectUri?code=abc&state=${query['state']}');
-      expect(find.text('claude/haiku'), findsOneWidget);
+      expect(find.text('auto'), findsOneWidget);
       expect(
         fake.to('/api/app-switcher').single.headers['Authorization'],
         'Bearer access-1',
@@ -535,7 +535,7 @@ void main() {
       final query = opened.single.queryParameters;
       fake.claims = {'nonce': query['nonce']};
       await receive(t, '$coreRedirectUri?code=abc&state=${query['state']}');
-      expect(find.text('claude/haiku'), findsOneWidget);
+      expect(find.text('auto'), findsOneWidget);
       final stored = jsonDecode(box.prefs.getString('blasto_accounts_v1')!);
       stored['accounts'].add({
         'id': 'other',
@@ -552,7 +552,7 @@ void main() {
       await openSettings(t);
       await tap(t, 'Sign out of all Blasto apps');
       expect(opened.last.path, '/logout');
-      expect(find.text('claude/haiku'), findsOneWidget);
+      expect(find.text('auto'), findsOneWidget);
     });
 
     testWidgets('pairing acknowledgment errors never block Core sign-in',
@@ -563,7 +563,7 @@ void main() {
       final query = opened.single.queryParameters;
       fake.claims = {'nonce': query['nonce']};
       await receive(t, '$coreRedirectUri?code=abc&state=${query['state']}');
-      expect(find.text('claude/haiku'), findsOneWidget);
+      expect(find.text('auto'), findsOneWidget);
       expect(fake.to('/api/setup/walkthrough/progress'), hasLength(1));
       expect(t.takeException(), isNull);
     });
@@ -586,7 +586,7 @@ void main() {
           'email': 'user@blasto.dev',
           'password': 'secret',
         });
-        expect(find.text('claude/haiku'), findsOneWidget);
+        expect(find.text('auto'), findsOneWidget);
         expect(
           fake.to('/api/preferences').first.headers['Authorization'],
           'Bearer legacy',

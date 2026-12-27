@@ -25,7 +25,7 @@ Open **Settings → More → Voice & Car Mode** to try spoken commands in Englis
 
 ## Source control
 
-Tap the repository in the composer. Select GitHub, Bitbucket or Origin (Cursor/Grok) and set the repository (such as `blastoinc/core`, `blastoinc/vibe` or `blastoinc/bots`) and default branch separately for each session. When GitHub is connected, search the repository list or create a new private repository. If GitHub is not connected, enter owner/repo manually. Re-run pipelines, read comments and submit reviews. Only open, conflict-free, mergeable PRs with passing checks allow merge. Every merge requires confirmation of the target and always squashes. Demo actions are simulated while the view is open.
+Tap the repository in the composer to choose up to 10 repositories for a new session, set the main one and add repositories to the project. Choose **Pipelines and pull requests** there, or tap the repository of a session that has started, for the source control screen. In Demo the repository opens that screen directly. Select GitHub, Bitbucket or Origin (Cursor/Grok) and set the repository (such as `blastoinc/core`, `blastoinc/vibe` or `blastoinc/bots`) and default branch separately for each session. When GitHub is connected, search the repository list or create a new private repository. If GitHub is not connected, enter owner/repo manually. Re-run pipelines, read comments and submit reviews. Only open, conflict-free, mergeable PRs with passing checks allow merge. Every merge requires confirmation of the target and always squashes. Demo actions are simulated while the view is open.
 
 ## Connect a Worker
 
@@ -48,8 +48,12 @@ The following routes are client assumptions to verify against your deployment. S
 | GET /api/auth/status or /api/auth/session | Return sso_enabled. When true, also return sso_login_url as /api/auth/sso/login, which redirects to /authorize on the Core origin. Core sign-in stays hidden otherwise. |
 | POST /api/auth/logout | End the session of the bearer token. With a Core access token, end the Core session too. |
 | GET /api/auth/github or /api/auth/cloudflare | Start browser sign-in. The provider flow must offer a session token on completion. |
-| POST /api/chat or /api/code | Send projectId, flow, model and message. Return a reply string in a JSON object. |
-| POST /api/assets | Multipart file, id and projectId. Remove via POST /api/assets/remove with id and projectId. The project tree itself is local. |
+| POST /api/coding/tasks/submit | Start a session with id, spec, repo and optional repos, provider, model and attachment_ids. |
+| GET /api/coding/jobs/{id} | Return the messages, status, report and queue of a session. The app reads an open session again while it is live. |
+| POST /api/coding/jobs/{id}/messages, /answer or /append | Continue a session. DELETE /api/coding/jobs/{id}/messages/{messageId} removes a queued message. |
+| GET and PUT /api/coding/projects | Read the repositories of the project and add one. |
+| POST /api/attachments | Multipart file. Return attachment.id for attachment_ids. The project tree itself is local. |
+| POST /api/chat | Used by Voice & Car Mode only. Send projectId, flow, model and message. Return a reply string in a JSON object. |
 | WebSocket /api/voice | Send projectId, flow, model and voice in the first JSON frame, then mono 24 kHz PCM16 audio. Return transcript lines as text frames. Mute suspends audio transmission. The client displays text replies and does not play synthesized audio. |
 
 For Core sign-in, register a public client in Core with the ID `vibe-mobile`, the app `vibe`, and `blasto-vibe://auth/callback` as both a redirect URI and a post-logout redirect URI. The app uses Authorization Code with PKCE S256 and sends the Core access token to the workspace as a bearer token. The workspace must accept it.

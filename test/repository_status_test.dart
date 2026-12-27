@@ -82,9 +82,8 @@ void main() {
     await tester.pumpWidget(VibeApp(inbox, () async => null,
         factory: (url) => Worker(url, token: 'session', client: client)));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('claude/haiku'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(language == 'es' ? 'Código' : 'Code'));
+    await tester
+        .tap(find.text(language == 'es' ? 'automático' : 'auto'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('claude/sonnet').last);
     await tester.pumpAndSettle();

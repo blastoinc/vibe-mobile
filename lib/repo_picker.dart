@@ -177,9 +177,7 @@ class RepoPickerSheet extends StatefulWidget {
 class _RepoPickerSheetState extends State<RepoPickerSheet> {
   AppLocalizations get strings => AppLocalizations.of(context)!;
   late List<GithubRepo> repos = widget.repos;
-  String query = '', name = '', org = '';
-  bool creating = false, private = true, busy = false;
-  Object? error;
+  String query = '';
 
   List<GithubRepo> get visible {
     final needle = query.trim().toLowerCase();
@@ -187,31 +185,6 @@ class _RepoPickerSheetState extends State<RepoPickerSheet> {
     return repos
         .where((repo) => repo.fullName.toLowerCase().contains(needle))
         .toList();
-  }
-
-  Future<void> create() async {
-    if (busy) return;
-    final repoName = name.trim();
-    if (repoName.isEmpty) {
-      setState(() => error = strings.enterRepoName);
-      return;
-    }
-    setState(() {
-      busy = true;
-      error = null;
-    });
-    try {
-      final created = await widget.worker
-          .createGithubRepo(name: repoName, org: org, private: private);
-      if (!mounted) return;
-      Navigator.pop(context, created);
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        busy = false;
-        error = strings.repoCreateError;
-      });
-    }
   }
 
   @override
@@ -261,39 +234,89 @@ class _RepoPickerSheetState extends State<RepoPickerSheet> {
                                 onTap: () => Navigator.pop(context, repo));
                           })),
               const SizedBox(height: 8),
-              if (!creating)
-                OutlinedButton.icon(
-                    onPressed: busy
-                        ? null
-                        : () => setState(() {
-                              creating = true;
-                              error = null;
-                            }),
-                    icon: const Icon(Icons.add),
-                    label: Text(strings.createRepo))
-              else ...[
-                TextField(
-                    decoration: InputDecoration(labelText: strings.repoName),
-                    onChanged: (value) => name = value),
-                const SizedBox(height: 8),
-                TextField(
-                    decoration:
-                        InputDecoration(labelText: strings.repoOrgOptional),
-                    onChanged: (value) => org = value),
-                SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(strings.repoPrivate),
-                    value: private,
-                    onChanged: busy
-                        ? null
-                        : (value) => setState(() => private = value)),
-                if (error != null) Text('$error'),
-                if (busy) const LinearProgressIndicator(),
-                FilledButton(
-                    onPressed: busy ? null : create,
-                    child: Text(strings.createRepo))
-              ],
-              if (!creating && error != null) Text('$error')
+              CreateRepo(
+                  worker: widget.worker,
+                  onCreated: (repo) => Navigator.pop(context, repo))
             ]))));
   }
+}
+
+/// A button that opens a short form and creates the repository on GitHub.
+class CreateRepo extends StatefulWidget {
+  const CreateRepo({super.key, required this.worker, required this.onCreated});
+  final Worker worker;
+  final ValueChanged<GithubRepo> onCreated;
+
+  @override
+  State<CreateRepo> createState() => _CreateRepoState();
+}
+
+class _CreateRepoState extends State<CreateRepo> {
+  AppLocalizations get strings => AppLocalizations.of(context)!;
+  String name = '', org = '';
+  bool creating = false, private = true, busy = false;
+  String? error;
+
+  Future<void> create() async {
+    if (busy) return;
+    final repoName = name.trim();
+    if (repoName.isEmpty) {
+      setState(() => error = strings.enterRepoName);
+      return;
+    }
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      final created = await widget.worker
+          .createGithubRepo(name: repoName, org: org, private: private);
+      if (!mounted) return;
+      setState(() => busy = creating = false);
+      widget.onCreated(created);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        busy = false;
+        error = strings.repoCreateError;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (!creating)
+              OutlinedButton.icon(
+                  onPressed: () => setState(() {
+                        creating = true;
+                        error = null;
+                      }),
+                  icon: const Icon(Icons.add),
+                  label: Text(strings.createRepo))
+            else ...[
+              TextField(
+                  decoration: InputDecoration(labelText: strings.repoName),
+                  onChanged: (value) => name = value),
+              const SizedBox(height: 8),
+              TextField(
+                  decoration:
+                      InputDecoration(labelText: strings.repoOrgOptional),
+                  onChanged: (value) => org = value),
+              SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(strings.repoPrivate),
+                  value: private,
+                  onChanged: busy
+                      ? null
+                      : (value) => setState(() => private = value)),
+              if (error != null) Text(error!),
+              if (busy) const LinearProgressIndicator(),
+              FilledButton(
+                  onPressed: busy ? null : create,
+                  child: Text(strings.createRepo))
+            ],
+          ]);
 }
