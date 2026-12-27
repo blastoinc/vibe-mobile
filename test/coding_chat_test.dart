@@ -298,8 +298,8 @@ void main() {
       (t) async {
     await launch(t);
     server.unreadable = true;
-    await send(t, 'Hello');
-    expect(find.text('Hello'), findsOneWidget);
+    await send(t, 'Hello\nthere');
+    expect(find.text('Hello\nthere'), findsOneWidget);
     expect(find.text('Queued'), findsOneWidget);
     server.unreadable = false;
     await t.pump(const Duration(seconds: 4));
