@@ -94,7 +94,7 @@ class SwitcherMark extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
-              fontFamily: 'Inter',
+              fontFamily: fontText,
               fontSize: 15,
               fontWeight: FontWeight.w600,
             ),
@@ -169,7 +169,7 @@ class _Sheet extends StatelessWidget {
                   child: Text(
                     strings.switcher_sheet_title,
                     style: const TextStyle(
-                      fontFamily: 'Inter',
+                      fontFamily: fontText,
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
                     ),
@@ -204,7 +204,7 @@ class _Sheet extends StatelessWidget {
               child: Text(
                 app.name,
                 style: TextStyle(
-                  fontFamily: 'Inter',
+                  fontFamily: fontText,
                   fontSize: 16,
                   fontWeight: current ? FontWeight.w600 : FontWeight.w500,
                 ),

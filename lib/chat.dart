@@ -6,8 +6,6 @@ import 'l10n/app_localizations.dart';
 import 'markdown.dart';
 import 'theme.dart';
 
-const _mono = 'Menlo';
-const _monoFallback = ['monospace'];
 const _column = 760.0;
 
 class ChatMessage {
@@ -132,8 +130,8 @@ class _Reply extends StatelessWidget {
     final prose = TextStyle(
         fontFamily: tokens.dark ? null : 'Georgia',
         fontFamilyFallback: tokens.dark ? null : const ['serif'],
-        fontSize: tokens.dark ? 16 : 17.5,
-        height: 1.55,
+        fontSize: tokens.dark ? 15.5 : 17,
+        height: 1.6,
         color: tokens.ink);
     return MarkdownView(text, style: prose);
   }
@@ -186,8 +184,8 @@ class ComposerPill extends StatelessWidget {
     final tokens = BlastoTokens.of(context);
     final style = tokens.dark
         ? const TextStyle(
-            fontFamily: _mono,
-            fontFamilyFallback: _monoFallback,
+            fontFamily: fontCode,
+            fontFamilyFallback: markdownMonoFallback,
             fontSize: 12.5)
         : Theme.of(context).textTheme.labelLarge!.copyWith(fontSize: 14);
     final content = Row(mainAxisSize: MainAxisSize.min, children: [
