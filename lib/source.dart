@@ -360,7 +360,14 @@ class _SourceBindDialogState extends State<_SourceBindDialog> {
               if (form.currentState!.validate()) {
                 Navigator.pop(
                     context,
-                    RepoBinding(widget.provider, repo, defaultBranch: branch));
+                    RepoBinding(widget.provider, repo,
+                        defaultBranch: branch,
+                        others: widget.provider == widget.binding.provider
+                            ? [
+                                for (final other in widget.binding.others)
+                                  if (other != repo) other
+                              ]
+                            : const []));
               }
             },
             child: Text(strings.save))

@@ -153,12 +153,12 @@
     },
     {
       "id": "visible-resolved-model",
-      "rule": "The resolved model, family and speed are always visible on messages and pickers, including when selection is auto.",
+      "rule": "The resolved model, family and speed are always visible on messages and pickers, including when selection is auto. Blasto Core resolves the automatic choice of a signed-in session, so the picker says auto until the session starts.",
       "severity": "must"
     },
     {
       "id": "idea-and-planning-parity",
-      "rule": "Chat still accepts clarifying questions from the Worker. Idea Generator and Planning Worksheet screens are not part of the mobile app.",
+      "rule": "Chat still accepts clarifying questions from the Worker: a session that needs a human shows its question and offers its options. Idea Generator and Planning Worksheet screens are not part of the mobile app.",
       "severity": "must"
     },
     {
@@ -184,6 +184,16 @@
     {
       "id": "minimal-chrome",
       "rule": "The bar holds the menu, the session title and new session. The drawer, or a docked rail from 900 logical pixels, holds the app mark, new session, sessions and Settings. The composer holds attach, repository, branch, model and send. Settings holds appearance, language, workspace, sign-out and one More section with push, email preferences, guided setup, Voice & Car Mode, Help & Docs and Schedules. A session is a project. A new one inherits the repository binding and takes its title from the first message. Idea, worksheet, context, sharing, activity, assets, inbox, sub-project, storage, email admin and BlastoSpec status screens are removed. Notification taps for assets or inbox open the session.",
+      "severity": "must"
+    },
+    {
+      "id": "coding-session-messages",
+      "rule": "Messages of a signed-in account use Coding sessions, as on the web. The first message submits a task under an ID that the app chose, so a second try cannot start it twice. Later messages answer a question, add to a waiting task or go to the message queue of the session. Show the messages, status, answer, queued messages and pull request, follow the session to its newest turn and read it again while it is live and the app is open. A message that the server refuses goes back into the composer. Demo stays on the device. Voice and car commands keep their routes. lib/coding_view.dart shows the session.",
+      "severity": "must"
+    },
+    {
+      "id": "session-repositories",
+      "rule": "A new session uses up to 10 repositories, main one first. The repository control in the composer has a border and an arrow and opens a sheet with search, multiple choice, the main repository, adding to the project and creating a repository. With project repositories, a session uses only those and at least one. Without any, it can use every repository of the account. A session keeps its repositories once it has started, and the control then opens its pipelines and pull requests. lib/session_repos.dart is the sheet.",
       "severity": "must"
     },
     {
@@ -248,7 +258,32 @@
           "notes": "Saved copy used when state is unavailable. Same archive filter as state." },
         { "method": "GET", "path": "/api/coding/jobs/{id}",
           "query": ["project"],
-          "notes": "Archived jobs stay readable and include archived_at." },
+          "notes": "Archived jobs stay readable and include archived_at. Read again every 4 seconds while the open session is live. Optional chat_messages, chat_history, chat_queue, chat_next, repos, report, human_question, resolved and pr_url default to empty." },
+        { "method": "POST", "path": "/api/coding/tasks/submit",
+          "query": ["project"],
+          "request": ["id", "spec", "kind", "work_type", "repo", "repos", "provider", "model", "attachment_ids"],
+          "notes": "Starts a session. repos only with more than one, main one first. provider and model only for a manual choice. 409 for a known id counts as sent when that job has the same first message." },
+        { "method": "POST", "path": "/api/coding/jobs/{id}/messages",
+          "query": ["project"],
+          "request": ["text", "mode", "attachment_ids"],
+          "response": ["result", "task_id"],
+          "notes": "Without mode while a turn runs, so the preference in Blasto Core decides. mode is steer when no turn runs, so the message goes out now." },
+        { "method": "DELETE", "path": "/api/coding/jobs/{id}/messages/{messageId}",
+          "query": ["project"],
+          "notes": "Removes a queued message." },
+        { "method": "POST", "path": "/api/coding/jobs/{id}/answer",
+          "query": ["project"], "request": ["answer", "attachment_ids"] },
+        { "method": "POST", "path": "/api/coding/jobs/{id}/append",
+          "query": ["project"], "request": ["text", "attachment_ids"] },
+        { "method": "GET", "path": "/api/coding/projects",
+          "query": ["project"], "response": ["projects"],
+          "notes": "repos and primary_repo of the default project." },
+        { "method": "PUT", "path": "/api/coding/projects/{id}",
+          "request": ["repos"],
+          "notes": "Adds a repository. The app reads the list again first and sends all of it." },
+        { "method": "POST", "path": "/api/attachments",
+          "request": ["file"], "response": ["attachment"],
+          "notes": "Multipart upload. Messages name the file with attachment_ids." },
         { "method": "POST", "path": "/api/coding/jobs/{id}/archive",
           "query": ["project"],
           "request": [],
@@ -275,7 +310,7 @@
           "response": ["repo", "full_name", "private", "html_url"],
           "notes": "Creates a repository. private and auto_init default to true. 201 returns repo.full_name." }
       ],
-      "fallback_behavior": "Treat spec_status and blasto_status as unknown by default. Hide the pill and actions offline, without a binding, on errors or when spec_status is unknown. Use localized prompts even if spec, action or rules are absent. Keep Demo archive, restore and delete on device. If archive routes are missing, keep local session actions and never report a failed archive or delete as done. Keep manual owner/repo entry when GitHub repository listing is unavailable."
+      "fallback_behavior": "Treat spec_status and blasto_status as unknown by default. Hide the pill and actions offline, without a binding, on errors or when spec_status is unknown. Use localized prompts even if spec, action or rules are absent. Keep Demo archive, restore and delete on device. If archive routes are missing, keep local session actions and never report a failed archive or delete as done. Keep manual owner/repo entry when GitHub repository listing is unavailable. Report a failed message and keep its text."
     },
     {
       "service": "core",

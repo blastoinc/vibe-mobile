@@ -157,19 +157,6 @@ class Worker {
     }
   }
 
-  Future<CodingJob?> codingJob(String project, String id) async {
-    try {
-      final data = await request(
-          '/coding/jobs/${Uri.encodeComponent(id)}?${_codingQuery(project)}',
-          allowMissing: true);
-      final job = data['job'] is Json ? data['job'] as Json : data;
-      final parsed = CodingJob.read(job);
-      return parsed.id.isEmpty ? null : parsed;
-    } catch (_) {
-      return null;
-    }
-  }
-
   Future<Json> archiveCodingJob(String project, String id) => request(
       '/coding/jobs/${Uri.encodeComponent(id)}/archive?${_codingQuery(project)}',
       data: {});

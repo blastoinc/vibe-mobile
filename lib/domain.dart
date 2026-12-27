@@ -98,18 +98,28 @@ enum RepositoryStatus {
 }
 
 class RepoBinding {
-  const RepoBinding(this.provider, this.repo, {this.defaultBranch = 'main'});
+  const RepoBinding(this.provider, this.repo,
+      {this.defaultBranch = 'main', this.others = const []});
   final VcsProvider provider;
   final String repo, defaultBranch;
-  bool get valid =>
-      defaultBranch.trim().isNotEmpty &&
-      RegExp(r'^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$')
-          .hasMatch(repo);
-  Json toJson() =>
-      {'provider': provider.name, 'repo': repo, 'defaultBranch': defaultBranch};
+
+  /// More repositories of the session, after the main one.
+  final List<String> others;
+  List<String> get repos => [repo, ...others];
+  static final _name =
+      RegExp(r'^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$');
+  static bool named(String repo) => _name.hasMatch(repo);
+  bool get valid => defaultBranch.trim().isNotEmpty && repos.every(named);
+  Json toJson() => {
+        'provider': provider.name,
+        'repo': repo,
+        'defaultBranch': defaultBranch,
+        if (others.isNotEmpty) 'others': others
+      };
   factory RepoBinding.read(Json j) =>
       RepoBinding(VcsProvider.values.byName(j['provider']), j['repo'],
-          defaultBranch: j['defaultBranch']);
+          defaultBranch: j['defaultBranch'],
+          others: _list(j['others']).whereType<String>().toList());
 }
 
 class CodingJob {
@@ -120,7 +130,11 @@ class CodingJob {
 
   factory CodingJob.read(Json j) {
     final id = _text(j['task_id'] ?? j['id']);
-    final title = _text(j['title'] ?? j['name']);
+    final named = _text(j['title'] ?? j['name']);
+    // A task without a title is named after the first line of its prompt.
+    final title = named.isEmpty || named == id
+        ? _text(j['prompt']).trim().split('\n').first.trim()
+        : named;
     final stamp = j['archived_at'];
     return CodingJob(id, title.isEmpty ? id : title,
         archivedAt: stamp is String && stamp.isNotEmpty ? stamp : null);

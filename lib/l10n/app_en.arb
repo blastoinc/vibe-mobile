@@ -514,5 +514,58 @@
   "working": "Working",
   "model": "Model",
   "messageVibe": "Message Vibe",
-  "replyVibe": "Reply to Vibe"
+  "replyVibe": "Reply to Vibe",
+  "done": "Done",
+  "sessionReposTitle": "Repositories for this session",
+  "sessionReposHelp": "Choose one or more. The star marks the main repository. Vibe shows its changes and pull request. In the others, the agent opens pull requests and links them in its answer.",
+  "sessionReposSearch": "Search or type owner/repo",
+  "sessionReposInProject": "In this project",
+  "sessionReposAddTo": "Add to this project",
+  "sessionReposYours": "Your GitHub repositories",
+  "sessionReposOpen": "This project has no repositories yet, so a session can use any of yours. Once you add one, sessions use only the repositories of the project.",
+  "sessionReposAdd": "Add {name} to the project",
+  "@sessionReposAdd": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionReposAdded": "{name} was added to the project.",
+  "@sessionReposAdded": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionReposAddFailed": "Could not add the repository to the project.",
+  "sessionReposMain": "Main",
+  "sessionReposMakeMain": "Make {name} the main repository",
+  "@sessionReposMakeMain": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionReposLoadFailed": "Could not load your GitHub repositories. Connect GitHub and try again, or type owner/repo above.",
+  "sessionReposActivity": "Pipelines and pull requests",
+  "sessionModel": "This session keeps its model.",
+  "modelByCore": "Blasto Core chooses the model when the session starts",
+  "jobWaiting": "Queued",
+  "jobNeedsHuman": "Waiting for You",
+  "jobReview": "Ready for Review",
+  "jobBlocked": "Blocked",
+  "jobPaused": "Paused",
+  "jobStopped": "Stopped",
+  "jobValidated": "Validated",
+  "jobPull": "Pull request open",
+  "jobMerged": "Merged",
+  "jobClosed": "Closed without merge",
+  "jobPushed": "Fix pushed",
+  "jobFailed": "Something went wrong with this task.",
+  "openPull": "Open pull request",
+  "messageQueued": "Queued",
+  "messageNotSent": "Not sent"
 }

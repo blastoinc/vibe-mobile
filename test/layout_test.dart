@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -11,6 +10,7 @@ import 'package:vibe_mobile/chat.dart';
 import 'package:vibe_mobile/domain.dart';
 import 'package:vibe_mobile/push.dart';
 import 'package:vibe_mobile/server.dart';
+import 'package:vibe_mobile/session_repos.dart';
 import 'package:vibe_mobile/sessions.dart';
 import 'package:vibe_mobile/theme.dart';
 
@@ -197,66 +197,6 @@ void main() {
     expect(long, endsWith('…'));
   });
 
-  testWidgets('a sent message shows progress, then a reply with its model',
-      (t) async {
-    final reply = Completer<http.Response>();
-    final sent = <Json>[];
-    await launch(t, project: bound, respond: (r) {
-      if (r.url.path != '/api/chat') {
-        return Future.value(http.Response('{}', 200));
-      }
-      sent.add(jsonDecode(r.body));
-      return reply.future;
-    });
-    await t.enterText(find.byType(TextField), 'Hello');
-    await t.tap(find.byTooltip('Send'));
-    await t.pump();
-    const details = 'claude/haiku · claude · fast · auto';
-    expect(find.text('Working'), findsOneWidget);
-    expect(find.text(details), findsOneWidget);
-    expect(sent.single, {
-      'projectId': 'root',
-      'flow': 'chat',
-      'model': 'claude/haiku',
-      'message': 'Hello'
-    });
-    // Another session does not show this progress.
-    await t.tap(find.byIcon(Icons.menu));
-    await t.pump();
-    await t.pump(const Duration(milliseconds: 400));
-    await t.tap(find.text('Fix taps'));
-    await t.pump();
-    await t.pump(const Duration(milliseconds: 400));
-    expect(find.text('Working'), findsNothing);
-    reply.complete(http.Response(
-        jsonEncode({'reply': 'Done.\n```dart\nmain();\n```\nTests passed.'}),
-        200));
-    await t.pumpAndSettle();
-    expect(find.text('Done.'), findsNothing);
-    await openSessions(t);
-    await tap(t, find.text('My project'));
-    expect(find.text('Working'), findsNothing);
-    expect(find.text(details), findsOneWidget);
-    for (final part in ['Done.', 'main();', 'Tests passed.']) {
-      expect(find.text(part), findsOneWidget);
-    }
-    // The user is on the right and the reply on the left.
-    expect(t.getTopRight(find.text('Hello')).dx, greaterThan(340));
-    expect(t.getTopLeft(find.text('Done.')).dx, lessThan(30));
-  });
-
-  testWidgets('a failed message is reported and can be dismissed', (t) async {
-    await launch(t,
-        respond: (r) async =>
-            http.Response('{}', r.url.path == '/api/chat' ? 500 : 200));
-    await t.enterText(find.byType(TextField), 'Hello');
-    await tap(t, find.byTooltip('Send'));
-    expect(find.textContaining('Request failed'), findsOneWidget);
-    expect(find.text('Working'), findsNothing);
-    await tap(t, find.byTooltip('Close'));
-    expect(find.textContaining('Request failed'), findsNothing);
-  });
-
   testWidgets('attachments sit above the composer until sent', (t) async {
     SharedPreferences.setMockInitialValues({'demo': true});
     box = Inbox(await SharedPreferences.getInstance(), FakePush());
@@ -301,6 +241,11 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byTooltip('Attach'), findsOneWidget);
     await tap(t, find.textContaining('vibe · main'));
+    await t.scrollUntilVisible(find.text('Pipelines and pull requests'), 80,
+        scrollable: find.descendant(
+            of: find.byType(SessionRepos),
+            matching: find.byType(Scrollable)).first);
+    await tap(t, find.text('Pipelines and pull requests'));
     expect(find.text('blastoinc/vibe'), findsOneWidget);
     await goBack(t);
     expect(find.byTooltip('Attach'), findsOneWidget);

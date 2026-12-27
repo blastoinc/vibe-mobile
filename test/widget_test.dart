@@ -87,7 +87,7 @@ void main() {
     await t.enterText(
         find.widgetWithText(TextField, 'Current 6-digit code'), '123456');
     await tap(t, find.text('Verify'));
-    expect(find.text('claude/haiku'), findsOneWidget);
+    expect(find.text('auto'), findsOneWidget);
   });
   testWidgets('phone flows, message metadata, voice picker and controls',
       (t) async {

@@ -514,5 +514,58 @@
   "working": "Trabajando",
   "model": "Modelo",
   "messageVibe": "Mensaje para Vibe",
-  "replyVibe": "Responder a Vibe"
+  "replyVibe": "Responder a Vibe",
+  "done": "Listo",
+  "sessionReposTitle": "Repositorios de esta sesión",
+  "sessionReposHelp": "Elija uno o más. La estrella marca el repositorio principal. Vibe muestra sus cambios y su solicitud de cambio. En los demás, el agente abre solicitudes de cambio y las enlaza en su respuesta.",
+  "sessionReposSearch": "Busque o escriba propietario/repositorio",
+  "sessionReposInProject": "En este proyecto",
+  "sessionReposAddTo": "Agregar a este proyecto",
+  "sessionReposYours": "Sus repositorios de GitHub",
+  "sessionReposOpen": "Este proyecto aún no tiene repositorios, así que una sesión puede usar cualquiera de los suyos. Cuando agregue uno, las sesiones usarán solo los repositorios del proyecto.",
+  "sessionReposAdd": "Agregar {name} al proyecto",
+  "@sessionReposAdd": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionReposAdded": "{name} se agregó al proyecto.",
+  "@sessionReposAdded": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionReposAddFailed": "No se pudo agregar el repositorio al proyecto.",
+  "sessionReposMain": "Principal",
+  "sessionReposMakeMain": "Hacer de {name} el repositorio principal",
+  "@sessionReposMakeMain": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionReposLoadFailed": "No se pudieron cargar sus repositorios de GitHub. Conecte GitHub e inténtelo de nuevo, o escriba propietario/repositorio arriba.",
+  "sessionReposActivity": "Flujos de CI y solicitudes de cambio",
+  "sessionModel": "Esta sesión conserva su modelo.",
+  "modelByCore": "Blasto Core elige el modelo cuando empieza la sesión",
+  "jobWaiting": "En cola",
+  "jobNeedsHuman": "Esperando su respuesta",
+  "jobReview": "Listo para revisión",
+  "jobBlocked": "Bloqueada",
+  "jobPaused": "En pausa",
+  "jobStopped": "Detenida",
+  "jobValidated": "Validada",
+  "jobPull": "Solicitud de cambio abierta",
+  "jobMerged": "Fusionada",
+  "jobClosed": "Cerrada sin fusionar",
+  "jobPushed": "Corrección enviada",
+  "jobFailed": "Algo salió mal con esta tarea.",
+  "openPull": "Abrir la solicitud de cambio",
+  "messageQueued": "En cola",
+  "messageNotSent": "No enviado"
 }
