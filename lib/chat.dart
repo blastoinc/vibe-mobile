@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'attachments.dart';
 import 'domain.dart';
 import 'l10n/app_localizations.dart';
 import 'markdown.dart';
@@ -11,13 +12,20 @@ const _column = 760.0;
 
 class ChatMessage {
   const ChatMessage(this.text, this.selections,
-      {this.mine = false, this.caption});
+      {this.mine = false, this.caption, this.files = const [], this.tone});
   final String text;
+  final List<SentFile> files;
+
+  /// Set for a note about the session, which nobody wrote.
+  final StatusTone? tone;
 
   /// The model that the server resolved, instead of [selections].
   final String? caption;
   final List<Selection> selections;
   final bool mine;
+
+  ChatMessage captioned(String caption) => ChatMessage(text, selections,
+      mine: mine, caption: caption, files: files, tone: tone);
 }
 
 /// Keeps the conversation and the composer in one readable column.
@@ -33,8 +41,11 @@ class ChatColumn extends StatelessWidget {
 }
 
 class MessageView extends StatelessWidget {
-  const MessageView(this.message, {super.key, this.caption});
+  const MessageView(this.message, {super.key, this.caption, this.onFile});
   final ChatMessage message;
+
+  /// Null while a file cannot be downloaded.
+  final ValueChanged<SentFile>? onFile;
 
   /// Resolved model details, shown once per exchange.
   final String? caption;
@@ -61,7 +72,13 @@ class MessageView extends StatelessWidget {
                         child: SelectableText(message.text,
                             style:
                                 const TextStyle(fontSize: 16, height: 1.45))))))
-        : _Reply(message.text);
+        : message.tone == null
+            ? _Reply(message.text)
+            : Text(message.text,
+                style: TextStyle(
+                    fontSize: 15,
+                    height: 1.45,
+                    color: tokens.status(message.tone!).text));
     return Container(
         width: double.infinity,
         padding: const EdgeInsets.symmetric(vertical: 9),
@@ -70,12 +87,37 @@ class MessageView extends StatelessWidget {
                 mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
             children: [
               body,
+              if (message.files.isNotEmpty)
+                FileLinks(message.files, onFile: onFile),
               if (caption != null)
                 Padding(
                     padding: const EdgeInsets.only(top: 6),
                     child: Text(caption!,
                         style: TextStyle(fontSize: 12, color: tokens.muted))),
             ]));
+  }
+}
+
+/// The files of a message.
+class FileLinks extends StatelessWidget {
+  const FileLinks(this.files, {super.key, this.onFile});
+  final List<SentFile> files;
+  final ValueChanged<SentFile>? onFile;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context)!;
+    final download = onFile;
+    return Wrap(spacing: 4, children: [
+      for (final file in files)
+        Tooltip(
+            message: strings.downloadFile(file.name),
+            child: TextButton.icon(
+                onPressed: download == null ? null : () => download(file),
+                icon: const Icon(Icons.attach_file, size: 16),
+                label: Text(file.name,
+                    maxLines: 1, overflow: TextOverflow.ellipsis)))
+    ]);
   }
 }
 

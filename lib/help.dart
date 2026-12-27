@@ -105,7 +105,7 @@ class _HelpSessionState extends State<_HelpSession> {
       Padding(
           padding: const EdgeInsets.all(12),
           child: Text(
-              '${strings.helpVersion} · ${formatDateOnly(helpRelease, strings.localeName)}',
+              '${strings.helpVersion} · ${formatDateOnly(helpRelease.split('.').first, strings.localeName)}',
               style: Theme.of(context).textTheme.labelMedium)),
       if (matches.isEmpty) Text(strings.helpEmpty),
       for (final article in matches)

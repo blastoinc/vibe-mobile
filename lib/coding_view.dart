@@ -1,28 +1,56 @@
 import 'package:flutter/material.dart';
 
+import 'attachments.dart';
 import 'chat.dart';
 import 'coding.dart';
 import 'l10n/app_localizations.dart';
 import 'theme.dart';
 
 /// The conversation of a session, newest first like the transcript.
-List<ChatMessage> sessionMessages(CodingSession session, String caption) {
+List<ChatMessage> sessionMessages(
+    AppLocalizations strings, CodingSession session, String caption) {
+  List<ChatMessage> turn(CodingTurn turn) => [
+        for (final message in turn.messages)
+          ChatMessage(message.text, const [], mine: true, files: message.files),
+        if (turn.reply.isNotEmpty) ChatMessage(turn.reply, const [])
+      ];
   final messages = [
-    for (final turn in [...session.history, session.turn]) ...[
-      for (final text in turn.messages)
-        ChatMessage(text, const [], mine: true),
-      if (turn.reply.isNotEmpty) ChatMessage(turn.reply, const [])
-    ]
+    for (final past in session.history) ...[
+      ...turn(past),
+      if (past.error.isNotEmpty)
+        ChatMessage(failureText(strings, past.error), const [],
+            tone: StatusTone.danger),
+      if (past.status == 'interrupted' || past.status == 'stopped')
+        ChatMessage(
+            past.status == 'stopped' ? strings.jobStopped : strings.interrupted,
+            const [],
+            tone: StatusTone.neutral)
+    ],
+    ...turn(session.turn)
   ].reversed.toList();
   if (messages.isNotEmpty && caption.isNotEmpty) {
-    final last = messages.first;
-    messages[0] = ChatMessage(last.text, const [],
-        mine: last.mine, caption: caption);
+    messages[0] = messages.first.captioned(caption);
   }
   return messages;
 }
 
-String? _status(AppLocalizations strings, String status) => switch (status) {
+final _github = RegExp(
+    r'^(?:Could not get|No se pudo obtener) ([\w.-]+/[\w.-]+) (?:from|de) GitHub\b');
+final _signIn = RegExp(
+    r"^(?:The AI provider (?:session expired|isn't signed in)|La sesión del proveedor de IA caducó|El proveedor de IA no tiene la sesión iniciada)");
+
+/// What people can do about a failed turn. Blasto Core tells the reason in
+/// the language of the account, which may differ from the app.
+String failureText(AppLocalizations strings, String error) {
+  final repo = _github.firstMatch(error)?[1];
+  if (repo != null) return strings.jobFailedGithub(repo);
+  return _signIn.hasMatch(error) ? strings.jobFailedSignIn : strings.jobFailed;
+}
+
+/// Null for a status that this version does not know.
+String? statusLabel(AppLocalizations strings, String status) =>
+    switch (status) {
+      'running' => strings.working,
       'waiting' => strings.jobWaiting,
       'needs_human' => strings.jobNeedsHuman,
       'review' || 'completed' => strings.jobReview,
@@ -37,29 +65,61 @@ String? _status(AppLocalizations strings, String status) => switch (status) {
       _ => null
     };
 
-/// What happens in a session now, under its messages.
+String actionLabel(AppLocalizations strings, SessionAction action) =>
+    switch (action) {
+      SessionAction.pause => strings.pauseTask,
+      SessionAction.resume => strings.resumeTask,
+      SessionAction.stop => strings.stopTask
+    };
+
+/// What happens in a session now, under its messages. Callbacks are null while
+/// a request runs.
 class SessionFooter extends StatelessWidget {
   const SessionFooter(this.session,
       {super.key,
       required this.onAnswer,
       required this.onPull,
-      required this.onRemove});
+      required this.onRemove,
+      required this.onSteer,
+      required this.onResume,
+      required this.onApprove,
+      required this.onMerge,
+      required this.onFile});
   final CodingSession session;
-
-  /// Null while a request runs.
-  final VoidCallback? onAnswer;
+  final VoidCallback? onAnswer, onResume, onApprove, onMerge;
   final ValueChanged<Uri> onPull;
-  final ValueChanged<QueuedMessage>? onRemove;
+  final ValueChanged<QueuedMessage>? onRemove, onSteer;
+  final ValueChanged<SentFile>? onFile;
 
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context)!;
-    final status = _status(strings, session.status);
-    final pull = session.pull, remove = onRemove;
+    final danger = TextStyle(
+        color: BlastoTokens.of(context).status(StatusTone.danger).text);
+    final running = session.status == 'running';
+    final status = running
+        ? null
+        : session.steering
+            ? strings.steering
+            : session.approved
+                ? strings.approved
+                : statusLabel(strings, session.status);
+    final pull = session.pull;
+    final resumable =
+        SessionAction.of(session.status).contains(SessionAction.resume);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      if (session.status == 'blocked') Text(strings.jobFailed),
-      if (session.status == 'running') StatusLine(strings.working),
-      if (status != null || pull != null || session.options.isNotEmpty)
+      if (session.status == 'blocked' || session.turn.error.isNotEmpty)
+        Text(failureText(strings, session.turn.error), style: danger),
+      if (session.pullFailed) Text(strings.pullFailed, style: danger),
+      if (running) StatusLine(strings.working),
+      if (pull != null && session.pullTitle.isNotEmpty)
+        Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(session.pullTitle)),
+      if (status != null ||
+          pull != null ||
+          session.options.isNotEmpty ||
+          session.version != null)
         Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Wrap(
@@ -74,22 +134,66 @@ class SessionFooter extends StatelessWidget {
                   if (session.options.isNotEmpty)
                     OutlinedButton(
                         onPressed: onAnswer, child: Text(strings.chooseOption)),
+                  if (resumable && !session.job.archived)
+                    OutlinedButton(
+                        onPressed: onResume, child: Text(strings.resumeTask)),
                   if (pull != null)
                     OutlinedButton(
                         onPressed: () => onPull(pull),
                         child: Text(strings.openPull)),
+                  if (session.mergeHead.isNotEmpty)
+                    OutlinedButton(
+                        onPressed: onMerge, child: Text(strings.merge)),
+                  if (session.version != null)
+                    FilledButton(
+                        onPressed: onApprove, child: Text(strings.approve)),
                 ])),
-      for (final item in session.queue)
-        ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(item.text, maxLines: 2, overflow: TextOverflow.ellipsis),
-            subtitle: Text(item.failed
+      for (final (index, item) in session.queue.indexed)
+        _Queued(item,
+            label: item.failed
                 ? strings.messageNotSent
-                : strings.messageQueued),
-            trailing: IconButton(
+                : index == 0
+                    ? strings.messageNext
+                    : strings.messageQueued,
+            steer: running ? strings.steer : strings.sendNow,
+            onSteer: session.job.archived ? null : onSteer,
+            onRemove: session.job.archived ? null : onRemove,
+            onFile: onFile),
+    ]);
+  }
+}
+
+class _Queued extends StatelessWidget {
+  const _Queued(this.item,
+      {required this.label,
+      required this.steer,
+      required this.onSteer,
+      required this.onRemove,
+      required this.onFile});
+  final QueuedMessage item;
+  final String label, steer;
+  final ValueChanged<QueuedMessage>? onSteer, onRemove;
+  final ValueChanged<SentFile>? onFile;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context)!;
+    final send = onSteer, remove = onRemove;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(item.text, maxLines: 2, overflow: TextOverflow.ellipsis),
+          subtitle: Text(label),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            TextButton(
+                onPressed: send == null ? null : () => send(item),
+                child: Text(steer)),
+            IconButton(
                 tooltip: strings.remove,
                 onPressed: remove == null ? null : () => remove(item),
-                icon: const Icon(Icons.close, size: 20))),
+                icon: const Icon(Icons.close, size: 20))
+          ])),
+      if (item.files.isNotEmpty) FileLinks(item.files, onFile: onFile),
     ]);
   }
 }

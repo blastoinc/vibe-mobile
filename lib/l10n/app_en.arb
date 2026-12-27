@@ -463,8 +463,8 @@
   "helpStartTitle": "Getting started with Blasto Vibe",
   "helpStartCategory": "First steps",
   "helpStartSummary": "Start a session in your workspace and send the first message.",
-  "helpStartBody": "Open the menu, choose New session and send a message. The session takes its title from that first message. Use the session menu to archive a session or delete it after you confirm. Open Archived to restore a session.\n\nAttach a file, choose a repository and pick a model from the composer. Settings holds appearance, language, the workspace and sign-out.",
-  "helpStartKeywords": "workspaces, projects, sessions, create, start, archive, delete",
+  "helpStartBody": "Open the menu, choose New session and send a message. The session takes its title from that first message. Press the repository button to choose one or more repositories for the session or to add one to the project. Changes and the pull request in the session come from the main repository. The agent links pull requests for the others in its answer. Pick a model from the composer before the first message.\n\nAttach up to 10 files with the paperclip. The agent reads the text of documents, spreadsheets, code and archives. It gets only the name and type of images, audio and video.\n\nWhile a task runs, a new message waits and is sent after the current reply. To interrupt the reply instead, press Steer next to the queued message. To make that the default for every message, open Settings in Blasto Core, then Messages in Blasto Vibe. A blue ring marks a session that is working. A yellow dot means that it needs you, green that it finished and red that it failed.\n\nUse the session menu to pause or stop a task, archive a session or delete it after you confirm. Open Archived to restore a session. Settings holds appearance, language, the workspace and sign-out. Machines and AI keys open in Blasto Core.",
+  "helpStartKeywords": "files, attachments, workspaces, projects, sessions, create, start, archive, delete",
   "helpCoreTitle": "Connect to Blasto Core and set up personal AI",
   "helpCoreCategory": "Setup",
   "helpCoreSummary": "Use your own AI provider and model for help.",
@@ -473,22 +473,22 @@
   "helpPlanningTitle": "Schedules and guided setup",
   "helpPlanningCategory": "Planning",
   "helpPlanningSummary": "Run a task on a daily or weekly schedule.",
-  "helpPlanningBody": "Open Settings, then More, then Schedules. Create a daily or weekly task in the time zone of this device. Pause, resume or run a schedule when you need to.\n\nGuided setup and email preferences are also under More. Projects stay private unless you share them from Blasto Vibe on the web.",
+  "helpPlanningBody": "Open Settings, then More, then Schedules. Create a daily or weekly task in the time zone of this device. Pause, resume or run a schedule when you need to.\n\nGuided setup and email preferences are also under More. Projects stay private unless you share them from Blasto Vibe on the web. Plans that Blasto Pulse sends also open there.",
   "helpPlanningKeywords": "schedule, daily, weekly, setup, email, planning",
   "helpGitTitle": "Version control (Git / VCS) and code handoffs",
   "helpGitCategory": "Development",
   "helpGitSummary": "Prepare a branch for review and check whether it can merge.",
-  "helpGitBody": "Search for a repository or create a new one, then select the branch in version control. If GitHub is not connected, enter owner/repo manually. For a code handoff, include the branch, the change, how to verify it and any unresolved questions in the pull request.\n\nReview the diff and pipeline results. Resolve conflicts and failed checks before merging. Confirm the target branch. Merges always squash. The server rechecks permissions, open status, checks and mergeability.",
+  "helpGitBody": "When a coding task finishes, open the pull request from the session. Review the short summary, then merge with one Merge button. The server rechecks that the pull request is open, free of conflicts and ready to merge.",
   "helpGitKeywords": "git, vcs, github, bitbucket, merge, pipeline, branch, pull request",
   "helpAppsTitle": "Blasto Vibe Mobile and Desktop",
   "helpAppsCategory": "Apps",
   "helpAppsSummary": "Access the same service from your phone or computer.",
-  "helpAppsBody": "In Blasto Vibe Mobile, use the server address supplied by your administrator and sign in with Blasto Core or email. Check the mobile pairing step in setup. A phone needs a reachable address because localhost points to the phone itself.\n\nIn Blasto Vibe Desktop, check the server and account before opening a project. Use Help & Docs to read this release’s guides. Help chat history stays in the current session on this device.\n\nDemo changes stay on the device.",
+  "helpAppsBody": "In Blasto Vibe Mobile, use the server address supplied by your administrator and sign in with Blasto Core or email. Check the mobile pairing step in setup. A phone needs a reachable address because localhost points to the phone itself.\n\nDownload Blasto Vibe Desktop from https://blasto.dev/download/. In the app, check the server and account before opening a project. Use Help & Docs to read this release’s guides. Help chat history stays in the current session on this device.\n\nDemo changes stay on the device.",
   "helpAppsKeywords": "mobile, desktop, phone, pairing, apps, electron, sync, synchronize",
   "helpSupportTitle": "Troubleshooting and support",
   "helpSupportCategory": "Support",
   "helpSupportSummary": "Diagnose access, connection and missing project issues.",
-  "helpSupportBody": "Check the server address and network, then sign in again. If a project is missing, check the workspace. Ask the owner to verify your access before creating a duplicate.\n\nIf the problem persists, send your administrator the app version shown in Docs, the platform, steps to reproduce and the exact error. Remove personal information, credentials and private code from screenshots.",
+  "helpSupportBody": "Check the server address and network, then sign in again. If a project is missing, check the workspace. Ask the owner to verify your access before creating a duplicate. If a task is refused because its repository is not in the project, press the repository button in the composer and add the repository to the project.\n\nIf the problem persists, send your administrator the app version shown in Docs, the platform, steps to reproduce and the exact error. Remove personal information, credentials and private code from screenshots.",
   "helpSupportKeywords": "error, failed, login, missing, support, troubleshoot",
   "helpLocal": "Offline guides",
   "helpSources": "Blasto Vibe guides",
@@ -567,5 +567,96 @@
   "jobFailed": "Something went wrong with this task.",
   "openPull": "Open pull request",
   "messageQueued": "Queued",
-  "messageNotSent": "Not sent"
+  "messageNotSent": "Not sent",
+  "downloadFile": "Download {name}",
+  "@downloadFile": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "fileBlocked": "This file type is blocked for safety.",
+  "fileType": "This file type is not supported.",
+  "fileEmpty": "The file is empty.",
+  "fileTooLarge": "This file is too large. The limit is {limit} MB.",
+  "@fileTooLarge": {
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "fileCount": "You can attach up to {limit} files per message.",
+  "@fileCount": {
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "fileTotal": "Files in one message can total up to {limit} MB.",
+  "@fileTotal": {
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "jobFailedGithub": "The computer running this task could not get {repo} from GitHub. In Blasto Core, open Connections & Secrets and connect a GitHub account that can read this repository, by sign-in or with a key. Then send the task again.",
+  "@jobFailedGithub": {
+    "placeholders": {
+      "repo": {
+        "type": "String"
+      }
+    }
+  },
+  "jobFailedSignIn": "The AI provider is not signed in on the computer running this task. Sign in there, then send the task again.",
+  "repoNotInProject": "This repository is not in the project. Add it from the repository list, or choose another one.",
+  "pauseTask": "Pause task",
+  "resumeTask": "Resume task",
+  "stopTask": "Stop task",
+  "confirmInterrupt": "Interrupt {name}? Its output so far stays in the session.",
+  "@confirmInterrupt": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "interrupted": "Interrupted",
+  "steering": "Steering",
+  "steer": "Steer",
+  "sendNow": "Send now",
+  "messageNext": "Next up",
+  "approved": "Approved",
+  "pullFailed": "Could not open the GitHub pull request. Check the GitHub connection and the repository in Blasto Core.",
+  "pullUnconfirmed": "GitHub did not confirm the merge. Check the pull request.",
+  "confirmMergePull": "Merge {repo}#{number} at {sha}?",
+  "@confirmMergePull": {
+    "placeholders": {
+      "repo": {
+        "type": "String"
+      },
+      "number": {
+        "type": "String"
+      },
+      "sha": {
+        "type": "String"
+      }
+    }
+  },
+  "queuePaused": "Work is paused.",
+  "offlineCopy": "Blasto Core cannot be reached. This is the copy saved in Blasto Vibe.",
+  "offlineSince": "Blasto Core cannot be reached. This is the copy saved in Blasto Vibe on {time}.",
+  "@offlineSince": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "opensInCore": "Opens in Blasto Core",
+  "coreMachines": "Machines",
+  "coreKeys": "AI keys"
 }

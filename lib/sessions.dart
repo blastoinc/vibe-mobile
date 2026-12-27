@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'app_switcher.dart';
+import 'coding.dart';
+import 'coding_view.dart';
 import 'l10n/app_localizations.dart';
 import 'switcher_view.dart';
 import 'theme.dart';
@@ -10,7 +12,8 @@ typedef SessionItem = ({
   String title,
   bool unread,
   bool removable,
-  bool archived
+  bool archived,
+  String status
 });
 
 /// The drawer on phones and the left rail on wide screens.
@@ -29,6 +32,7 @@ class SessionList extends StatelessWidget {
       required this.onArchive,
       required this.onRestore,
       required this.onArchived,
+      required this.onAction,
       required this.onSettings});
   final AppSwitcher switcher;
   final List<SessionItem> items;
@@ -36,6 +40,7 @@ class SessionList extends StatelessWidget {
   final bool demo, settings, archived;
   final VoidCallback onNew, onSettings, onArchived;
   final ValueChanged<String> onSelect, onDelete, onArchive, onRestore;
+  final void Function(String id, SessionAction action) onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -45,6 +50,7 @@ class SessionList extends StatelessWidget {
             {IconData? icon,
             Color? color,
             Widget? trailing,
+            String? status,
             bool selected = false,
             VoidCallback? onLongPress,
             required VoidCallback onTap}) =>
@@ -58,6 +64,7 @@ class SessionList extends StatelessWidget {
                 borderRadius: BorderRadius.circular(inputRadius)),
             leading: icon == null ? null : Icon(icon, size: 20, color: color),
             title: Text(title,
+                semanticsLabel: status == null ? null : '$title, $status',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -71,11 +78,16 @@ class SessionList extends StatelessWidget {
             onLongPress: onLongPress,
             onTap: onTap);
     Future<void> menu(SessionItem item) async {
-      final action = await showModalBottomSheet<String>(
+      final action = await showModalBottomSheet<Object>(
           context: context,
           useSafeArea: true,
           builder: (sheet) => SafeArea(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
+                for (final action in SessionAction.of(item.status))
+                  ListTile(
+                      minTileHeight: minTouchTarget,
+                      title: Text(actionLabel(strings, action)),
+                      onTap: () => Navigator.pop(sheet, action)),
                 ListTile(
                     minTileHeight: minTouchTarget,
                     title: Text(item.archived ? strings.restore : strings.archive),
@@ -88,6 +100,7 @@ class SessionList extends StatelessWidget {
                             color: tokens.status(StatusTone.danger).text)),
                     onTap: () => Navigator.pop(sheet, 'delete')),
               ])));
+      if (action is SessionAction) onAction(item.id, action);
       if (action == 'archive') onArchive(item.id);
       if (action == 'restore') onRestore(item.id);
       if (action == 'delete') onDelete(item.id);
@@ -151,9 +164,11 @@ class SessionList extends StatelessWidget {
                                           fontWeight: FontWeight.w500)))),
                           child: row(item.title,
                               selected: item.id == active,
+                              status: statusLabel(strings, item.status),
                               trailing: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
+                                    StatusDot(item.status),
                                     if (item.unread)
                                       Semantics(
                                           label: strings.unread,
@@ -190,4 +205,70 @@ class SessionList extends StatelessWidget {
                       onTap: onSettings),
                 ])));
   }
+}
+
+/// A ring that turns while a session works, and a dot when it waits for
+/// someone, finished or failed. The title of the row tells the same to screen
+/// readers.
+class StatusDot extends StatelessWidget {
+  const StatusDot(this.status, {super.key});
+  final String status;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = switch (status) {
+      'needs_human' => const Color(0xFFEAB308),
+      'completed' => const Color(0xFF16A34A),
+      'blocked' => BlastoTokens.of(context).status(StatusTone.danger).text,
+      _ => null
+    };
+    if (color == null && status != 'running') return const SizedBox.shrink();
+    return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: color == null
+            ? const ExcludeSemantics(child: _Ring())
+            : Container(
+                width: 8,
+                height: 8,
+                decoration:
+                    BoxDecoration(color: color, shape: BoxShape.circle)));
+  }
+}
+
+class _Ring extends StatefulWidget {
+  const _Ring();
+  @override
+  State<_Ring> createState() => _RingState();
+}
+
+class _RingState extends State<_Ring> with SingleTickerProviderStateMixin {
+  late final turn = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 800));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      turn.stop();
+    } else if (!turn.isAnimating) {
+      turn.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    turn.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RotationTransition(
+      turns: turn,
+      child: const SizedBox.square(
+          dimension: 8,
+          child: CircularProgressIndicator(
+              value: .75,
+              strokeWidth: 2,
+              strokeAlign: CircularProgressIndicator.strokeAlignInside,
+              color: Color(0xFF2563EB))));
 }
