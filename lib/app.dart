@@ -647,6 +647,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     setState(() {});
     if (now?.trashed ?? false) return leaveDeleted();
     if (gone(active)) return openJob(active);
+    if (!legacyLifecycle && old?.archived == false && now?.archived == true) {
+      return leaveArchived();
+    }
     if (now == null || shown == null) return;
     // A queued message may have become the next turn, in a job of its own.
     if ((old == null
@@ -677,21 +680,34 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       known.contains(id) &&
       !jobs.containsKey(id);
 
-  /// Leaves the open session after another device deleted it. What was typed
-  /// moves to a new session.
+  /// Leaves the open session after another device deleted it.
   void leaveDeleted() {
     if (sending != null) return;
-    final id = active, page = tab, text = draft.text, files = [...attached];
-    if (text.trim().isNotEmpty || files.isNotEmpty) {
-      startSession();
-      draft.text = text;
-      attached.addAll(files);
-      for (final file in files) {
-        root = root.remove(file.id).add(active, asset: file);
-      }
-    }
+    final id = active, page = tab;
+    moveDraft();
     drop(id);
     setState(() => tab = page);
+  }
+
+  /// Leaves the open session after another device archived it.
+  void leaveArchived() {
+    final page = tab;
+    if (!moveDraft()) leaveGone();
+    setState(() => tab = page);
+  }
+
+  /// Moves what was typed here to a new session, if there is anything.
+  bool moveDraft() {
+    final text = draft.text, files = [...attached];
+    if (text.trim().isEmpty && files.isEmpty) return false;
+    startSession();
+    draft.text = text;
+    attached.addAll(files);
+    for (final file in files) {
+      root = root.remove(file.id).add(active, asset: file);
+    }
+    save();
+    return true;
   }
 
   /// Forgets a session with everything kept for it here.

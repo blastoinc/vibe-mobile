@@ -707,6 +707,37 @@ void main() {
     expect(tree().subprojects.single.name, '');
   });
 
+  testWidgets('an open session that another device archived closes',
+      (t) async {
+    for (final id in ['a', 'b']) {
+      server.jobs[id] = {
+        'task_id': id,
+        'title': 'Task $id',
+        'status': 'completed'
+      };
+    }
+    Future<void> archive(String id) async {
+      server.jobs[id]!['archived_at'] = '2026-12-25T12:00:00Z';
+      await t.pump(const Duration(seconds: 5));
+      await settle(t);
+    }
+
+    await launch(t);
+    await open(t, 'Task a');
+    await archive('a');
+    expect(find.text('Task a'), findsNothing);
+    expect(find.text('Task b'), findsOneWidget);
+    expect(tree().find('a').archived, isTrue);
+
+    // What was typed moves to a new session.
+    await t.enterText(find.byType(TextField), 'Keep me');
+    await archive('b');
+    expect(find.text('Task b'), findsNothing);
+    expect(t.widget<TextField>(find.byType(TextField)).controller!.text,
+        'Keep me');
+    expect(tree().find('b').archived, isTrue);
+  });
+
   testWidgets('changes from other devices arrive while the app is open',
       (t) async {
     for (final id in ['a', 'b', 'c']) {
