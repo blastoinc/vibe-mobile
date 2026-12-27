@@ -188,12 +188,12 @@
     },
     {
       "id": "coding-session-messages",
-      "rule": "Messages of a signed-in account use Coding sessions, as on the web. The first message submits a task under an ID that the app chose, so a second try cannot start it twice. Later messages answer a question, add to a waiting task or go to the message queue of the session. Show the messages, status, answer, queued messages and pull request, follow the session to its newest turn and read it again while it is live and the app is open. A message that the server refuses goes back into the composer. Demo stays on the device. Voice and car commands keep their routes.",
+      "rule": "Messages of a signed-in account use Coding sessions, as on the web. The first message submits a task under an ID that the app chose, so a second try cannot start it twice. Later messages answer a question, add to a waiting task or go to the message queue of the session. Show the messages, status, answer, queued messages and pull request, follow the session to its newest turn and read it again while it is live and the app is open. A message that the server refuses goes back into the composer. Demo stays on the device. Voice and car commands keep their routes. lib/coding_view.dart shows the session.",
       "severity": "must"
     },
     {
       "id": "session-repositories",
-      "rule": "A new session uses up to 10 repositories, main one first. The repository control in the composer has a border and an arrow and opens a sheet with search, multiple choice, the main repository, adding to the project and creating a repository. With project repositories, a session uses only those and at least one. Without any, it can use every repository of the account. A session keeps its repositories once it has started, and the control then opens its pipelines and pull requests.",
+      "rule": "A new session uses up to 10 repositories, main one first. The repository control in the composer has a border and an arrow and opens a sheet with search, multiple choice, the main repository, adding to the project and creating a repository. With project repositories, a session uses only those and at least one. Without any, it can use every repository of the account. A session keeps its repositories once it has started, and the control then opens its pipelines and pull requests. lib/session_repos.dart is the sheet.",
       "severity": "must"
     },
     {
