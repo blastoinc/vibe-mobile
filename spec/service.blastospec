@@ -3,7 +3,7 @@
   "kind": "service",
   "service": "vibe-app",
   "repo": "blastoinc/vibe-mobile",
-  "revision": 17,
+  "revision": 18,
   "spec": "Blasto v5",
   "owner": "Blasto Inc",
   "repository": "blastoinc/vibe-mobile",
@@ -149,6 +149,11 @@
     {
       "id": "vcs-merge-confirmation",
       "rule": "The repository screen lists the open GitHub pull requests of the repository with GET /api/coding/github/pulls. Merge only an open pull request that is not a draft, after the user confirms the repository, the number and the commit. The screen and a session both merge with POST /api/coding/github/pulls/merge at the commit that the app showed, and send the strategy squash. The server and GitHub decide about conflicts and required checks, and the app shows why they refuse. Without a confirmation from GitHub, never report it as merged. Saved Bitbucket and Origin bindings still load and ask for a GitHub repository. Do not offer pipelines, reviews or other providers until Vibe serves them.",
+      "severity": "must"
+    },
+    {
+      "id": "pull-request-links",
+      "rule": "The pull requests of a session and of the repository screen open in the default browser of the device, never in a browser inside the app, and only over HTTPS. The device may give the link to an installed GitHub app. When nothing can open the link, say so in the language of the app. Sign-in, sign-out, renewal and pages of Blasto Core keep the browser inside the app. lib/access.dart holds both.",
       "severity": "must"
     },
     {

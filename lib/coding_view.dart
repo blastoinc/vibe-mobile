@@ -81,7 +81,7 @@ String pullLabel(AppLocalizations strings, String status) => switch (status) {
       _ => strings.pullUnknown
     };
 
-/// A pull request with its status. A tap opens it on GitHub.
+/// A pull request with its status. A tap opens it on GitHub, outside the app.
 class PullRow extends StatelessWidget {
   const PullRow(this.pull, {super.key, required this.onOpen});
   final SessionPull pull;

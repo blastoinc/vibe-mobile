@@ -1,9 +1,12 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:vibe_mobile/access.dart';
 import 'package:vibe_mobile/app.dart';
 import 'package:vibe_mobile/attachments.dart';
 import 'package:vibe_mobile/coding.dart';
@@ -49,7 +52,8 @@ const policy = {
 void main() {
   late FakeCoding server;
   late Inbox box;
-  late List<Uri> opened;
+  late List<Uri> opened, outside;
+  late bool opens;
   late Map<String, List<int>> saved;
   late Map<String, AppLocalizations> catalogs;
 
@@ -63,6 +67,8 @@ void main() {
   setUp(() {
     server = FakeCoding()..listing = true;
     opened = [];
+    outside = [];
+    opens = true;
     saved = {};
   });
 
@@ -98,6 +104,10 @@ void main() {
         browse: (page) async {
           opened.add(page);
           return true;
+        },
+        openLink: (page) async {
+          outside.add(page);
+          return opens;
         },
         save: (name, bytes) async => saved[name] = bytes));
     await t.pumpAndSettle();
@@ -237,6 +247,28 @@ void main() {
           'prs': [url(5)]
         }).mergeHead,
         '');
+  });
+
+  test('links open in the default browser, over HTTPS only', () async {
+    final tried = <(String, LaunchMode)>[];
+    Future<bool> launch(Uri url,
+        {LaunchMode mode = LaunchMode.platformDefault}) async {
+      tried.add((url.path, mode));
+      if (url.path == '/none') throw PlatformException(code: 'none');
+      return url.path != '/refused';
+    }
+
+    Future<bool> open(String url) =>
+        openOutside(Uri.parse(url), launch: launch);
+    expect(await open('https://github.com/pull'), isTrue);
+    expect(await open('https://github.com/refused'), isFalse);
+    expect(await open('https://github.com/none'), isFalse);
+    expect(await open('http://github.com/pull'), isFalse);
+    expect(await open('blasto-vibe://auth/callback'), isFalse);
+    expect(tried, [
+      for (final path in ['/pull', '/refused', '/none'])
+        (path, LaunchMode.externalApplication)
+    ]);
   });
 
   test('only turns that can still move are read again', () {
@@ -596,7 +628,44 @@ void main() {
         expect(find.text(strings.pullOpen), findsNothing);
         expect(find.text(strings.pullConflict), findsOneWidget);
         await tap(t, find.text('Second change'));
-        expect('${opened.single}', 'https://github.com/blastoinc/core/pull/8');
+        expect(
+            '${outside.single}', 'https://github.com/blastoinc/core/pull/8');
+      });
+
+      testWidgets('pull requests leave the app, or say that nothing opens them',
+          (t) async {
+        server.jobs['a'] = {
+          'task_id': 'a',
+          'title': 'Fix taps',
+          'status': 'completed',
+          'repo': 'blastoinc/vibe',
+          'chat_messages': ['First'],
+          'pr_url': 'https://github.com/blastoinc/vibe/pull/7'
+        };
+        server.answers['coding/github/pulls'] = (
+          [
+            {'number': 9, 'title': 'Update labels'}
+          ],
+          200
+        );
+        await launch(t, language: language);
+        await open(t, 'Fix taps');
+        await tap(t, find.text('blastoinc/vibe #7'));
+        expect(find.text(strings.linkFailed), findsNothing);
+        opens = false;
+        await tap(t, find.text(strings.openPull));
+        expect(find.text(strings.linkFailed), findsOneWidget);
+
+        await tap(t, find.textContaining('vibe · main'));
+        expect(find.text(strings.linkFailed), findsNothing);
+        await tap(t, find.text('#9 Update labels'));
+        expect(find.text(strings.linkFailed), findsOneWidget);
+        expect(outside.map((page) => '$page'), [
+          'https://github.com/blastoinc/vibe/pull/7',
+          'https://github.com/blastoinc/vibe/pull/7',
+          'https://github.com/blastoinc/vibe/pull/9'
+        ]);
+        expect(opened, isEmpty);
       });
 
       testWidgets('past turns show how they ended and offer their files',

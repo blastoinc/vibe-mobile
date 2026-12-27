@@ -568,6 +568,7 @@
   "messageNext": "Next up",
   "approved": "Approved",
   "pullFailed": "Could not open the GitHub pull request. Check the GitHub connection and the repository in Blasto Core.",
+  "linkFailed": "No app on this device could open the link.",
   "pullUnconfirmed": "GitHub did not confirm the merge. Check the pull request.",
   "confirmMergePull": "Merge {repo}#{number} at {sha}?",
   "@confirmMergePull": {
