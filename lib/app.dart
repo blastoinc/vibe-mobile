@@ -1284,7 +1284,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
             itemCount: list.length + waiting,
             itemBuilder: (_, i) {
-              if (i < waiting) {
+              if (foot != null && i == 0) {
                 return ChatColumn(child: foot);
               }
               final entry = list[i - waiting];

@@ -181,12 +181,13 @@ extension CodingApi on Worker {
   /// Each finished turn continues in a new job. The newest has the whole
   /// session.
   Future<CodingSession?> latestSession(String id) async {
-    var job = await codingSession(id);
     final seen = {id};
-    while (job?.next != null && seen.add(job.next!)) {
-      final next = await codingSession(job.next!);
-      if (next == null || next.job.archived) break;
-      job = next;
+    var job = await codingSession(id), next = job?.next;
+    while (next != null && seen.add(next)) {
+      final newer = await codingSession(next);
+      if (newer == null || newer.job.archived) break;
+      job = newer;
+      next = newer.next;
     }
     return job;
   }
