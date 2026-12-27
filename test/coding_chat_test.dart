@@ -25,7 +25,7 @@ class FakeCoding {
   final calls = <http.Request>[];
   List<String> repos = [];
   int submitStatus = 200;
-  bool unreadable = false;
+  bool unreadable = false, lost = false;
   Completer<void>? hold;
 
   /// The new job that a message to a finished session starts.
@@ -77,6 +77,7 @@ class FakeCoding {
         if (body['repos'] != null) 'repos': body['repos'],
         'chat_messages': [body['spec']],
       };
+      if (lost) return json({}, 503);
       return json({
         'task_ids': [body['id']]
       });
@@ -306,6 +307,43 @@ void main() {
     await settle(t);
     expect(find.text('Working'), findsOneWidget);
     expect(server.to('POST', 'tasks/submit'), hasLength(1));
+  });
+
+  testWidgets('a first message whose answer was lost is not sent twice',
+      (t) async {
+    await launch(t);
+    server.lost = server.unreadable = true;
+    await send(t, 'Hello');
+    expect(t.widget<TextField>(find.byType(TextField)).controller!.text,
+        'Hello');
+    server.unreadable = false;
+    server.submitStatus = 409;
+    await t.tap(find.byTooltip('Send'));
+    await settle(t);
+    expect(server.jobs, hasLength(1));
+    expect(
+        server.calls.where((call) => call.url.path.endsWith('/messages')),
+        isEmpty);
+    expect(find.text('Working'), findsOneWidget);
+    expect(t.widget<TextField>(find.byType(TextField)).controller!.text, '');
+  });
+
+  testWidgets('a reply waits for a session that is not read yet', (t) async {
+    server.jobs['a'] = {
+      'task_id': 'a',
+      'status': 'review',
+      'chat_messages': ['First']
+    };
+    server.unreadable = true;
+    await launch(t,
+        project: Project('root', '', subprojects: [Project('a', 'Fix taps')]));
+    await openSessions(t);
+    await tap(t, find.text('Fix taps'));
+    server.unreadable = false;
+    await send(t, 'Second');
+    expect(server.to('POST', 'tasks/submit'), isEmpty);
+    expect(jsonDecode(server.to('POST', 'jobs/a/messages').single.body)['text'],
+        'Second');
   });
 
   testWidgets('a refused message goes back into the composer', (t) async {

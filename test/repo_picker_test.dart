@@ -227,7 +227,8 @@ void main() {
             body: SourceView(
                 worker: api,
                 project: 'root',
-                binding: const RepoBinding(VcsProvider.github, 'blastoinc/vibe'),
+                binding: const RepoBinding(VcsProvider.github, 'blastoinc/vibe',
+                    others: ['blastoinc/core', 'blastoinc/bots']),
                 onBind: (value) => bound = value))));
     await t.pumpAndSettle();
     await t.tap(find.text('blastoinc/vibe'));
@@ -250,6 +251,7 @@ void main() {
     await t.pumpAndSettle();
     expect(bound!.repo, 'blastoinc/core');
     expect(bound!.defaultBranch, 'master');
+    expect(bound!.others, ['blastoinc/bots']);
   });
 
   testWidgets('Bitbucket bindings keep manual repository entry', (t) async {

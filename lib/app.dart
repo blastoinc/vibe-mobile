@@ -539,6 +539,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   /// The message on its way to the server, and messages it did not accept.
   ({String session, ChatMessage message})? sending;
   final unsent = <String, ({String text, List<Asset> files})>{};
+
+  /// First messages without an answer. The server may have them.
+  final unconfirmed = <String, String>{};
   Timer? poll;
   int reading = 0;
   bool asleep = false;
@@ -1155,9 +1158,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       root = root.add(root.id, child: session);
       active = session.id;
     }
-    if (active != root.id && current.name.isEmpty) {
-      root = root.rename(active, sessionTitle(text));
-    }
+    final fresh = active != root.id && current.name.isEmpty;
+    if (fresh) root = root.rename(active, sessionTitle(text));
     if (online && !coding.containsKey(active)) {
       root = root.bind(active, binding);
     }
@@ -1169,13 +1171,15 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           messages.insert(0, ChatMessage(text, metadata, mine: true)));
       return;
     }
-    await deliver(api!, active, text, files);
+    await deliver(api!, active, text, files, fresh: fresh);
   }
 
   /// A message that the server did not accept goes back into the composer.
   Future<void> deliver(
-      Worker worker, String id, String text, List<Asset> files) async {
-    final session = coding[id], ids = [for (final file in files) file.id];
+      Worker worker, String id, String text, List<Asset> files,
+      {required bool fresh}) async {
+    var session = coding[id];
+    final ids = [for (final file in files) file.id];
     // A read from before this message must not replace what is on screen.
     poll?.cancel();
     reading++;
@@ -1183,15 +1187,22 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           session: id,
           message: ChatMessage(text, const [],
               mine: true,
-              caption: session == null && manual != null
+              caption: fresh && manual != null
                   ? label(selection)
                   : null)
         ));
+    final repos = binding?.repos ?? const <String>[], model = manual;
     try {
+      // A listed session that was not read yet needs a reply, not a new start.
+      if (session == null && !fresh && unconfirmed[id] != text) {
+        session = await worker.latestSession(id);
+      }
+      if (session == null) unconfirmed[id] = text;
       final job = session == null
           ? await worker.startSession(id, text,
-              repos: binding?.repos ?? const [], model: manual, files: ids)
+              repos: repos, model: model, files: ids)
           : await worker.reply(session, text, files: ids);
+      unconfirmed.remove(id);
       // The message stays on screen when the next read fails.
       if (session == null) {
         coding[id] = CodingSession(
@@ -1206,7 +1217,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             .where((part) => part.trim().isNotEmpty)
             .join('\n\n');
         attached.insertAll(0, files);
-        unawaited(openJob(id));
+        if (session != null) unawaited(openJob(id));
       } else {
         unsent[id] = (text: text, files: files);
       }

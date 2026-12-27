@@ -212,9 +212,9 @@ extension CodingApi on Worker {
         },
         if (files.isNotEmpty) 'attachment_ids': files,
       });
-    } on WorkerError catch (error) {
-      if (error.status != 409) rethrow;
-      final started = await codingSession(id);
+    } catch (_) {
+      // The server may have the session although its answer was lost.
+      final started = await codingSession(id).catchError((_) => null);
       if (started?.turn.messages.firstOrNull != text) rethrow;
     }
     return id;
