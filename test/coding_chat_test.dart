@@ -25,7 +25,11 @@ class FakeCoding {
   final calls = <http.Request>[];
   List<String> repos = [];
   int submitStatus = 200;
+  bool unreadable = false;
   Completer<void>? hold;
+
+  /// The new job that a message to a finished session starts.
+  String? continued;
 
   List<http.Request> to(String method, String path) => [
         for (final call in calls)
@@ -80,10 +84,11 @@ class FakeCoding {
     final job = RegExp(r'^coding/jobs/([^/]+)(?:/(.+))?$').firstMatch(path);
     if (job != null) {
       final found = jobs[job[1]];
+      if (unreadable && job[2] == null) return json({}, 503);
       if (found == null) return json({}, 404);
       return json(job[2] == null
           ? found
-          : {'result': 'queued', 'task_id': job[1]});
+          : {'result': 'queued', 'task_id': continued ?? job[1]});
     }
     return json({});
   }
@@ -289,6 +294,20 @@ void main() {
     expect(server.to('GET', 'jobs/$id'), hasLength(reads));
   });
 
+  testWidgets('an accepted message stays when it cannot be read yet',
+      (t) async {
+    await launch(t);
+    server.unreadable = true;
+    await send(t, 'Hello');
+    expect(find.text('Hello'), findsOneWidget);
+    expect(find.text('Queued'), findsOneWidget);
+    server.unreadable = false;
+    await t.pump(const Duration(seconds: 4));
+    await settle(t);
+    expect(find.text('Working'), findsOneWidget);
+    expect(server.to('POST', 'tasks/submit'), hasLength(1));
+  });
+
   testWidgets('a refused message goes back into the composer', (t) async {
     await launch(t);
     server.submitStatus = 500;
@@ -377,6 +396,40 @@ void main() {
     await t.tap(find.byTooltip('Remove'));
     await settle(t);
     expect(server.to('DELETE', 'jobs/b/messages/q'), hasLength(1));
+  });
+
+  testWidgets('a message to a finished session opens its new turn', (t) async {
+    server.jobs['a'] = {
+      'task_id': 'a',
+      'status': 'review',
+      'chat_messages': ['First'],
+      'report': 'One done'
+    };
+    server.jobs['b'] = {
+      'task_id': 'b',
+      'title': 'Next turn',
+      'status': 'review',
+      'chat_history': [
+        {
+          'task_id': 'a',
+          'messages': ['First'],
+          'report': 'One done'
+        }
+      ],
+      'chat_messages': ['Second'],
+      'report': 'Two done'
+    };
+    server.continued = 'b';
+    await launch(t,
+        project: Project('root', '', subprojects: [Project('a', 'Fix taps')]));
+    await openSessions(t);
+    await tap(t, find.text('Fix taps'));
+    await send(t, 'Second');
+    await t.pumpAndSettle();
+    expect(tree().find('b').name, 'Next turn');
+    for (final text in ['First', 'One done', 'Second', 'Two done']) {
+      expect(find.text(text), findsOneWidget);
+    }
   });
 
   testWidgets('a question offers its options', (t) async {

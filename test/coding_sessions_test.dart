@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vibe_mobile/app.dart';
+import 'package:vibe_mobile/coding.dart';
 import 'package:vibe_mobile/domain.dart';
 import 'package:vibe_mobile/push.dart';
 import 'package:vibe_mobile/server.dart';
@@ -109,8 +110,8 @@ void main() {
         {'project': 'default', 'include_archived': '1'});
 
     calls.clear();
-    final opened = await worker.codingJob('default', 'job-2');
-    expect(opened!.archived, isTrue);
+    final opened = await worker.codingSession('job-2');
+    expect(opened!.job.archived, isTrue);
     expect(calls.single.url.path, '/api/coding/jobs/job-2');
     expect(calls.single.url.queryParameters, {'project': 'default'});
 

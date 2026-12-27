@@ -832,8 +832,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         show(PageTab.settings);
       });
 
-  /// Reads a session and follows it to its newest turn.
-  Future<void> openJob(String id) async {
+  /// Reads a session and follows it to its newest turn, from the job that has
+  /// the last message if that is known.
+  Future<void> openJob(String id, {String? from}) async {
     final worker = api;
     if (worker == null || id == root.id) return;
     final request = ++reading;
@@ -841,7 +842,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     CodingSession? session;
     Object? failure;
     try {
-      session = await worker.latestSession(id);
+      session = await worker.latestSession(from ?? id);
     } catch (error) {
       failure = error;
     }
@@ -851,7 +852,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     } else if (failure != null && !coding.containsKey(id) && active == id) {
       setState(() => error = failure);
     }
-    watch();
+    watch(from: session == null ? from : null);
   }
 
   void showSession(String opened, CodingSession session) {
@@ -883,15 +884,16 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     if (moved) inbox.read(active);
   }
 
-  /// Reads the open session again while its answer is on the way.
-  void watch() {
+  /// Reads the open session again while its answer is on the way, or when the
+  /// job that has the last message could not be read.
+  void watch({String? from}) {
     poll?.cancel();
     final session = coding[active];
-    if (session == null || !session.live || asleep) return;
+    if (session == null || !session.live && from == null || asleep) return;
     poll = Timer(const Duration(seconds: 4), () {
       // The server sends queued messages when it lists the sessions.
       if (session.queue.isNotEmpty) unawaited(loadJobs());
-      unawaited(openJob(active));
+      unawaited(openJob(active, from: from));
     });
   }
 
@@ -1156,6 +1158,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     if (active != root.id && current.name.isEmpty) {
       root = root.rename(active, sessionTitle(text));
     }
+    if (online && !coding.containsKey(active)) {
+      root = root.bind(active, binding);
+    }
     save();
     draft.clear();
     attached.clear();
@@ -1171,6 +1176,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   Future<void> deliver(
       Worker worker, String id, String text, List<Asset> files) async {
     final session = coding[id], ids = [for (final file in files) file.id];
+    // A read from before this message must not replace what is on screen.
+    poll?.cancel();
+    reading++;
     setState(() => sending = (
           session: id,
           message: ChatMessage(text, const [],
@@ -1184,8 +1192,14 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           ? await worker.startSession(id, text,
               repos: binding?.repos ?? const [], model: manual, files: ids)
           : await worker.reply(session, text, files: ids);
-      if (mounted && active == id) await openJob(id);
-      if (mounted && active == id && job != id) await openJob(job);
+      // The message stays on screen when the next read fails.
+      if (session == null) {
+        coding[id] = CodingSession(
+            job: CodingJob(id, sessionTitle(text)),
+            status: 'waiting',
+            turn: CodingTurn([text], ''));
+      }
+      if (mounted && active == id) await openJob(id, from: job);
     } catch (_) {
       if (mounted && active == id) {
         draft.text = [text, draft.text]
