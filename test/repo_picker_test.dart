@@ -218,7 +218,7 @@ void main() {
     RepoBinding? bound;
     final api = worker((r) async {
       if (r.url.path.endsWith('/github/repos')) return jsonResponse(listed);
-      return jsonResponse({'pipelines': [], 'pulls': []});
+      return jsonResponse([]);
     });
     await t.pumpWidget(MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -229,6 +229,7 @@ void main() {
                 project: 'root',
                 binding: const RepoBinding(VcsProvider.github, 'blastoinc/vibe',
                     others: ['blastoinc/core', 'blastoinc/bots']),
+                onOpen: (_) {},
                 onBind: (value) => bound = value))));
     await t.pumpAndSettle();
     await t.tap(find.text('blastoinc/vibe'));
@@ -254,10 +255,13 @@ void main() {
     expect(bound!.others, ['blastoinc/bots']);
   });
 
-  testWidgets('Bitbucket bindings keep manual repository entry', (t) async {
+  testWidgets('an old Bitbucket binding asks for a GitHub repository',
+      (t) async {
+    RepoBinding? bound;
+    final paths = <String>[];
     final api = worker((r) async {
-      if (r.url.path.endsWith('/github/repos')) return jsonResponse(listed);
-      return jsonResponse({'pipelines': [], 'pulls': []});
+      paths.add(r.url.path);
+      return jsonResponse(listed);
     });
     await t.pumpWidget(MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -268,18 +272,23 @@ void main() {
                 project: 'root',
                 binding:
                     const RepoBinding(VcsProvider.bitbucket, 'blastoinc/vibe'),
-                onBind: (_) {}))));
+                onOpen: (_) {},
+                onBind: (value) => bound = value))));
     await t.pumpAndSettle();
+    expect(find.textContaining('listed for GitHub repositories'),
+        findsOneWidget);
+    expect(paths, isEmpty);
     await t.tap(find.text('blastoinc/vibe'));
     await t.pumpAndSettle();
-    expect(
-        find.descendant(
-            of: find.byType(AlertDialog), matching: find.byType(TextFormField)),
-        findsNWidgets(2));
-    expect(
-        find.descendant(
-            of: find.byType(AlertDialog),
-            matching: find.byIcon(Icons.arrow_drop_down)),
-        findsNothing);
+    await t.tap(find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byIcon(Icons.arrow_drop_down)));
+    await t.pumpAndSettle();
+    await t.tap(find.text('blastoinc/core'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    expect(bound!.provider, VcsProvider.github);
+    expect(bound!.repo, 'blastoinc/core');
   });
 }

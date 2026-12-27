@@ -22,7 +22,7 @@ class SessionRepos extends StatefulWidget {
   final RepoBinding? binding;
   final ValueChanged<ProjectRepos> onAdded;
 
-  /// Opens the pipelines and pull requests of the main repository.
+  /// Opens the pull requests of the main repository.
   final VoidCallback onActivity;
 
   @override
@@ -261,7 +261,7 @@ class _SessionReposState extends State<SessionRepos> {
                       Navigator.pop(context);
                       widget.onActivity();
                     },
-                    child: Text(strings.sessionReposActivity)),
+                    child: Text(strings.pullRequests)),
               ])),
               const SizedBox(height: 8),
               Row(children: [

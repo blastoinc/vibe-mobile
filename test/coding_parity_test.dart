@@ -278,9 +278,9 @@ void main() {
     await worker.steerQueued('a', 'q');
     await worker.resumeWork();
     await worker.approve(session);
-    expect(await worker.mergePull(session), isTrue);
+    expect(await worker.mergePull('blastoinc/vibe', 7, 'abc'), isTrue);
     server.answers['coding/github/pulls/merge'] = ({'queued': true}, 200);
-    expect(await worker.mergePull(session), isFalse);
+    expect(await worker.mergePull('blastoinc/vibe', 7, 'abc'), isFalse);
     expect([
       for (final call in server.calls.take(7))
         '${call.method} ${call.url.path.substring(12)} ${call.body}'

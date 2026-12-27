@@ -171,6 +171,35 @@ class SessionPull {
   }
 }
 
+/// An open pull request of a repository.
+class PullRequest {
+  const PullRequest(this.number, this.title,
+      {this.branch = '', this.base = '', this.sha = '', this.draft = false});
+  final int number;
+  final String title, branch, base;
+
+  /// The commit that a merge takes.
+  final String sha;
+  final bool draft;
+
+  /// GitHub checks for conflicts and required checks when it merges.
+  bool get ready => !draft && sha.isNotEmpty;
+
+  static List<PullRequest> list(Object? data) {
+    if (data is! List) throw const FormatException('No pull request list');
+    return [
+      for (final item in _maps(data))
+        if (item['number'] case final int number
+            when number > 0 && (item['state'] ?? 'open') == 'open')
+          PullRequest(number, _text(item['title']),
+              branch: _text(_map(item['head'])['ref']),
+              base: _text(_map(item['base'])['ref']),
+              sha: _text(_map(item['head'])['sha']),
+              draft: item['draft'] == true)
+    ];
+  }
+}
+
 /// One coding job with the whole session around it.
 class CodingSession {
   const CodingSession(
@@ -429,14 +458,18 @@ extension CodingApi on Worker {
         ]
       });
 
+  Future<List<PullRequest>> openPulls(String repo) async =>
+      PullRequest.list((await request(
+              '${_path('github/pulls')}&repo=${Uri.encodeQueryComponent(repo)}'))[
+          'items']);
+
   /// The server checks the pull request again and squashes it. False means
   /// that GitHub did not confirm the merge.
-  Future<bool> mergePull(CodingSession session) async {
-    final pull = session.pull!;
+  Future<bool> mergePull(String repo, int number, String sha) async {
     final data = await request(_path('github/pulls/merge'), data: {
-      'repo': pull.repo,
-      'number': pull.number,
-      'sha': session.mergeHead,
+      'repo': repo,
+      'number': number,
+      'sha': sha,
       'strategy': 'squash'
     });
     return data['merged'] == true;

@@ -32,15 +32,6 @@ String formatWeekday(int weekday, String language) =>
     DateFormat.EEEE(_locale(language))
         .format(DateTime.utc(2026, 1, 4 + weekday.clamp(1, 7)));
 
-String formatPipelineDuration(String value, AppLocalizations strings) =>
-    value.replaceAllMapped(
-        RegExp(r'([0-9]+)([hms])\b'),
-        (match) => switch (match[2]) {
-              'h' => strings.hours(match[1]!),
-              'm' => strings.minutes(match[1]!),
-              _ => strings.seconds(match[1]!)
-            });
-
 String formatRelativeTime(DateTime value, AppLocalizations strings,
     {DateTime? now}) {
   final delta = value.difference(now ?? DateTime.now());

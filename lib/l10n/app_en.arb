@@ -223,45 +223,12 @@
   "defaultBranch": "Default branch",
   "enterBranch": "Enter a branch",
   "save": "Save",
-  "repoError": "Request failed. Check repository status before retrying.",
-  "mergePrompt": "Merge #{number}?",
-  "@mergePrompt": {
-    "placeholders": {
-      "number": {
-        "type": "int"
-      }
-    }
-  },
-  "confirmMerge": "Confirm merge",
-  "reviewTitle": "Review #{number}",
-  "@reviewTitle": {
-    "placeholders": {
-      "number": {
-        "type": "int"
-      }
-    }
-  },
-  "reviewComment": "Review comment",
-  "enterComment": "Enter a comment",
-  "submit": "Submit",
-  "rerun": "Re-run",
-  "comments": "Comments ({count})",
-  "@comments": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "review": "Review",
   "merge": "Merge",
   "connectRepo": "Connect repository",
   "pullRequests": "Pull requests",
-  "pipelines": "Pipelines / Actions",
   "refresh": "Refresh",
   "loadError": "Could not load repository data. Refresh to retry.",
   "noPulls": "No pull requests",
-  "noPipelines": "No pipelines",
   "language": "Language",
   "systemDefault": "System Default",
   "english": "English",
@@ -281,47 +248,12 @@
   "audio": "audio",
   "video": "video",
   "file": "file",
-  "checks": "Checks: {status}",
-  "@checks": {
-    "placeholders": {
-      "status": {
-        "type": "String"
-      }
-    }
-  },
-  "conflicts": "Conflicts",
-  "blocked": "Merge blocked",
-  "comment": "Comment",
   "approve": "Approve",
-  "requestChanges": "Request changes",
-  "buildTest": "Build and test",
-  "preview": "Preview",
   "navigation": "Improve project navigation",
   "search": "Add search",
-  "sampleComment": "Sam: Looks good.",
-  "yourReview": "You · {action} {body}",
-  "@yourReview": {
-    "placeholders": {
-      "action": {
-        "type": "String"
-      },
-      "body": {
-        "type": "String"
-      }
-    }
-  },
-  "passed": "passed",
-  "running": "running",
-  "queued": "queued",
-  "open": "open",
-  "draft": "draft",
-  "merged": "merged",
-  "closed": "closed",
-  "failed": "failed",
+  "draft": "Draft",
   "unknown": "unknown",
   "pending": "pending",
-  "cancelled": "cancelled",
-  "success": "success",
   "minutes": "{value}m",
   "@minutes": {
     "placeholders": {
@@ -550,7 +482,6 @@
     }
   },
   "sessionReposLoadFailed": "Could not load your GitHub repositories. Connect GitHub and try again, or type owner/repo above.",
-  "sessionReposActivity": "Pipelines and pull requests",
   "sessionModel": "This session keeps its model.",
   "modelByCore": "Blasto Core chooses the model when the session starts",
   "jobWaiting": "Queued",
@@ -569,6 +500,8 @@
   "pullConflict": "Has conflicts",
   "pullArchived": "Archived",
   "pullUnknown": "Status unknown",
+  "pullsGithubOnly": "Pull requests are listed for GitHub repositories. Choose one to see them.",
+  "pullsNoAccess": "No GitHub account in Blasto Core can read this repository. Connect one in Connections & Secrets, or choose another repository.",
   "openPull": "Open pull request",
   "messageQueued": "Queued",
   "messageNotSent": "Not sent",

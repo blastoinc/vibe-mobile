@@ -223,45 +223,12 @@
   "defaultBranch": "Rama predeterminada",
   "enterBranch": "Introduzca una rama",
   "save": "Guardar",
-  "repoError": "Falló la solicitud. Compruebe el estado del repositorio antes de volver a intentarlo.",
-  "mergePrompt": "¿Fusionar #{number}?",
-  "@mergePrompt": {
-    "placeholders": {
-      "number": {
-        "type": "int"
-      }
-    }
-  },
-  "confirmMerge": "Confirmar fusión",
-  "reviewTitle": "Revisar #{number}",
-  "@reviewTitle": {
-    "placeholders": {
-      "number": {
-        "type": "int"
-      }
-    }
-  },
-  "reviewComment": "Comentario de revisión",
-  "enterComment": "Escriba un comentario",
-  "submit": "Enviar",
-  "rerun": "Volver a ejecutar",
-  "comments": "Comentarios ({count})",
-  "@comments": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "review": "Revisar",
   "merge": "Fusionar",
   "connectRepo": "Conectar repositorio",
   "pullRequests": "Solicitudes de cambio",
-  "pipelines": "Flujos de CI / Acciones",
   "refresh": "Actualizar",
   "loadError": "No se pudieron cargar los datos del repositorio. Actualice para volver a intentarlo.",
   "noPulls": "Sin solicitudes de cambio",
-  "noPipelines": "Sin flujos de CI",
   "language": "Idioma",
   "systemDefault": "Predeterminado del sistema",
   "english": "English",
@@ -281,47 +248,12 @@
   "audio": "audio",
   "video": "vídeo",
   "file": "archivo",
-  "checks": "Comprobaciones: {status}",
-  "@checks": {
-    "placeholders": {
-      "status": {
-        "type": "String"
-      }
-    }
-  },
-  "conflicts": "Conflictos",
-  "blocked": "Fusión bloqueada",
-  "comment": "Comentar",
   "approve": "Aprobar",
-  "requestChanges": "Solicitar cambios",
-  "buildTest": "Compilar y probar",
-  "preview": "Vista previa",
   "navigation": "Mejorar la navegación del proyecto",
   "search": "Añadir búsqueda",
-  "sampleComment": "Sam: Me parece bien.",
-  "yourReview": "Usted · {action} {body}",
-  "@yourReview": {
-    "placeholders": {
-      "action": {
-        "type": "String"
-      },
-      "body": {
-        "type": "String"
-      }
-    }
-  },
-  "passed": "correcto",
-  "running": "en curso",
-  "queued": "en cola",
-  "open": "abierta",
-  "draft": "borrador",
-  "merged": "fusionada",
-  "closed": "cerrada",
-  "failed": "fallido",
+  "draft": "Borrador",
   "unknown": "desconocido",
   "pending": "pendiente",
-  "cancelled": "cancelado",
-  "success": "éxito",
   "minutes": "{value} min",
   "@minutes": {
     "placeholders": {
@@ -550,7 +482,6 @@
     }
   },
   "sessionReposLoadFailed": "No se pudieron cargar sus repositorios de GitHub. Conecte GitHub e inténtelo de nuevo, o escriba propietario/repositorio arriba.",
-  "sessionReposActivity": "Flujos de CI y solicitudes de cambio",
   "sessionModel": "Esta sesión conserva su modelo.",
   "modelByCore": "Blasto Core elige el modelo cuando empieza la sesión",
   "jobWaiting": "En cola",
@@ -569,6 +500,8 @@
   "pullConflict": "Con conflictos",
   "pullArchived": "Archivada",
   "pullUnknown": "Estado desconocido",
+  "pullsGithubOnly": "Las solicitudes de cambio se muestran para repositorios de GitHub. Elija uno para verlas.",
+  "pullsNoAccess": "Ninguna cuenta de GitHub en Blasto Core puede leer este repositorio. Conecte una en Conexiones y secretos o elija otro repositorio.",
   "openPull": "Abrir la solicitud de cambio",
   "messageQueued": "En cola",
   "messageNotSent": "No enviado",
