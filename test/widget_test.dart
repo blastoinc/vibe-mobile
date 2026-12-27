@@ -203,7 +203,8 @@ void main() {
     await t.enterText(find.byType(TextFormField).first, 'blastoinc/bots');
     await t.enterText(find.byType(TextFormField).last, 'develop');
     await tap(t, find.text('Save'));
-    expect(find.textContaining('develop ·'), findsOneWidget);
+    expect(find.text('blastoinc/bots'), findsOneWidget);
+    expect(find.text('develop'), findsOneWidget);
     final tree = Project.read(jsonDecode(box.prefs.getString('tree:demo')!));
     expect(tree.binding, isNull);
     expect(tree.subprojects.single.binding!.repo, 'blastoinc/bots');
