@@ -109,9 +109,10 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  // An open session that runs shows a spinner, so it never settles.
+  // An open session that runs shows a spinner, so it never settles. The drawer
+  // needs more than 400 ms to close when animations are off.
   Future<void> settle(WidgetTester t) async {
-    for (var i = 0; i < 8; i++) {
+    for (var i = 0; i < 12; i++) {
       await t.pump(const Duration(milliseconds: 50));
     }
   }
