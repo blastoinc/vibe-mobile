@@ -81,6 +81,10 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
 
   /// The ID of the account that the workspace on screen belongs to.
   String owner = '';
+
+  /// Accounts that signed out or were refused. Their copies stay deleted, also
+  /// when their workspace closes after that.
+  final forgotten = <String>{};
   Worker? heldSession;
   String heldOwner = '', accountEmail = '';
   Future<void> accountWrites = Future.value();
@@ -239,6 +243,7 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
       unawaited(servers.prefs.remove('coding-listed:${old.origin}|$id'));
       widget.copies.forget(id);
     }
+    forgotten.remove(id);
     final previous = heldSession;
     setState(() {
       if (old != seat) seat = null;
@@ -298,6 +303,7 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
   void signedOut() {
     worker?.onLogout?.call();
     widget.copies.forget(owner);
+    forgotten.add(owner);
     owner = '';
     navigator.currentState?.popUntil((route) => route.isFirst);
     setState(() => worker = widget.factory(worker!.origin));
@@ -547,8 +553,7 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
             checking: checking,
             account: account,
             keep: (sessions) {
-              // A late answer cannot bring back what sign-out removed.
-              if (owner == account) {
+              if (!forgotten.contains(account)) {
                 widget.copies.write(account, origin, sessions);
               }
             },
@@ -782,7 +787,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     await loadJobs(start.then((all) async =>
         all?.state ?? await worker.codingState(Worker.codingProject)));
     final latest = (await start)?.session;
-    // The session with the latest activity then opens at once.
+    // Keep the session with the latest activity, so that it shows without
+    // another request when someone taps it.
     if (mounted && id == null && latest != null && latest.next == null) {
       showSession(latest.id, latest);
     }
@@ -949,6 +955,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   void save() => inbox.prefs.setString(storage, jsonEncode(root));
   @override
   void dispose() {
+    saveKept();
     WidgetsBinding.instance.removeObserver(this);
     inbox.onEntitlementRevision = null;
     switcher.dispose();
@@ -1320,7 +1327,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     }
   }
 
-  /// Writes the copies when the app leaves the screen, not while people read.
+  /// Writes the copies when the app leaves the screen or this workspace closes,
+  /// not while people read.
   void saveKept() {
     if (widget.account.isEmpty) return;
     final text = jsonEncode([
