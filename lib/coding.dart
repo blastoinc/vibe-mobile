@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'attachments.dart';
 import 'domain.dart';
 import 'server.dart';
@@ -18,6 +20,10 @@ List<String> _texts(Object? value) => value is List
           if (_text(item).isNotEmpty) _text(item)
       ]
     : const [];
+
+/// The events that carry text of the assistant, as on the web.
+final _spoken = RegExp(
+    r'^(?:assistant|message|text|reply|response)|_(?:message|text|reply)$');
 
 bool _set(Object? value) => value != null && value != false && value != '';
 
@@ -234,6 +240,8 @@ class CodingSession {
       this.version,
       this.approved = false,
       this.steering = false,
+      this.partial = '',
+      this.said = '',
       this.model = '',
       this.family = '',
       this.speed = ''});
@@ -261,6 +269,9 @@ class CodingSession {
   /// A message interrupted the turn and starts next.
   final bool steering;
 
+  /// The text that is being written, and the last one that was finished.
+  final String partial, said;
+
   String get id => job.id;
 
   /// The pull request that this session opens and merges.
@@ -271,6 +282,17 @@ class CodingSession {
       ['running', 'waiting'].contains(status) ||
       !['paused', 'stopped', 'blocked', 'needs_human'].contains(status) &&
           queue.any((item) => !item.failed);
+
+  /// What to show of the answer before the turn ends, after [last]. A finished
+  /// text stays until the next one starts.
+  String? writing(String? last) {
+    if (status != 'running') return null;
+    if (partial.isNotEmpty) return partial;
+    if (last == null || said.isEmpty) return last;
+    // Blasto Core shortens long texts once they are finished.
+    final start = said.substring(0, math.min(said.length, 100));
+    return last.length >= said.length && last.startsWith(start) ? last : said;
+  }
 
   /// The newest turns in the shape that [CodingSession.read] takes, or null if
   /// not even the last one fits. What people can do with the session is left
@@ -373,6 +395,11 @@ class CodingSession {
         steering: status == 'waiting' &&
             last?['status'] == 'interrupted' &&
             last?['task_id'] == j['task_id'],
+        partial: _text(j['partial']),
+        said: _maps(j['events'])
+            .where((event) => _spoken.hasMatch(_text(event['type'])))
+            .map((event) => _text(event['summary']))
+            .lastWhere((text) => text.isNotEmpty, orElse: () => ''),
         model: [
           ran.isEmpty ? first([j['provider'], resolved['provider']]) : ran,
           ran.isEmpty
