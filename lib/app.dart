@@ -1054,8 +1054,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   void dispose() {
     saveKept();
     WidgetsBinding.instance.removeObserver(this);
-    inbox.onEntitlementRevision = null;
     // After a switch, the workspace of the next account listens already.
+    if (inbox.onEntitlementRevision == switcher.revisionChanged) {
+      inbox.onEntitlementRevision = null;
+    }
     if (inbox.onArrival == arrived) inbox.onArrival = null;
     switcher.dispose();
     if (begun) car.dispose();
