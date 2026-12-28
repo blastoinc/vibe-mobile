@@ -5,6 +5,9 @@ import 'server.dart';
 /// The server checks this limit again.
 const maxSessionRepos = 10;
 
+/// How much of the sessions that were opened last stays on this device.
+const keptSessions = 5, keptMessages = 20, keptCharacters = 40000;
+
 String _text(Object? value) => value is String ? value.trim() : '';
 Json _map(Object? value) => value is Json ? value : const {};
 List<Json> _maps(Object? value) =>
@@ -27,6 +30,16 @@ class ProjectRepos {
 
   bool has(String name) =>
       names.any((item) => item.toLowerCase() == name.toLowerCase());
+
+  static ProjectRepos read(Json data) {
+    for (final project in _maps(data['projects'])) {
+      if (project['id'] == Worker.codingProject) {
+        return ProjectRepos(
+            _texts(project['repos']), _text(project['primary_repo']));
+      }
+    }
+    return const ProjectRepos();
+  }
 
   /// The saved choice without repositories that left the project.
   RepoBinding? choose(RepoBinding? saved) {
@@ -74,6 +87,10 @@ class CodingTurn {
 
   /// How an earlier turn ended: finished, interrupted or stopped.
   final String status;
+
+  int get count => messages.length + (reply.isEmpty ? 0 : 1);
+  int get size => messages.fold(reply.length + error.length,
+      (sum, message) => sum + message.text.length);
 }
 
 class QueuedMessage {
@@ -255,6 +272,50 @@ class CodingSession {
       !['paused', 'stopped', 'blocked', 'needs_human'].contains(status) &&
           queue.any((item) => !item.failed);
 
+  /// The newest turns in the shape that [CodingSession.read] takes, or null if
+  /// not even the last one fits. What people can do with the session is left
+  /// out, because only the server knows that.
+  Json? get copy {
+    final turns = <CodingTurn>[];
+    var count = 0, size = 0;
+    for (final item in [turn, ...history.reversed]) {
+      count += item.count;
+      size += item.size;
+      if (size > keptCharacters || turns.isNotEmpty && count > keptMessages) {
+        break;
+      }
+      turns.insert(0, item);
+    }
+    if (count == 0 || turns.isEmpty) return null;
+    List<String> texts(CodingTurn turn) =>
+        [for (final message in turn.messages) message.text];
+    List<List<Json>> files(CodingTurn turn) => [
+          for (final message in turn.messages)
+            [
+              for (final file in message.files) {'id': file.id, 'name': file.name}
+            ]
+        ];
+    return {
+      'task_id': id,
+      'title': job.title,
+      'provider': model,
+      'resolved': {'family': family, 'speed': speed},
+      'chat_history': [
+        for (final turn in turns.take(turns.length - 1))
+          {
+            'messages': texts(turn),
+            'attachments': files(turn),
+            'report': turn.reply,
+            'error': turn.error,
+            'status': turn.status
+          }
+      ],
+      'chat_messages': texts(turns.last),
+      'chat_attachments': files(turns.last),
+      'report': turns.last.reply,
+    };
+  }
+
   factory CodingSession.read(Json j) {
     final resolved = _map(j['resolved']), question = _map(j['human_question']);
     final ran = _text(j['result_provider']);
@@ -323,6 +384,19 @@ class CodingSession {
   }
 }
 
+/// What the app needs to start, in one answer. A part that the server could
+/// not read is null.
+typedef CodingStart = ({
+  ProjectRepos repos,
+  CodingState? state,
+  CodingSession? session
+});
+
+CodingSession? _session(Json data) {
+  final job = CodingSession.read(data['job'] is Json ? data['job'] : data);
+  return job.id.isEmpty ? null : job;
+}
+
 /// Coding sessions of the signed-in account, on the same routes as the web.
 extension CodingApi on Worker {
   String _path(String path) =>
@@ -330,16 +404,27 @@ extension CodingApi on Worker {
   String _job(String id, [String section = '']) =>
       _path('jobs/${Uri.encodeComponent(id)}$section');
 
-  Future<ProjectRepos> projectRepos() async {
-    final data = await request(_path('projects'), allowMissing: true);
-    for (final project in _maps(data['projects'])) {
-      if (project['id'] == Worker.codingProject) {
-        return ProjectRepos(
-            _texts(project['repos']), _text(project['primary_repo']));
-      }
+  /// The projects, the list and one session: [id], or the one with the latest
+  /// activity. Null when the server cannot answer them together.
+  Future<CodingStart?> codingStart(String? id) async {
+    final job = id == null ? '' : '&job=${Uri.encodeQueryComponent(id)}';
+    try {
+      final data = await request(
+          '${_path('bootstrap')}&include_archived=1$job',
+          allowMissing: true);
+      if (data['projects'] is! Json) return null;
+      return (
+        repos: ProjectRepos.read(data['projects']),
+        state: CodingState.read(_map(data['state'])),
+        session: _session(_map(data['job']))
+      );
+    } catch (_) {
+      return null;
     }
-    return const ProjectRepos();
   }
+
+  Future<ProjectRepos> projectRepos() async => ProjectRepos.read(
+      await request(_path('projects'), allowMissing: true));
 
   /// Adds one repository to the project as the server has it now.
   Future<ProjectRepos> addProjectRepo(String name) async {
@@ -364,15 +449,15 @@ extension CodingApi on Worker {
           allowMissing: true);
       if (data['job'] is! Json) rethrow;
     }
-    final job = CodingSession.read(data['job'] is Json ? data['job'] : data);
-    return job.id.isEmpty ? null : job;
+    return _session(data);
   }
 
   /// Each finished turn continues in a new job. The newest has the whole
-  /// session.
-  Future<CodingSession?> latestSession(String id) async {
+  /// session. [first] is the answer for [id] if it was already asked for.
+  Future<CodingSession?> latestSession(String id,
+      {Future<CodingSession?>? first}) async {
     final seen = {id};
-    var job = await codingSession(id), next = job?.next;
+    var job = await (first ?? codingSession(id)), next = job?.next;
     while (next != null && seen.add(next)) {
       final newer = await codingSession(next);
       if (newer == null || newer.job.archived) break;
