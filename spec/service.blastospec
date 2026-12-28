@@ -388,6 +388,7 @@
       "interface": "vibe.vcs.v1",
       "api_version": "v1",
       "required_capabilities": ["vcs_github", "vcs_bitbucket", "vcs_origin", "pipelines", "pulls", "merge_guardrails"],
+      "required_endpoints": [],
       "optional_endpoints": [
         { "method": "GET", "path": "/api/vcs/{provider}/repos/{owner}/{repo}/pipelines",
           "notes": "Planned: Vibe does not serve this route, and the app does not call it." },
