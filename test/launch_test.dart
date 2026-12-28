@@ -203,6 +203,16 @@ void main() {
           'chat_messages': ['x' * (keptCharacters + 1)],
         }).copy,
         isNull);
+    List<String> asks(int count) => [for (var i = 0; i < count; i++) 'Ask $i'];
+    for (final (count, kept) in [
+      (keptMessages, isNotNull),
+      (keptMessages + 1, isNull)
+    ]) {
+      expect(
+          CodingSession.read({'task_id': 'd', 'chat_messages': asks(count)})
+              .copy,
+          kept);
+    }
     expect(CodingSession.read({'task_id': 'c'}).copy, isNull);
   });
 

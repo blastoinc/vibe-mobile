@@ -309,9 +309,7 @@ class CodingSession {
     for (final item in [turn, ...history.reversed]) {
       count += item.count;
       size += item.size;
-      if (size > keptCharacters || turns.isNotEmpty && count > keptMessages) {
-        break;
-      }
+      if (size > keptCharacters || count > keptMessages) break;
       turns.insert(0, item);
     }
     if (count == 0 || turns.isEmpty) return null;
