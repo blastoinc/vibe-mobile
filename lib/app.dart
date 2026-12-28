@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import 'access.dart';
 import 'app_switcher.dart';
+import 'attachments.dart';
 import 'blasto_accounts.dart';
 import 'blasto_login.dart';
 import 'car_voice.dart';
@@ -14,6 +15,7 @@ import 'chat.dart';
 import 'coding.dart';
 import 'coding_view.dart';
 import 'core_sso.dart';
+import 'core/i18n/date_time_format.dart';
 import 'core/i18n/locale_controller.dart';
 import 'core/theme/theme_controller.dart';
 import 'domain.dart';
@@ -39,11 +41,13 @@ class VibeApp extends StatefulWidget {
   const VibeApp(this.inbox, this.pick,
       {super.key,
       this.factory = Worker.new,
-      this.browse = openBrowser});
+      this.browse = openBrowser,
+      this.save = saveFile});
   final Inbox inbox;
   final Future<Asset?> Function() pick;
   final Worker Function(String) factory;
   final Future<bool> Function(Uri) browse;
+  final Future<void> Function(String name, List<int> bytes) save;
   @override
   State<VibeApp> createState() => _VibeAppState();
 }
@@ -490,6 +494,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       poll?.cancel();
     } else {
       unawaited(switcher.refresh(resumed: true));
+      unawaited(loadJobs());
       if (coding.containsKey(active)) unawaited(openJob(active));
     }
   }
@@ -509,6 +514,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   String get storage => 'tree:${inbox.scope}';
   String get goneKey => 'coding-deleted:${inbox.scope}';
   String get legacyKey => 'coding-lifecycle-legacy:${inbox.scope}';
+  String get knownKey => 'coding-listed:${inbox.scope}';
   late final Set<String> deletedJobs;
   late bool legacyLifecycle;
   late Project root;
@@ -534,6 +540,19 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
 
   /// Sessions as the server has them, by job ID.
   final coding = <String, CodingSession>{};
+
+  /// The last list of sessions from the server, also by job ID.
+  CodingState? listed;
+  var jobs = <String, CodingJob>{};
+
+  /// Sessions that the server had, so that one it no longer has goes here too.
+  late Set<String> known;
+
+  /// Counts the lists asked for, so that an old answer cannot undo a change.
+  int lists = 0;
+  bool listing = false;
+  Timer? refreshing;
+  AttachmentPolicy? policy;
   ProjectRepos projectRepos = const ProjectRepos();
 
   /// The message on its way to the server, and messages it did not accept.
@@ -557,6 +576,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         saved == null ? Project('root', '') : Project.read(jsonDecode(saved));
     deletedJobs = {...?inbox.prefs.getStringList(goneKey)};
     legacyLifecycle = inbox.prefs.getBool(legacyKey) ?? false;
+    known = {...?inbox.prefs.getStringList(knownKey)};
     car = CarVoiceController(inbox.prefs, () => current,
         worker: api,
         scope: inbox.scope,
@@ -570,6 +590,12 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     route();
     unawaited(loadJobs());
     unawaited(loadRepos().catchError((_) {}));
+    if (api == null) return;
+    refreshing = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (!asleep && !listing && !busy && !switcher.suspended) {
+        unawaited(loadJobs());
+      }
+    });
   }
 
   Future<void> loadRepos() async {
@@ -577,31 +603,122 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     if (mounted && repos != null) setState(() => projectRepos = repos);
   }
 
+  /// Brings the sessions here in line with the server, which may have new,
+  /// renamed, archived or deleted ones from another device.
   Future<void> loadJobs() async {
     final worker = api;
     if (worker == null) return;
-    final jobs = await worker.codingJobs(Worker.codingProject,
-        includeArchived: showArchived);
-    if (!mounted || api != worker) return;
+    final request = ++lists;
+    listing = true;
+    final state = await worker.codingState(Worker.codingProject);
+    if (!mounted || api != worker || request != lists) return;
+    listing = false;
+    // The last list stays while no other can be read.
+    if (state == null) return;
+    final before = jobs;
+    listed = state;
+    jobs = {
+      for (final job in state.jobs)
+        if (!deletedJobs.contains(job.id)) job.id: job
+    };
     var next = root;
-    var changed = false;
-    for (final job in jobs) {
-      if (deletedJobs.contains(job.id)) continue;
+    for (final job in jobs.values) {
+      if (job.trashed) continue;
       if (!next.all.any((p) => p.id == job.id)) {
         next = next.add(next.id,
             child: Project(job.id, job.title,
                 archivedAt: legacyLifecycle ? null : job.archivedAt));
-        changed = true;
-      } else if (!legacyLifecycle &&
-          next.find(job.id).archivedAt != job.archivedAt) {
+        continue;
+      }
+      final here = next.find(job.id);
+      if (job.title != job.id && job.title != here.name) {
+        next = next.rename(job.id, job.title);
+      }
+      if (!legacyLifecycle && here.archivedAt != job.archivedAt) {
         next = next.archive(job.id, job.archivedAt);
-        changed = true;
       }
     }
-    if (!changed) return;
-    root = next;
+    if (!identical(next, root)) {
+      root = next;
+      save();
+    }
+    if (!state.saved && !legacyLifecycle) forgetGone();
+    final now = jobs[active], shown = coding[active], old = before[active];
+    setState(() {});
+    if (now?.trashed ?? false) return leaveDeleted();
+    if (gone(active)) return openJob(active);
+    if (!legacyLifecycle && old?.archived == false && now?.archived == true) {
+      return leaveArchived();
+    }
+    if (now == null || shown == null) return;
+    // A queued message may have become the next turn, in a job of its own.
+    if ((old == null
+            ? now.status != shown.status
+            : now.status != old.status || now.active != old.active) ||
+        before.isNotEmpty && jobs.keys.any((id) => !before.containsKey(id))) {
+      unawaited(openJob(active));
+    }
+  }
+
+  /// Drops sessions that were deleted on another device. The open one may have
+  /// moved on to its next job, so [openJob] asks for it first.
+  void forgetGone() {
+    final gone = known.difference(jobs.keys.toSet());
+    for (final id in gone) {
+      if (id != active && root.all.any((p) => p.id == id)) drop(id);
+    }
+    final next = {...jobs.keys, if (gone.contains(active)) active};
+    if (setEquals(next, known)) return;
+    known = next;
+    inbox.prefs.setStringList(knownKey, known.toList());
+  }
+
+  /// The server listed this session before and does not any more.
+  bool gone(String id) =>
+      listed?.saved == false &&
+      !legacyLifecycle &&
+      known.contains(id) &&
+      !jobs.containsKey(id);
+
+  /// Leaves the open session after another device deleted it.
+  void leaveDeleted() {
+    if (sending != null) return;
+    final id = active, page = tab;
+    moveDraft();
+    drop(id);
+    setState(() => tab = page);
+  }
+
+  /// Leaves the open session after another device archived it.
+  void leaveArchived() {
+    final page = tab;
+    if (!moveDraft()) leaveGone();
+    setState(() => tab = page);
+  }
+
+  /// Moves what was typed here to a new session, if there is anything.
+  bool moveDraft() {
+    final text = draft.text, files = [...attached];
+    if (text.trim().isEmpty && files.isEmpty) return false;
+    startSession();
+    draft.text = text;
+    attached.addAll(files);
+    for (final file in files) {
+      root = root.remove(file.id).add(active, asset: file);
+    }
     save();
-    if (mounted) setState(() {});
+    return true;
+  }
+
+  /// Forgets a session with everything kept for it here.
+  void drop(String id) {
+    final ids = root.find(id).ids.toSet();
+    root = root.remove(id);
+    save();
+    history.removeWhere((k, _) => ids.contains(k));
+    coding.removeWhere((k, _) => ids.contains(k));
+    if (ids.contains(active)) leaveGone();
+    inbox.prune(ids);
   }
 
   void route() {
@@ -637,6 +754,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     inbox.removeListener(refresh);
     stop();
     poll?.cancel();
+    refreshing?.cancel();
     draft.dispose();
     super.dispose();
   }
@@ -704,6 +822,20 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     select(next);
   }
 
+  Future<bool> confirm(String question, String action) async =>
+      await showDialog<bool>(
+          context: context,
+          builder: (c) => AlertDialog(content: Text(question), actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(c),
+                    child: Text(strings.cancel)),
+                FilledButton(
+                    onPressed: () => Navigator.pop(c, true),
+                    child: Text(action))
+              ])) ==
+          true &&
+      mounted;
+
   Future<void> remove(Project p) async {
     if (await showDialog<bool>(
                 context: context,
@@ -740,14 +872,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       }
     }
     if (!mounted) return;
-    final ids = p.ids.toSet();
-    root = root.remove(p.id);
-    save();
-    history.removeWhere((k, _) => ids.contains(k));
-    coding.removeWhere((k, _) => ids.contains(k));
-    if (ids.contains(active)) leaveGone();
-    inbox.prune(ids);
-    if (mounted) setState(() {});
+    if (root.all.any((item) => item.id == p.id)) drop(p.id);
+    setState(() {});
+    unawaited(loadJobs());
   }
 
   Future<void> setArchived(String id, bool archived) async {
@@ -776,8 +903,46 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       save();
       if (archived && active == id) leaveGone();
       if (!archived && showArchived) showArchived = false;
+      unawaited(loadJobs());
     });
   }
+
+  /// Pauses, resumes or stops the turn of a session.
+  Future<void> control(String id, SessionAction action) async {
+    if (statusOf(id) == 'running' &&
+        !await confirm(strings.confirmInterrupt(projectName(root.find(id))),
+            actionLabel(strings, action))) {
+      return;
+    }
+    await change(id, (worker) => worker.controlSession(id, action));
+  }
+
+  /// Changes a session on the server and shows what came of it.
+  Future<void> change(String id, Future<void> Function(Worker) task) =>
+      run(() async {
+        await task(api!);
+        unawaited(loadJobs());
+        if (id == active) await openJob(id);
+      });
+
+  Future<void> merge(CodingSession session) async {
+    final pull = session.pull!, sha = session.mergeHead;
+    if (!await confirm(
+        strings.confirmMergePull(pull.repo, '${pull.number}',
+            sha.substring(0, math.min(8, sha.length))),
+        strings.merge)) {
+      return;
+    }
+    var merged = false;
+    await change(session.id,
+        (worker) async => merged = await worker.mergePull(session));
+    if (mounted && error == null && !merged) {
+      setState(() => error = ExplainedError(strings.pullUnconfirmed));
+    }
+  }
+
+  Future<void> download(SentFile file) => run(() async =>
+      widget.app.save(file.name, await api!.attachment(file.id)));
 
   void markLegacyLifecycle() {
     if (legacyLifecycle) return;
@@ -788,7 +953,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   void leaveGone() {
     showArchived = false;
     final next =
-        root.all.where((p) => !p.archived && p.id != active).lastOrNull;
+        ordered.where((p) => !p.archived && p.id != active).firstOrNull;
     if (next != null) {
       select(next);
       unawaited(openJob(next.id));
@@ -804,6 +969,37 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     if (!showArchived && current.archived) leaveGone();
   }
 
+  String statusOf(String id) =>
+      (id == active ? coding[id]?.status : null) ??
+      jobs[id]?.status ??
+      coding[id]?.status ??
+      '';
+
+  /// The latest activity first, as on the web. Sessions that the server does
+  /// not list yet come before that, and the project itself comes last.
+  List<Project> get ordered {
+    int rank(Project p) => p.id == root.id
+        ? 2
+        : api != null &&
+                !jobs.containsKey(p.id) &&
+                (p.name.isEmpty ||
+                    unconfirmed.containsKey(p.id) ||
+                    coding.containsKey(p.id))
+            ? 0
+            : 1;
+    int latest(Project p) => jobs[p.id]?.active?.millisecondsSinceEpoch ?? 0;
+    final list = [
+      for (final p in [...root.all].reversed)
+        if (!(jobs[p.id]?.trashed ?? false)) p
+    ];
+    // Equal or missing dates keep the newest first, so the sort is stable.
+    mergeSort(list, compare: (a, b) {
+      final order = rank(a).compareTo(rank(b));
+      return order != 0 ? order : latest(b).compareTo(latest(a));
+    });
+    return list;
+  }
+
   Widget sessions() => SessionList(
       switcher: switcher,
       active: tab == PageTab.workspace ? active : null,
@@ -811,13 +1007,14 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       settings: tab == PageTab.settings,
       archived: showArchived,
       items: [
-        for (final p in [...root.all].reversed)
+        for (final p in ordered)
           (
             id: p.id,
             title: projectName(p),
             unread: inbox.unread(project: p.id) > 0,
             removable: p.id != root.id,
-            archived: p.archived
+            archived: p.archived,
+            status: statusOf(p.id)
           )
       ],
       onNew: startSession,
@@ -830,6 +1027,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       onArchive: (id) => setArchived(id, true),
       onRestore: (id) => setArchived(id, false),
       onArchived: toggleArchived,
+      onAction: control,
       onSettings: () {
         frame.currentState?.closeDrawer();
         show(PageTab.settings);
@@ -852,10 +1050,13 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     if (!mounted || api != worker || request != reading) return;
     if (session != null) {
       showSession(id, session);
+    } else if (failure == null && from == null && active == id && gone(id)) {
+      leaveDeleted();
+      return;
     } else if (failure != null && !coding.containsKey(id) && active == id) {
       setState(() => error = failure);
     }
-    watch(from: session == null ? from : null);
+    watch(from: session == null ? from : null, failed: session == null);
   }
 
   void showSession(String opened, CodingSession session) {
@@ -887,15 +1088,23 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     if (moved) inbox.read(active);
   }
 
-  /// Reads the open session again while its answer is on the way, or when the
-  /// job that has the last message could not be read.
-  void watch({String? from}) {
+  /// Reads the open session again while its answer is on the way, when the job
+  /// that has the last message could not be read, or while a pull request can
+  /// still change.
+  void watch({String? from, bool failed = false}) {
     poll?.cancel();
     final session = coding[active];
-    if (session == null || !session.live && from == null || asleep) return;
-    poll = Timer(const Duration(seconds: 4), () {
+    if (session == null || asleep) return;
+    final soon = session.live || from != null;
+    // A merge or a conflict on GitHub shows too, only not as fast.
+    if (!soon && !session.pulls.any((pull) => pull.changes)) return;
+    // Nothing starts while the work is paused. The list tells when that ends.
+    if (session.status == 'waiting' && from == null && listed?.paused == true) {
+      return;
+    }
+    poll = Timer(Duration(seconds: !soon ? 10 : (failed ? 4 : 2)), () {
       // The server sends queued messages when it lists the sessions.
-      if (session.queue.isNotEmpty) unawaited(loadJobs());
+      if (session.queue.isNotEmpty && !listing) unawaited(loadJobs());
       unawaited(openJob(active, from: from));
     });
   }
@@ -917,12 +1126,26 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     final id = active;
     final picked = await widget.app.pick();
     if (picked == null || !mounted) return null;
+    await checkFile(picked);
+    if (!mounted) return null;
     final file = await api?.uploadAttachment(picked) ?? picked;
     if (!mounted) return null;
     root = root.add(id, asset: file);
     save();
     if (id == active) attached.add(file);
     return file;
+  }
+
+  /// Tells before the upload what the server would refuse.
+  Future<void> checkFile(Asset picked) async {
+    try {
+      policy ??= await api?.attachmentPolicy();
+    } catch (_) {
+      // The server checks every file again.
+    }
+    if (!mounted) return;
+    final problem = policy?.problem(strings, [...attached, picked]);
+    if (problem != null) throw ExplainedError(problem);
   }
 
   /// The server never shows a file that no message names.
@@ -982,6 +1205,17 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     ]);
   }
 
+  /// Blasto Core as the server names it, or else the one that signed this
+  /// account in, or the one that belongs to the address of Vibe.
+  Uri get coreHome {
+    final app = switcher.apps.where((app) => app.id == 'core').firstOrNull;
+    final dev = Uri.parse(api!.origin).host.endsWith('.dev.blasto.dev');
+    final issuer = api!.core?.provider.issuer;
+    return app?.web.replace(path: '/') ??
+        (issuer == null ? null : Uri.parse(issuer).replace(path: '/')) ??
+        Uri.https(dev ? 'core.dev.blasto.dev' : 'core.blasto.dev', '/');
+  }
+
   Widget settings() {
     const inset = EdgeInsets.symmetric(horizontal: 12);
     return ChatColumn(
@@ -1027,6 +1261,17 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
               api == null ? strings.offline : Uri.parse(api!.origin).authority),
           trailing: const Icon(Icons.chevron_right),
           onTap: busy ? null : widget.switchServer),
+      if (api != null)
+        for (final (title, page) in [
+          (strings.coreMachines, coreHome.replace(fragment: 'machines')),
+          (strings.coreKeys, coreHome)
+        ])
+          ListTile(
+              contentPadding: inset,
+              title: Text(title),
+              subtitle: Text(strings.opensInCore),
+              trailing: const Icon(Icons.open_in_new, size: 20),
+              onTap: () => widget.app.browse(page)),
       ExpansionTile(
           tilePadding: inset,
           shape: const Border(),
@@ -1150,8 +1395,12 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   Future<void> send() async {
     if (current.archived) return;
     final text = draft.text.trim();
-    if (text.isEmpty) return;
     final files = [...attached];
+    if (text.isEmpty && files.isEmpty) return;
+    // The server also names a message without words after its files.
+    final shown = CodingMessage(
+        text.isEmpty ? files.map((file) => file.name).join(', ') : text,
+        [for (final file in files) SentFile(file.id, file.name)]);
     // The first message of the project itself opens a session.
     if (online && active == root.id) {
       final session = Project(newId(), '', binding: binding);
@@ -1159,7 +1408,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       active = session.id;
     }
     final fresh = active != root.id && current.name.isEmpty;
-    if (fresh) root = root.rename(active, sessionTitle(text));
+    if (fresh) root = root.rename(active, sessionTitle(shown.text));
     if (online && !coding.containsKey(active)) {
       root = root.bind(active, binding);
     }
@@ -1167,16 +1416,18 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     draft.clear();
     attached.clear();
     if (!online) {
-      setState(() =>
-          messages.insert(0, ChatMessage(text, metadata, mine: true)));
+      setState(() => messages.insert(
+          0,
+          ChatMessage(shown.text, metadata,
+              mine: true, files: shown.files)));
       return;
     }
-    await deliver(api!, active, text, files, fresh: fresh);
+    await deliver(api!, active, text, files, shown, fresh: fresh);
   }
 
   /// A message that the server did not accept goes back into the composer.
-  Future<void> deliver(
-      Worker worker, String id, String text, List<Asset> files,
+  Future<void> deliver(Worker worker, String id, String text,
+      List<Asset> files, CodingMessage shown,
       {required bool fresh}) async {
     var session = coding[id];
     final ids = [for (final file in files) file.id];
@@ -1185,8 +1436,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     reading++;
     setState(() => sending = (
           session: id,
-          message: ChatMessage(text, const [],
+          message: ChatMessage(shown.text, const [],
               mine: true,
+              files: shown.files,
               caption: fresh && manual != null
                   ? label(selection)
                   : null)
@@ -1206,10 +1458,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       // The message stays on screen when the next read fails.
       if (session == null) {
         coding[id] = CodingSession(
-            job: CodingJob(id, sessionTitle(text)),
+            job: CodingJob(id, sessionTitle(shown.text)),
             status: 'waiting',
-            turn: CodingTurn([text], ''));
+            turn: CodingTurn([shown], ''));
       }
+      unawaited(loadJobs());
       if (mounted && active == id) await openJob(id, from: job);
     } catch (_) {
       if (mounted && active == id) {
@@ -1274,7 +1527,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     final session = coding[active], sent = sending;
     final written = [
       if (sent != null && sent.session == active) sent.message,
-      if (session != null) ...sessionMessages(session, resolved(session))
+      if (session != null)
+        ...sessionMessages(strings, session, resolved(session))
     ];
     return flow == FlowMode.voice
         ? [...messages, ...written]
@@ -1285,15 +1539,23 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     if (sending?.session == active) return StatusLine(strings.working);
     final session = coding[active];
     if (session == null) return null;
+    final id = session.id;
     return SessionFooter(session,
         onAnswer: busy ? null : () => answer(session),
         onPull: widget.app.browse,
         onRemove: busy
             ? null
-            : (item) => run(() async {
-                  await api?.removeQueued(session.id, item.id);
-                  await openJob(session.id);
-                }));
+            : (item) =>
+                change(id, (worker) => worker.removeQueued(id, item.id)),
+        onSteer: busy
+            ? null
+            : (item) => change(id, (worker) => worker.steerQueued(id, item.id)),
+        onResume: busy ? null : () => control(id, SessionAction.resume),
+        onApprove: busy
+            ? null
+            : () => change(id, (worker) => worker.approve(session)),
+        onMerge: busy ? null : () => merge(session),
+        onFile: busy ? null : download);
   }
 
   Widget transcript() {
@@ -1316,6 +1578,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
               final next = i == waiting ? null : list[i - waiting - 1];
               return ChatColumn(
                   child: MessageView(entry,
+                      onFile: api == null || busy ? null : download,
                       caption: entry.caption ??
                           (entry.selections.isEmpty ||
                                   identical(next?.selections, entry.selections)
@@ -1363,6 +1626,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
 
   Widget composer(bool roomy) {
     final audio = flow == FlowMode.voice;
+    final running = !audio &&
+        !current.archived &&
+        sending?.session != active &&
+        coding[active]?.status == 'running';
     final demoVoice = api == null && !kReleaseMode;
     final typing = !audio || demoVoice && live && !muted;
     final binding = this.binding;
@@ -1448,9 +1715,47 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                 live ? Icons.stop : Icons.mic,
                 busy ? null : () => live ? setState(stop) : run(start)),
           if (typing)
-            RoundAction(strings.send, Icons.arrow_upward,
-                busy || current.archived ? null : () => run(send)),
+            ListenableBuilder(
+                listenable: draft,
+                builder: (context, _) => running &&
+                        attached.isEmpty &&
+                        draft.text.trim().isEmpty
+                    ? RoundAction(
+                        strings.stopTask,
+                        Icons.stop,
+                        busy
+                            ? null
+                            : () => control(active, SessionAction.stop))
+                    : RoundAction(strings.send, Icons.arrow_upward,
+                        busy || current.archived ? null : () => run(send))),
         ]);
+  }
+
+  /// Why no session moves on, with a way out if there is one.
+  Widget notice(CodingState state) {
+    final time = state.synced;
+    return Row(children: [
+      Expanded(
+          child: Semantics(
+              liveRegion: true,
+              child: Text(
+                  !state.lost
+                      ? strings.queuePaused
+                      : time == null
+                          ? strings.offlineCopy
+                          : strings.offlineSince(formatDateTime(
+                              time.toLocal(), strings.localeName)),
+                  style: TextStyle(
+                      color: BlastoTokens.of(context)
+                          .status(StatusTone.warning)
+                          .text)))),
+      if (!state.lost)
+        TextButton(
+            onPressed: busy
+                ? null
+                : () => change(active, (worker) => worker.resumeWork()),
+            child: Text(strings.start))
+    ]);
   }
 
   Widget workspace() => LayoutBuilder(builder: (context, size) {
@@ -1467,6 +1772,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                       child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
+                        if (listed case final state?
+                            when state.lost || state.paused)
+                          notice(state),
                         if (error != null) problem(),
                         if (current.archived)
                           Padding(
@@ -1512,6 +1820,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                         strings.microphone,
                       StateError(message: 'Push token unavailable') =>
                         strings.pushError,
+                      ExplainedError(:final message) => message,
+                      WorkerError(code: 'repo_not_in_project') =>
+                        strings.repoNotInProject,
+                      WorkerError(:final reason) when reason.isNotEmpty =>
+                        reason,
                       _ => strings.requestFailed
                     },
                     style: TextStyle(

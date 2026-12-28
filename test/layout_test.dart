@@ -99,11 +99,11 @@ void main() {
       expect(find.text('Saved'), findsOneWidget);
       for (final text in t.widgetList<RichText>(find.byType(RichText))) {
         expect(text.text.style?.fontFamily,
-            anyOf('Inter', 'Georgia', 'Menlo', 'MaterialIcons'),
+            anyOf(fontText, fontCode, 'Georgia', 'MaterialIcons'),
             reason: text.text.toPlainText());
       }
       expect(palette(theme == 'dark').chipTheme.labelStyle!.fontFamily,
-          'Inter');
+          fontText);
     });
   }
 

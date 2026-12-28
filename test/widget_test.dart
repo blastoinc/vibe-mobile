@@ -166,7 +166,7 @@ void main() {
     await tap(t, find.text('Dark'));
     expect(box.prefs.getString('theme_preference'), 'dark');
     expect(Theme.of(t.element(find.byType(Scaffold))).scaffoldBackgroundColor,
-        const Color(0xFF18191B));
+        const Color(0xFF1A1B1E));
   });
   testWidgets('notification opens Code and manual override stays visible',
       (t) async {

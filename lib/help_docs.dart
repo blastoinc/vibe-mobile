@@ -2,7 +2,10 @@ import 'domain.dart';
 import 'l10n/app_localizations.dart';
 import 'server.dart';
 
-const helpRelease = '2026-12-22';
+const helpRelease = '2026-12-27.2';
+
+/// Guides about screens that differ on the phone. They stay as bundled.
+const _phoneGuides = {'start', 'planning', 'apps', 'support'};
 const helpLimit = 4000;
 const helpHistory = 24;
 
@@ -129,12 +132,11 @@ extension HelpApi on Worker {
       final byId = {for (final row in rows.whereType<Json>()) row['id']: row};
       return bundled.map((doc) {
         final row = byId[doc.id];
-        if (row == null) return doc;
-        // The mobile snapshot adds device sync instructions to the apps guide.
+        if (row == null || _phoneGuides.contains(doc.id)) return doc;
         return HelpArticle(doc.id, _field(row['title']) ?? doc.title,
             _field(row['category']) ?? doc.category,
             _field(row['summary']) ?? doc.summary,
-            doc.id == 'apps' ? doc.body : _field(row['body']) ?? doc.body,
+            _field(row['body']) ?? doc.body,
             doc.keywords);
       }).toList();
     } catch (_) {

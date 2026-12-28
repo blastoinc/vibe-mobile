@@ -29,6 +29,9 @@ const legacy = [
   '262530',
   'ff785a',
   'ff896e',
+  'fffefb',
+  'd9481c',
+  'c23f17',
 ];
 
 double contrast(Color a, Color b) {
@@ -37,7 +40,7 @@ double contrast(Color a, Color b) {
 }
 
 void main() {
-  test('Warm Light and Focused Dark tokens match the mockups and the spec', () {
+  test('Warm Light and Focused Dark tokens match the web app and the spec', () {
     final spec = jsonDecode(File('spec/theme.blastospec').readAsStringSync());
     for (final dark in [false, true]) {
       final t = BlastoTokens.brightness(dark);
@@ -45,6 +48,7 @@ void main() {
         'canvas': t.canvas,
         'sunken': t.sunken,
         'surface': t.surface,
+        'raised': t.raised,
         'bubble': t.bubble,
         'ink': t.ink,
         'soft': t.soft,
@@ -54,6 +58,8 @@ void main() {
         'hover': t.hover,
         'accent': t.accent,
         'accentStrong': t.accentStrong,
+        'accentText': t.accentText,
+        'accentSoft': t.accentSoft,
         'onAccent': t.onAccent,
         'success': t.status(StatusTone.success).text,
         'danger': t.status(StatusTone.danger).text,
@@ -66,14 +72,14 @@ void main() {
     }
 
     final light = palette(false), dark = palette(true);
-    expect(light.scaffoldBackgroundColor, const Color(0xFFFAF9F5));
-    expect(light.drawerTheme.backgroundColor, const Color(0xFFF3F1E9));
-    expect(light.cardColor, const Color(0xFFFFFEFB));
-    expect(light.colorScheme.onSurface, const Color(0xFF1F1E1D));
-    expect(light.colorScheme.primary, const Color(0xFFD9481C));
-    expect(dark.scaffoldBackgroundColor, const Color(0xFF18191B));
-    expect(dark.drawerTheme.backgroundColor, const Color(0xFF1F2124));
-    expect(dark.cardColor, const Color(0xFF1F2124));
+    expect(light.scaffoldBackgroundColor, const Color(0xFFFAF8F5));
+    expect(light.drawerTheme.backgroundColor, const Color(0xFFF3F0EA));
+    expect(light.cardColor, const Color(0xFFFFFFFF));
+    expect(light.colorScheme.onSurface, const Color(0xFF1F1E1B));
+    expect(light.colorScheme.primary, const Color(0xFFC96442));
+    expect(dark.scaffoldBackgroundColor, const Color(0xFF1A1B1E));
+    expect(dark.drawerTheme.backgroundColor, const Color(0xFF222427));
+    expect(dark.cardColor, const Color(0xFF222427));
     expect(dark.colorScheme.onSurface, const Color(0xFFE8E8E6));
     expect(dark.colorScheme.primary, const Color(0xFFF29A75));
     expect(light.filledButtonTheme.style?.minimumSize?.resolve({}),
@@ -91,8 +97,8 @@ void main() {
   test('text meets 4.5:1 and icon buttons meet 3:1 in both modes', () {
     for (final dark in [false, true]) {
       final t = BlastoTokens.brightness(dark);
-      for (final surface in [t.canvas, t.sunken, t.surface]) {
-        for (final text in [t.ink, t.soft, t.muted, t.accentStrong]) {
+      for (final surface in [t.canvas, t.sunken, t.surface, t.raised]) {
+        for (final text in [t.ink, t.soft, t.muted, t.accentStrong, t.accentText]) {
           expect(contrast(text, surface), greaterThanOrEqualTo(4.5),
               reason: '$dark $text on $surface');
         }
@@ -110,6 +116,22 @@ void main() {
             greaterThanOrEqualTo(4.5),
             reason: '$dark $tone');
       }
+    }
+  });
+
+  test('Geist and Geist Mono ship with their licenses', () {
+    final pubspec = File('pubspec.yaml').readAsStringSync();
+    expect(pubspec, isNot(contains('Inter')));
+    for (final match
+        in RegExp(r'assets/fonts/[\w-]+\.(ttf|txt)').allMatches(pubspec)) {
+      expect(File(match[0]!).existsSync(), isTrue, reason: match[0]);
+    }
+    for (final family in ['Geist', 'GeistMono']) {
+      expect(File('assets/fonts/$family-LICENSE.txt').readAsStringSync(),
+          contains('SIL OPEN FONT LICENSE'));
+    }
+    for (final theme in [palette(false), palette(true)]) {
+      expect(theme.textTheme.bodyMedium!.fontFamily, fontText);
     }
   });
 
@@ -166,14 +188,14 @@ void main() {
     await t.pumpAndSettle();
     expect(box.prefs.getString(themePreferenceKey), 'light');
     expect(Theme.of(t.element(find.byType(Scaffold))).scaffoldBackgroundColor,
-        const Color(0xFFFAF9F5));
+        const Color(0xFFFAF8F5));
     await openSettings(t);
     await t.tap(find.text('Dark'));
     await t.pumpAndSettle();
     expect(box.prefs.getString(themePreferenceKey), 'dark');
     expect(jsonDecode(puts.single.body), {'theme_preference': 'dark'});
     expect(Theme.of(t.element(find.byType(Scaffold))).scaffoldBackgroundColor,
-        const Color(0xFF18191B));
+        const Color(0xFF1A1B1E));
   });
 
   testWidgets('missing profile theme keeps the local system default', (t) async {

@@ -15,7 +15,7 @@ flutter run
 
 Open **More options** and choose **Demo / Offline** to explore without credentials. Demo keeps project and asset metadata on the device and displays your messages locally. Messages are session-only. File picker paths can point to temporary files. Release builds do not offer demo transcript controls.
 
-On phones the menu button opens your sessions. From 900 logical pixels they stay in a rail that the same button hides. **New session** starts on the current repository and takes its title from your first message. Long-press a session to delete it. The composer holds attachments, the repository, the branch and the model. Tap the model to choose Chat, Code or Voice, or to override the automatic model. Settings controls appearance, language, the workspace and sign-out. Push, email preferences, guided setup, Voice & Car Mode and Help & Docs are under **More**.
+On phones the menu button opens your sessions. From 900 logical pixels they stay in a rail that the same button hides. **New session** starts on the current repository and takes its title from your first message. Long-press a session to delete it. Sessions are listed by latest activity and show whether they are working, need you, finished or failed. Pause, resume or stop a task from the session menu. The composer holds attachments, the repository, the branch and the model. Tap the model to choose Chat, Code or Voice, or to override the automatic model. Settings controls appearance, language, the workspace and sign-out, and links to Machines and AI keys in Blasto Core. Push, email preferences, guided setup, Voice & Car Mode and Help & Docs are under **More**.
 
 **Settings → More** includes push, email preferences, guided setup, Voice & Car Mode, Help & Docs and Schedules. Schedules offer Daily and Weekly in the time zone of this device.
 
@@ -50,9 +50,12 @@ The following routes are client assumptions to verify against your deployment. S
 | GET /api/auth/github or /api/auth/cloudflare | Start browser sign-in. The provider flow must offer a session token on completion. |
 | POST /api/coding/tasks/submit | Start a session with id, spec, repo and optional repos, provider, model and attachment_ids. |
 | GET /api/coding/jobs/{id} | Return the messages, status, report and queue of a session. The app reads an open session again while it is live. |
-| POST /api/coding/jobs/{id}/messages, /answer or /append | Continue a session. DELETE /api/coding/jobs/{id}/messages/{messageId} removes a queued message. |
+| POST /api/coding/jobs/{id}/messages, /answer or /append | Continue a session. DELETE /api/coding/jobs/{id}/messages/{messageId} removes a queued message and POST to its /steer sends it now. |
+| POST /api/coding/jobs/{id}/pause, /stop or /resume | Control the turn of a session. |
+| POST /api/coding/review or /api/coding/github/pulls/merge | Approve a result, or squash its pull request after another check on the server. |
 | GET and PUT /api/coding/projects | Read the repositories of the project and add one. |
 | POST /api/attachments | Multipart file. Return attachment.id for attachment_ids. The project tree itself is local. |
+| GET /api/attachments/policy or /api/attachments/{id} | Return the accepted types and limits, or the bytes of a file on a message. |
 | POST /api/chat | Used by Voice & Car Mode only. Send projectId, flow, model and message. Return a reply string in a JSON object. |
 | WebSocket /api/voice | Send projectId, flow, model and voice in the first JSON frame, then mono 24 kHz PCM16 audio. Return transcript lines as text frames. Mute suspends audio transmission. The client displays text replies and does not play synthesized audio. |
 

@@ -123,9 +123,14 @@ class RepoBinding {
 }
 
 class CodingJob {
-  const CodingJob(this.id, this.title, {this.archivedAt});
-  final String id, title;
+  const CodingJob(this.id, this.title,
+      {this.archivedAt, this.status = '', this.active, this.trashed = false});
+  final String id, title, status;
   final String? archivedAt;
+
+  /// When the job last changed, or started.
+  final DateTime? active;
+  final bool trashed;
   bool get archived => archivedAt != null && archivedAt!.isNotEmpty;
 
   factory CodingJob.read(Json j) {
@@ -135,9 +140,14 @@ class CodingJob {
     final title = named.isEmpty || named == id
         ? _text(j['prompt']).trim().split('\n').first.trim()
         : named;
-    final stamp = j['archived_at'];
+    final stamp = j['archived_at'], review = j['review'];
+    final trashed = review is Json ? review['trashed'] : null;
     return CodingJob(id, title.isEmpty ? id : title,
-        archivedAt: stamp is String && stamp.isNotEmpty ? stamp : null);
+        archivedAt: stamp is String && stamp.isNotEmpty ? stamp : null,
+        status: _text(j['status']),
+        active: DateTime.tryParse(_text(j['updated_at'])) ??
+            DateTime.tryParse(_text(j['created_at'])),
+        trashed: trashed != null && trashed != false);
   }
 }
 
@@ -145,6 +155,42 @@ List<CodingJob> codingJobsFrom(Json data) => [
       for (final item in _list(data['jobs']).whereType<Json>())
         if (CodingJob.read(item).id.isNotEmpty) CodingJob.read(item)
     ];
+
+/// The sessions of a project as the server lists them.
+class CodingState {
+  const CodingState(this.jobs,
+      {this.paused = false,
+      this.saved = false,
+      this.lost = false,
+      this.synced});
+  final List<CodingJob> jobs;
+
+  /// Nobody starts waiting work until someone resumes it.
+  final bool paused;
+
+  /// This is the copy that Vibe saved at [synced].
+  final bool saved;
+  final DateTime? synced;
+
+  /// Vibe has only the copy because it cannot reach Blasto Core.
+  final bool lost;
+
+  /// Null when the answer has no list, as from a server without Coding.
+  static CodingState? read(Json j, {bool saved = false, bool lost = false}) =>
+      j['jobs'] is! List
+          ? null
+          : CodingState(codingJobsFrom(j),
+              paused: j['paused'] == true,
+              saved: saved,
+              lost: lost,
+              synced: DateTime.tryParse(_text(j['synced_at'])));
+}
+
+/// A problem already worded for the person who uses the app.
+class ExplainedError implements Exception {
+  const ExplainedError(this.message);
+  final String message;
+}
 
 String _repoText(Object? value) => value is String ? value : '';
 

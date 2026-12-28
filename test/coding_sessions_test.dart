@@ -68,21 +68,20 @@ void main() {
                 200);
           }
           if (path == '/api/coding/state') {
-            final archived = request.url.queryParameters['include_archived'] == '1';
             return http.Response(
                 jsonEncode({
                   'jobs': [
                     {
                       'task_id': 'job-1',
                       'title': 'Fix taps',
-                      'archived_at': archived ? '2026-12-25T12:00:00Z' : null
+                      'status': 'running',
+                      'updated_at': '2026-12-26T12:00:00Z'
                     },
-                    if (archived)
-                      {
-                        'task_id': 'job-2',
-                        'title': 'Old session',
-                        'archived_at': '2026-12-24T12:00:00Z'
-                      }
+                    {
+                      'task_id': 'job-2',
+                      'title': 'Old session',
+                      'archived_at': '2026-12-24T12:00:00Z'
+                    }
                   ]
                 }),
                 200);
@@ -98,14 +97,13 @@ void main() {
           return http.Response('{"ok":true}', 200);
         }));
 
-    final listed = await worker.codingJobs('default');
-    expect(listed.map((job) => job.id), ['job-1']);
+    final listed = await worker.codingState('default');
+    expect(listed!.jobs.map((job) => job.id), ['job-1', 'job-2']);
+    expect(listed.jobs.map((job) => job.archived), [false, true]);
+    expect(listed.jobs.first.status, 'running');
+    expect(listed.jobs.first.active, DateTime.utc(2026, 12, 26, 12));
+    expect([listed.paused, listed.saved, listed.lost], everyElement(isFalse));
     expect(calls.single.url.path, '/api/coding/state');
-    expect(calls.single.url.queryParameters, {'project': 'default'});
-
-    calls.clear();
-    final archived = await worker.codingJobs('default', includeArchived: true);
-    expect(archived.map((job) => job.id), ['job-1', 'job-2']);
     expect(calls.single.url.queryParameters,
         {'project': 'default', 'include_archived': '1'});
 
@@ -147,8 +145,10 @@ void main() {
               }),
               200);
         }));
-    final jobs = await worker.codingJobs('default', includeArchived: true);
-    expect(jobs.single.title, 'Saved');
+    final state = await worker.codingState('default');
+    expect(state!.jobs.single.title, 'Saved');
+    expect(state.saved, isTrue);
+    expect(state.lost, isFalse);
     expect(paths, ['/api/coding/state', '/api/coding/copy']);
   });
 

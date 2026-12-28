@@ -1,3 +1,4 @@
+import 'attachments.dart';
 import 'domain.dart';
 import 'server.dart';
 
@@ -14,6 +15,8 @@ List<String> _texts(Object? value) => value is List
           if (_text(item).isNotEmpty) _text(item)
       ]
     : const [];
+
+bool _set(Object? value) => value != null && value != false && value != '';
 
 /// The repositories of the project. Without any, a session can use every
 /// repository of the account.
@@ -41,17 +44,131 @@ class ProjectRepos {
   }
 }
 
+/// What a person wrote, with the files of the message.
+class CodingMessage {
+  const CodingMessage(this.text, [this.files = const []]);
+  final String text;
+  final List<SentFile> files;
+
+  static List<CodingMessage> list(Object? texts, [Object? files]) => [
+        if (texts is List)
+          for (final (index, text) in texts.indexed)
+            if (_text(text).isNotEmpty)
+              CodingMessage(
+                  _text(text),
+                  SentFile.list(files is List && index < files.length
+                      ? files[index]
+                      : null))
+      ];
+}
+
 /// What people wrote in one turn, and the answer to it.
 class CodingTurn {
-  const CodingTurn(this.messages, this.reply);
-  final List<String> messages;
+  const CodingTurn(this.messages, this.reply,
+      {this.error = '', this.status = ''});
+  final List<CodingMessage> messages;
   final String reply;
+
+  /// Why the turn failed, as Blasto Core tells it.
+  final String error;
+
+  /// How an earlier turn ended: finished, interrupted or stopped.
+  final String status;
 }
 
 class QueuedMessage {
-  const QueuedMessage(this.id, this.text, {this.failed = false});
+  const QueuedMessage(this.id, this.text,
+      {this.failed = false, this.files = const []});
   final String id, text;
   final bool failed;
+  final List<SentFile> files;
+}
+
+/// What people can do with the turn of a session.
+enum SessionAction {
+  pause,
+  resume,
+  stop;
+
+  static List<SessionAction> of(String status) => switch (status) {
+        'waiting' || 'running' => const [pause, stop],
+        'paused' => const [resume, stop],
+        'stopped' => const [resume],
+        'needs_human' => const [stop],
+        _ => const []
+      };
+}
+
+/// A pull request of a session.
+class SessionPull {
+  const SessionPull(this.url, {this.title = '', this.status = ''});
+  final Uri url;
+  final String title;
+
+  /// open, conflict, merged, closed or archived. Empty when the server says
+  /// something else.
+  final String status;
+  String get repo => url.pathSegments.take(2).join('/');
+  int get number => int.parse(url.pathSegments[3]);
+
+  /// It can still change on GitHub.
+  bool get changes => ['open', 'conflict', ''].contains(status);
+
+  /// The linked pull request of a job comes first, then the others, once each.
+  static List<SessionPull> list(Json job) {
+    final linked = [
+      job['pr'],
+      if (!_set(job['pr_unlinked'])) job['pr_url']
+    ].map(_text).where((url) => url.isNotEmpty).firstOrNull;
+    final others = job['prs'];
+    final found = <String, SessionPull>{};
+    for (final item in [
+      if (linked != null)
+        {
+          'url': linked,
+          'title': job['pr_title'],
+          'merge_status': job['merge_status'] ??
+              switch (job['status']) {
+                'pr' => 'open',
+                'merged' || 'closed' => job['status'],
+                _ => null
+              }
+        },
+      if (others is List) ...others
+    ]) {
+      final Json data = item is Json ? item : {'url': item};
+      final url = Uri.tryParse(_text(data['url']));
+      if (url == null ||
+          url.scheme != 'https' ||
+          url.host != 'github.com' ||
+          !RegExp(r'^/[\w.-]+/[\w.-]+/pull/[1-9]\d*/?$').hasMatch(url.path)) {
+        continue;
+      }
+      final pull = SessionPull(url,
+          title: _text(data['title']),
+          status: _status(data, archived: _set(job['archived_at'])));
+      found.putIfAbsent(
+          '${pull.repo}#${pull.number}'.toLowerCase(), () => pull);
+    }
+    return found.values.toList();
+  }
+
+  /// Merged or closed wins over an old conflict.
+  static String _status(Json pull, {required bool archived}) {
+    final status =
+        _text(pull['merge_status'] ?? pull['status'] ?? pull['state'])
+            .toLowerCase();
+    archived = archived || _set(pull['archived']);
+    if (_set(pull['merged']) || status == 'merged') return 'merged';
+    if (status == 'closed') return archived ? 'archived' : 'closed';
+    if (_set(pull['archived']) || status == 'archived') return 'archived';
+    if (['conflict', 'conflicting'].contains(status) ||
+        pull['mergeable'] == false ||
+        pull['mergeable_state'] == 'dirty') {
+      return 'conflict';
+    }
+    return ['', 'open'].contains(status) ? 'open' : '';
+  }
 }
 
 /// One coding job with the whole session around it.
@@ -65,7 +182,12 @@ class CodingSession {
       this.queue = const [],
       this.options = const [],
       this.next,
-      this.pull,
+      this.pulls = const [],
+      this.pullFailed = false,
+      this.mergeHead = '',
+      this.version,
+      this.approved = false,
+      this.steering = false,
       this.model = '',
       this.family = '',
       this.speed = ''});
@@ -78,14 +200,31 @@ class CodingSession {
 
   /// The job that continues this session.
   final String? next;
-  final Uri? pull;
+  final List<SessionPull> pulls;
+
+  /// GitHub refused to open the pull request.
+  final bool pullFailed;
+
+  /// The commit to merge. Empty when the pull request cannot be merged here.
+  final String mergeHead;
+
+  /// The result that waits for approval. Null when nothing does.
+  final Object? version;
+  final bool approved;
+
+  /// A message interrupted the turn and starts next.
+  final bool steering;
 
   String get id => job.id;
+
+  /// The pull request that this session opens and merges.
+  SessionPull? get pull => pulls.firstOrNull;
 
   /// More can appear without a new message.
   bool get live =>
       ['running', 'waiting'].contains(status) ||
-      queue.any((item) => !item.failed);
+      !['paused', 'stopped', 'blocked', 'needs_human'].contains(status) &&
+          queue.any((item) => !item.failed);
 
   factory CodingSession.read(Json j) {
     final resolved = _map(j['resolved']), question = _map(j['human_question']);
@@ -94,44 +233,56 @@ class CodingSession {
         values.map(_text).firstWhere((v) => v.isNotEmpty, orElse: () => '');
     final asked = j['status'] == 'needs_human';
     final repos = _texts(j['repos']), repo = _text(j['repo']);
-    final pull = Uri.tryParse(
-        first([j['pr'], if (j['pr_unlinked'] != true) j['pr_url']]));
+    final status = _text(j['status']), review = _map(j['review']);
+    final pulls = SessionPull.list(j);
+    // The commit to merge belongs to the linked pull request alone.
+    final linked = SessionPull.list({...j, 'prs': null}).firstOrNull;
+    final mergeable = linked?.status == 'open' &&
+        _set(j['id']) &&
+        (j['kind'] ?? 'code') == 'code' &&
+        ['review', 'completed', 'pr'].contains(status);
+    final approved = _set(review['cleared']);
+    final last = _maps(j['chat_history']).lastOrNull;
     return CodingSession(
         job: CodingJob.read(j),
-        status: _text(j['status']),
+        status: status,
         repos: repos.isEmpty && repo.isNotEmpty ? [repo] : repos,
         history: [
           for (final turn in _maps(j['chat_history']))
             CodingTurn(
-                _texts(turn['messages']), first([turn['report'], turn['question']]))
+                CodingMessage.list(turn['messages'], turn['attachments']),
+                first([turn['report'], turn['question']]),
+                error: _text(turn['error']),
+                status: _text(turn['status']))
         ],
         turn: CodingTurn(
             j['chat_messages'] is List
-                ? _texts(j['chat_messages'])
-                : [
-                    ..._texts([j['prompt']]),
-                    ..._texts([
-                      for (final item in _maps(j['additions'])) item['text']
-                    ])
-                  ],
+                ? CodingMessage.list(j['chat_messages'], j['chat_attachments'])
+                : CodingMessage.list([
+                    j['prompt'],
+                    for (final item in _maps(j['additions'])) item['text']
+                  ]),
             [
               _text(j['report']),
               if (asked) ...[_text(question['question']), _text(question['context'])]
-            ].where((part) => part.isNotEmpty).join('\n\n')),
+            ].where((part) => part.isNotEmpty).join('\n\n'),
+            error: _text(j['error'])),
         queue: [
           for (final item in _maps(j['chat_queue']))
             QueuedMessage(_text(item['id']), _text(item['text']),
-                failed: item['failed'] != null && item['failed'] != false)
+                failed: _set(item['failed']),
+                files: SentFile.list(item['attachments']))
         ],
         options: asked ? _texts(question['options']) : const [],
         next: _text(j['chat_next']).isEmpty ? null : _text(j['chat_next']),
-        pull: pull != null &&
-                pull.scheme == 'https' &&
-                pull.host == 'github.com' &&
-                RegExp(r'^/[\w.-]+/[\w.-]+/pull/[1-9]\d*/?$')
-                    .hasMatch(pull.path)
-            ? pull
-            : null,
+        pulls: pulls,
+        pullFailed: _set(j['pr_error']),
+        mergeHead: mergeable ? _text(j['pr_head']) : '',
+        version: approved || _set(review['trashed']) ? null : review['version'],
+        approved: approved,
+        steering: status == 'waiting' &&
+            last?['status'] == 'interrupted' &&
+            last?['task_id'] == j['task_id'],
         model: [
           ran.isEmpty ? first([j['provider'], resolved['provider']]) : ran,
           ran.isEmpty
@@ -171,9 +322,19 @@ extension CodingApi on Worker {
     return ProjectRepos(names, now.primary.isEmpty ? name : now.primary);
   }
 
-  /// Null means that the server has no such session.
+  /// Null means that the server has no such session. While Blasto Core is
+  /// unreachable, this is the copy that Vibe saved.
   Future<CodingSession?> codingSession(String id) async {
-    final data = await request(_job(id), allowMissing: true);
+    Json data;
+    try {
+      data = await request(_job(id), allowMissing: true);
+    } on WorkerError catch (error) {
+      if (!error.coreLost) rethrow;
+      data = await request(
+          '${_path('copy')}&job=${Uri.encodeQueryComponent(id)}',
+          allowMissing: true);
+      if (data['job'] is! Json) rethrow;
+    }
     final job = CodingSession.read(data['job'] is Json ? data['job'] : data);
     return job.id.isEmpty ? null : job;
   }
@@ -215,14 +376,18 @@ extension CodingApi on Worker {
     } catch (_) {
       // The server may have the session although its answer was lost.
       final started = await codingSession(id).catchError((_) => null);
-      if (started?.turn.messages.firstOrNull != text) rethrow;
+      if (started == null) rethrow;
+      // The names of the files stand in for a message without words.
+      if (text.isNotEmpty && started.turn.messages.firstOrNull?.text != text) {
+        rethrow;
+      }
     }
     return id;
   }
 
   /// Answers a question, adds to a waiting task or sends a message. While a
-  /// turn runs, the server queues the message or steers with it, as the user
-  /// chose in Blasto Core. Returns the job that has the message.
+  /// turn runs or is held, the server queues the message or steers with it, as
+  /// the user chose in Blasto Core. Returns the job that has the message.
   Future<String> reply(CodingSession session, String text,
       {List<String> files = const []}) async {
     final section = switch (session.status) {
@@ -232,8 +397,8 @@ extension CodingApi on Worker {
     };
     final data = await request(_job(session.id, '/$section'), data: {
       section == 'answer' ? 'answer' : 'text': text,
-      // Nothing runs that this could interrupt, so the message goes out now.
-      if (section == 'messages' && session.status != 'running') 'mode': 'steer',
+      // Only steering gets a message past a turn that failed.
+      if (session.status == 'blocked') 'mode': 'steer',
       if (files.isNotEmpty) 'attachment_ids': files,
     });
     final id = _text(data['task_id']);
@@ -243,6 +408,43 @@ extension CodingApi on Worker {
   Future<void> removeQueued(String id, String message) =>
       request(_job(id, '/messages/${Uri.encodeComponent(message)}'),
           method: 'DELETE', data: {});
+
+  /// Sends a queued message now. It interrupts a turn that runs.
+  Future<void> steerQueued(String id, String message) =>
+      request(_job(id, '/messages/${Uri.encodeComponent(message)}/steer'),
+          data: {});
+
+  Future<void> controlSession(String id, SessionAction action) =>
+      request(_job(id, '/${action.name}'), data: {});
+
+  /// Starts waiting work again for the whole project.
+  Future<void> resumeWork() =>
+      request(_path('control'), data: {'action': 'resume'});
+
+  Future<void> approve(CodingSession session) =>
+      request(_path('review'), data: {
+        'action': 'approve',
+        'items': [
+          {'task_id': session.id, 'version': session.version}
+        ]
+      });
+
+  /// The server checks the pull request again and squashes it. False means
+  /// that GitHub did not confirm the merge.
+  Future<bool> mergePull(CodingSession session) async {
+    final pull = session.pull!;
+    final data = await request(_path('github/pulls/merge'), data: {
+      'repo': pull.repo,
+      'number': pull.number,
+      'sha': session.mergeHead,
+      'strategy': 'squash'
+    });
+    return data['merged'] == true;
+  }
+
+  /// Null when this server keeps no files, so nothing can be checked here.
+  Future<AttachmentPolicy?> attachmentPolicy() async => AttachmentPolicy.read(
+      await request('/attachments/policy', allowMissing: true));
 
   /// Uploads a file and returns it with the ID that messages use.
   Future<Asset> uploadAttachment(Asset file) async {

@@ -4,7 +4,6 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'theme.dart';
 
-const markdownMono = 'Menlo';
 const markdownMonoFallback = ['monospace'];
 const _maxNesting = 12, _maxOpen = 30;
 
@@ -76,7 +75,7 @@ class MarkdownView extends StatelessWidget {
                 padding: const EdgeInsets.all(12),
                 child: SelectableText(code.trimRight(),
                     style: const TextStyle(
-                        fontFamily: markdownMono,
+                        fontFamily: fontCode,
                         fontFamilyFallback: markdownMonoFallback,
                         fontSize: 12.5,
                         height: 1.65))));
@@ -234,7 +233,7 @@ class MarkdownView extends StatelessWidget {
         return TextSpan(
             text: _plain(node),
             style: TextStyle(
-                fontFamily: markdownMono,
+                fontFamily: fontCode,
                 fontFamilyFallback: markdownMonoFallback,
                 fontSize: (prose.fontSize ?? 16) - 1.5,
                 backgroundColor: tokens.hover,
@@ -245,9 +244,9 @@ class MarkdownView extends StatelessWidget {
         return TextSpan(
             text: _plain(node),
             style: TextStyle(
-                color: tokens.accentStrong,
+                color: tokens.accentText,
                 decoration: TextDecoration.underline,
-                decorationColor: tokens.accentStrong),
+                decorationColor: tokens.accentText),
             recognizer: uri == null
                 ? null
                 : (TapGestureRecognizer()
