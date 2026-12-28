@@ -615,22 +615,32 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     asleep = state != AppLifecycleState.resumed;
     if (asleep) {
-      poll?.cancel();
-      unfollow();
       saveKept();
     } else {
       unawaited(switcher.refresh(resumed: true));
       unawaited(loadJobs());
-      if (coding.containsKey(active)) unawaited(openJob(active));
     }
+    look();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Flutter stops animations under a full-screen page, not under a sheet.
+    final hidden = !TickerMode.valuesOf(context).enabled;
+    if (hidden == covered) return;
+    covered = hidden;
+    look();
   }
 
   void switcherChanged() {
     if (switcher.suspended) {
       Navigator.of(context).popUntil((route) => route.isFirst);
       stop();
-      poll?.cancel();
-      unfollow();
+    }
+    if (suspended != switcher.suspended) {
+      suspended = switcher.suspended;
+      look();
     }
     setState(() {});
   }
@@ -732,7 +742,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   JobStream? follower;
   Timer? rest;
   int news = 0;
-  bool asleep = false;
+  bool asleep = false, covered = false, suspended = false;
+
+  /// The person can see the page of the open session.
+  bool get onScreen =>
+      !asleep && !covered && !suspended && tab == PageTab.workspace;
   bool rail = true, showArchived = false;
   Conversation? session;
   bool live = false, muted = false;
@@ -877,7 +891,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         now?.archived == true) {
       return leaveArchived();
     }
-    if (now == null || shown == null || following) return;
+    if (now == null || shown == null || following || !onScreen) return;
     // A queued message may have become the next turn, in a job of its own.
     if ((old == null
             ? now.status != shown.status
@@ -990,7 +1004,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   /// Shows what a notification is about without waiting for the next read.
   void arrived(String id) {
     if (asleep) return;
-    if (id != active || !coding.containsKey(id)) {
+    if (id != active || !onScreen || !coding.containsKey(id)) {
       unawaited(loadJobs());
     } else if (!following) {
       unawaited(openJob(id));
@@ -1520,13 +1534,23 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     });
   }
 
+  /// Stops when the page of the open session leaves the screen, and catches up
+  /// when it is back.
+  void look() {
+    if (!onScreen) {
+      watch();
+    } else if (coding.containsKey(active)) {
+      unawaited(openJob(active));
+    }
+  }
+
   /// Follows the open session while its answer is on the way. Reads it again
   /// until the stream brings it, when the job that has the last message could
   /// not be read, or while a pull request can still change.
   void watch({String? from, bool failed = false}) {
     poll?.cancel();
     final session = coding[active];
-    if (session == null || asleep) return unfollow();
+    if (session == null || !onScreen) return unfollow();
     final soon = session.live || from != null;
     // A merge or a conflict on GitHub shows too, only not as fast.
     if (!soon && !session.pulls.any((pull) => pull.changes)) return unfollow();
@@ -1547,11 +1571,14 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     });
   }
 
-  void show(PageTab page) => setState(() {
-        if (page != PageTab.workspace) stop();
-        error = null;
-        tab = page;
-      });
+  void show(PageTab page) {
+    setState(() {
+      if (page != PageTab.workspace) stop();
+      error = null;
+      tab = page;
+    });
+    look();
+  }
 
   Future<void> openSchedules() async {
     await Navigator.push<void>(
