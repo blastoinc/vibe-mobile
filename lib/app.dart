@@ -754,6 +754,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   /// A request runs, or the account is not confirmed yet.
   bool busy = false;
   bool begun = false;
+
+  /// The person has done something, or a notification brought them here. Until
+  /// then the app chooses the session.
+  bool touched = false;
   Object? error;
   @override
   void initState() {
@@ -774,6 +778,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     inbox.addListener(refresh);
     route();
+    if (api != null && !touched) enterLast();
     busy = widget.checking;
     if (!widget.checking) begin();
   }
@@ -788,7 +793,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   void begin() {
     begun = true;
     busy = false;
-    car = CarVoiceController(inbox.prefs, () => current,
+    // The car does not follow a session that nobody chose.
+    car = CarVoiceController(inbox.prefs, () => touched ? current : root,
         worker: api,
         scope: inbox.scope,
         locales: widget.locales,
@@ -809,9 +815,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   }
 
   /// Reads the projects, the list and the open session together. What the
-  /// server leaves out is read on its own.
+  /// server leaves out is read on its own. Until the person chooses a session,
+  /// the one with the latest activity opens, as on the web.
   Future<void> load(Worker worker) async {
-    final id = active == root.id ? null : active;
+    final opened = active;
+    final id = touched && opened != root.id ? opened : null;
     final start = worker.codingStart(id);
     unawaited(loadRepos(
             start.then((all) async => all?.repos ?? await worker.projectRepos()))
@@ -824,11 +832,31 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     await loadJobs(start.then((all) async =>
         all?.state ?? await worker.codingState(Worker.codingProject)));
     final latest = (await start)?.session;
-    // Keep the session with the latest activity, so that it shows without
-    // another request when someone taps it.
-    if (mounted && id == null && latest != null && latest.next == null) {
+    if (!mounted || id != null) return;
+    final last = touched || active != opened
+        ? null
+        : ordered
+            .where((p) => !p.archived && jobs.containsKey(p.id))
+            .firstOrNull;
+    if (last != null) setState(() => select(last));
+    if (last != null || active == opened && opened != root.id) {
+      await openJob(active,
+          first: latest?.id == active ? Future.value(latest) : null);
+    } else if (latest != null && latest.next == null) {
+      // Shows without another request when someone taps it.
       showSession(latest.id, latest);
     }
+  }
+
+  /// Starts on the session that was the latest at the last visit, until the
+  /// server tells which one is now.
+  void enterLast() {
+    final last = known
+        .where((id) => root.all.any((p) => p.id == id && !p.archived))
+        .firstOrNull;
+    if (last == null) return;
+    enter(last);
+    opening = last;
   }
 
   Future<void> loadRepos([Future<ProjectRepos>? answer]) async {
@@ -884,7 +912,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     final now = jobs[active], shown = coding[active], old = before[active];
     setState(() {});
     if (now?.trashed ?? false) return leaveDeleted();
-    if (gone(active)) return openJob(active);
+    // With the first list, [load] opens the latest session instead.
+    if ((touched || before.isNotEmpty) && gone(active)) return openJob(active);
     if (!legacyLifecycle &&
         !moving.contains(active) &&
         old?.archived == false &&
@@ -979,6 +1008,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   void route() {
     final n = inbox.target;
     if (n == null) return;
+    touched = true;
     inbox.target = null;
     if (root.all.any((p) => p.assets.any((a) => a.id == n.project))) return;
     if (!root.all.any((p) => p.id == n.project)) {
@@ -1990,7 +2020,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
 
   /// The session on the server and what was said by voice, newest first.
   List<ChatMessage> get conversation {
-    final session = coding[active] ?? kept[active], sent = sending;
+    // Nothing said shows on its own before the account is confirmed.
+    final copy = begun || touched ? kept[active] : null;
+    final session = coding[active] ?? copy, sent = sending;
     final written = [
       if (sent != null && sent.session == active) sent.message,
       if (session != null)
@@ -2470,16 +2502,24 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         onPopInvokedWithResult: (popped, _) {
           if (!popped) show(PageTab.workspace);
         },
-        child: Row(children: [
-          if (docked)
-            Material(
-                color: tokens.sunken,
-                shape: Border(right: BorderSide(color: tokens.line)),
-                child: SizedBox(width: 264, child: sessions())),
-          Expanded(
-              child: MediaQuery.removePadding(
-                  context: context, removeLeft: docked, child: page)),
-        ]));
+        child: Listener(
+            onPointerDown: (_) => touched = true,
+            // Screen readers and keyboards move the focus without a touch.
+            child: Focus(
+                canRequestFocus: false,
+                skipTraversal: true,
+                includeSemantics: false,
+                onFocusChange: (_) => touched = true,
+                child: Row(children: [
+                  if (docked)
+                    Material(
+                        color: tokens.sunken,
+                        shape: Border(right: BorderSide(color: tokens.line)),
+                        child: SizedBox(width: 264, child: sessions())),
+                  Expanded(
+                      child: MediaQuery.removePadding(
+                          context: context, removeLeft: docked, child: page)),
+                ]))));
   }
 }
 
