@@ -318,6 +318,124 @@ void main() {
     expect(server.streams.last.hasListener, isFalse);
   });
 
+  testWidgets('nothing is followed behind another page of the app', (t) async {
+    server.jobs['a']!['repo'] = 'blastoinc/vibe';
+    server.answers['coding/github/pulls'] = ([], 200);
+    await launch(t);
+    await open(t, 'Task a');
+    Future<void> settings() async {
+      await t.tap(find.byIcon(Icons.menu));
+      await settle(t);
+      await t.tap(find.byIcon(Icons.settings_outlined));
+      await settle(t);
+    }
+
+    Future<void> repository() async {
+      await t.tap(find.textContaining('vibe · main'));
+      await settle(t);
+    }
+
+    for (final (page, text) in [
+      (settings, 'Adding the cart'),
+      (repository, 'Adding the checkout')
+    ]) {
+      server.change('a', {});
+      await settle(t);
+      final streams = server.streams.length;
+      await page();
+      expect(find.byType(BackButton), findsOneWidget);
+      expect(server.streams.last.hasListener, isFalse);
+
+      // The list goes on, and what it says does not read the session.
+      final before = (reads(), lists());
+      server.jobs['a']!['status'] = 'waiting';
+      await wait(t, 10);
+      server.jobs['a']!.addAll({'status': 'running', 'partial': text});
+      await wait(t, 10);
+      await phone(t, 'paused');
+      await phone(t, 'resumed');
+      await settle(t);
+      expect(reads(), before.$1);
+      expect(lists(), greaterThan(before.$2 + 3));
+      expect(server.streams, hasLength(streams));
+
+      await t.tap(find.byType(BackButton));
+      await settle(t);
+      expect(find.text(text), findsOneWidget);
+      expect(reads(), before.$1 + 1);
+      expect(server.streams, hasLength(streams + 1));
+      server.change('a', {'partial': '$text now'});
+      await settle(t);
+      expect(find.text('$text now'), findsOneWidget);
+    }
+  });
+
+  testWidgets('a full-screen page stops the reads, and a sheet does not',
+      (t) async {
+    server.jobs['a'] = {
+      'task_id': 'a',
+      'title': 'Task a',
+      'status': 'needs_human',
+      'human_question': {
+        'question': 'Which one?',
+        'options': ['A', 'B']
+      },
+      'pr_url': 'https://github.com/blastoinc/vibe/pull/7'
+    };
+    await launch(t);
+    await open(t, 'Task a');
+    // An open pull request is read again every 10 seconds.
+    var before = reads();
+    await t.tap(find.byTooltip('Accounts'));
+    await wait(t, 10);
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(reads(), before + 1);
+    await t.tapAt(const Offset(10, 10));
+    await settle(t);
+    expect(find.byType(BottomSheet), findsNothing);
+
+    await t.tap(find.text('Choose an option'));
+    await wait(t, 3);
+    before = reads();
+    await wait(t, 30);
+    expect(reads(), before);
+    await t.tap(find.byType(BackButton));
+    await settle(t);
+    expect(reads(), before + 1);
+    await wait(t, 10);
+    expect(reads(), before + 2);
+  });
+
+  testWidgets('a session is followed again after the license is renewed',
+      (t) async {
+    await launch(t);
+    await open(t, 'Task a');
+    server.answers['coding/state'] = ({'code': 'LICENSE_SUSPENDED'}, 402);
+    await wait(t, 10);
+    expect(find.text('License suspended'), findsOneWidget);
+    expect(server.streams.single.hasListener, isFalse);
+
+    server.answers
+      ..remove('coding/state')
+      ..['app-switcher'] = (
+        {
+          'api_version': '1',
+          'switcher': {
+            'current_app': 'vibe',
+            'revision': 1,
+            'entitled_apps': <Object>[]
+          }
+        },
+        200
+      );
+    final before = reads();
+    await t.tap(find.text('Retry'));
+    await settle(t);
+    expect(find.text('License suspended'), findsNothing);
+    expect(reads(), before + 1);
+    expect(server.streams, hasLength(2));
+  });
+
   testWidgets('the text waits while a person reads further up', (t) async {
     server.jobs['a']!['chat_history'] = [
       for (var i = 0; i < 30; i++)
