@@ -79,6 +79,14 @@ void main() {
     return worker;
   }
 
+  // An open session that runs shows a spinner, so it never settles. The drawer
+  // needs more than 400 ms to close when animations are off.
+  Future<void> settle(WidgetTester t) async {
+    for (var i = 0; i < 12; i++) {
+      await t.pump(const Duration(milliseconds: 50));
+    }
+  }
+
   Future<void> launch(WidgetTester t,
       {String language = 'en',
       Project? project,
@@ -110,7 +118,7 @@ void main() {
           return opens;
         },
         save: (name, bytes) async => saved[name] = bytes));
-    await t.pumpAndSettle();
+    await settle(t);
   }
 
   Project tree() =>
@@ -121,16 +129,15 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  // An open session that runs shows a spinner, so it never settles. The drawer
-  // needs more than 400 ms to close when animations are off.
-  Future<void> settle(WidgetTester t) async {
-    for (var i = 0; i < 12; i++) {
-      await t.pump(const Duration(milliseconds: 50));
-    }
+  Future<void> openList(WidgetTester t) async {
+    await t.tap(find.byIcon(Icons.menu));
+    await settle(t);
   }
 
+  /// The latest session is open already.
   Future<void> open(WidgetTester t, String title) async {
-    await openSessions(t);
+    if (find.widgetWithText(AppBar, title).evaluate().isNotEmpty) return;
+    await openList(t);
     await t.tap(find.text(title));
     await settle(t);
   }
@@ -443,7 +450,7 @@ void main() {
           }
         });
         await launch(t, language: language);
-        await openSessions(t);
+        await openList(t);
         final titles = [
           for (final tile in t.widgetList<ListTile>(find.descendant(
               of: find.byType(Drawer), matching: find.byType(ListTile))))
@@ -499,7 +506,7 @@ void main() {
             findsOneWidget);
         expect(find.text(strings.start), findsNothing);
         await openSessions(t);
-        expect(find.text('Fix taps'), findsOneWidget);
+        expect(find.widgetWithText(ListTile, 'Fix taps'), findsOneWidget);
       });
 
       testWidgets('a refusal shows why', (t) async {

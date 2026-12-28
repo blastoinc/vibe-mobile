@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vibe_mobile/app.dart';
+import 'package:vibe_mobile/chat.dart';
 import 'package:vibe_mobile/coding.dart';
 import 'package:vibe_mobile/coding_view.dart';
 import 'package:vibe_mobile/core/i18n/date_time_format.dart';
@@ -130,6 +131,13 @@ void main() {
   }
 
   bool signed(http.Request r) => r.headers.containsKey('Authorization');
+  Finder row(String title) => find.widgetWithText(ListTile, title);
+  Finder bar(String title) => find.widgetWithText(AppBar, title);
+
+  List<String> coding() => [
+        for (final r in server.calls)
+          if (r.url.path.startsWith('/api/coding/')) r.url.path.substring(12)
+      ];
 
   void bootstrap({String? open}) => server.answers['coding/bootstrap'] = (
         {
@@ -235,7 +243,7 @@ void main() {
         gate = Completer();
         await launch(t);
         await openSessions(t);
-        double top(String title) => t.getTopLeft(find.text(title)).dy;
+        double top(String title) => t.getTopLeft(row(title)).dy;
         expect(top('Task b'), lessThan(top('Task a')));
         // The list can only be read, and nothing goes out for the account.
         final menus = find.widgetWithIcon(IconButton, Icons.more_horiz);
@@ -256,6 +264,105 @@ void main() {
         expect(reads.single.url.path, '/api/coding/bootstrap');
         expect(reads.single.headers['Authorization'], 'Bearer token-a1');
         expect(t.takeException(), isNull);
+      });
+
+      testWidgets('the latest session opens on its own', (t) async {
+        for (final (id, day) in [('a', '20'), ('b', '21'), ('c', '22')]) {
+          server.jobs[id] = job(id, 'Task $id', day: day);
+        }
+        server.jobs['c']!['archived_at'] = '2026-12-23T12:00:00Z';
+        server.jobs['d'] = {
+          ...job('d', 'Task d', day: '23'),
+          'review': {'trashed': true}
+        };
+        bootstrap(open: 'b');
+        final both = [account('a1', 'Ada'), account('a2', 'Bob')];
+        final bob = FakeCoding()
+          ..listing = true
+          ..jobs['x'] = job('x', 'Plan of Bob');
+        await save(accounts(both, language: language));
+        await launch(t,
+            answer: (r) => (r.headers['Authorization'] == 'Bearer token-a2'
+                    ? bob
+                    : server)
+                .call(r));
+        expect(bar('Task b'), findsOneWidget);
+        expect(find.text('Answer b'), findsOneWidget);
+        // It came with the list, so nothing else was asked for.
+        expect(coding(), ['bootstrap']);
+        expect(server.to('GET', 'bootstrap').single.url.queryParameters,
+            {'project': 'default', 'include_archived': '1'});
+
+        await openSettings(t);
+        await t.ensureVisible(find.text('Bob'));
+        await t.tap(find.text('Bob'));
+        await t.pumpAndSettle();
+        expect(bar('Plan of Bob'), findsOneWidget);
+        expect(find.text('Answer x'), findsOneWidget);
+      });
+
+      testWidgets('the last session shows until the server names the latest',
+          (t) async {
+        for (final (id, day) in [('a', '20'), ('b', '21')]) {
+          server.jobs[id] = job(id, 'Task $id', day: day);
+        }
+        bootstrap(open: 'b');
+        await save({
+          ...accounts([account('a1', 'Ada')], language: language),
+          'tree:$origin|a1': tree({'a': 'Task a'}),
+          'coding-listed:$origin|a1': ['a'],
+          'lists-by-account': true,
+        });
+        copies.write('a1', origin, jsonEncode([server.jobs['a']]));
+        final slow = Completer<void>();
+        gate = Completer();
+        await launch(t, answer: (r) async {
+          final reply = await server.call(r);
+          if (r.url.path.startsWith('/api/coding/')) await slow.future;
+          return reply;
+        });
+        // Nothing said shows before the account is confirmed.
+        expect(bar('Task a'), findsOneWidget);
+        expect(find.byType(ChatOutline), findsOneWidget);
+        expect(find.text('Answer a'), findsNothing);
+        expect(server.calls.where(signed), isEmpty);
+
+        await confirm(t);
+        expect(find.byType(ChatOutline), findsNothing);
+        expect(find.text('Answer a'), findsOneWidget);
+
+        slow.complete();
+        await t.pumpAndSettle();
+        expect(bar('Task b'), findsOneWidget);
+        expect(find.text('Answer b'), findsOneWidget);
+        expect(find.text('Answer a'), findsNothing);
+        expect(coding(), ['bootstrap']);
+      });
+
+      testWidgets('what someone begins at launch stays', (t) async {
+        server.jobs['b'] = job('b', 'Task b');
+        await save(accounts([account('a1', 'Ada')], language: language));
+        for (final typing in [true, false]) {
+          // The server does not know a session that has no message yet.
+          bootstrap(open: typing ? 'b' : null);
+          gate = Completer();
+          await launch(t);
+          if (typing) {
+            await t.enterText(find.byType(TextField), 'Keep me');
+          } else {
+            await t.tap(find.byTooltip(strings.newSession));
+          }
+          await t.pump();
+          await confirm(t);
+          expect(find.text('Keep me'), typing ? findsOneWidget : findsNothing);
+          expect(bar('Task b'), findsNothing);
+          expect(find.text('Answer b'), findsNothing);
+          await openSessions(t);
+          expect(row('Task b'), findsOneWidget);
+          await close(t);
+          // So that the next start is a first visit again.
+          await box.prefs.remove('coding-listed:$origin|a1');
+        }
       });
 
       testWidgets('typed words stay while the account is checked', (t) async {
@@ -312,9 +419,6 @@ void main() {
         server.jobs['a'] = job('a', 'Task a');
         await save(accounts([account('a1', 'Ada')], language: language));
         await launch(t);
-        await openSessions(t);
-        await t.tap(find.text('Task a'));
-        await t.pumpAndSettle();
         expect(find.text('Answer a'), findsOneWidget);
         await background(t);
         await close(t);
@@ -323,7 +427,7 @@ void main() {
         gate = Completer();
         await launch(t);
         await openSessions(t);
-        await t.tap(find.text('Task a'));
+        await t.tap(row('Task a'));
         await t.pumpAndSettle();
         expect(find.text('Answer a'), findsOneWidget);
         expect(server.calls.where(signed), isEmpty);
@@ -353,9 +457,6 @@ void main() {
                   .call(r);
           await save(accounts(both, language: language));
           await launch(t, answer: answer);
-          await openSessions(t);
-          await t.tap(find.text('Task a'));
-          await t.pumpAndSettle();
           expect(find.text('Answer a'), findsOneWidget);
           expect(copies.read('a1', origin), isEmpty);
           await openSettings(t);
@@ -371,7 +472,7 @@ void main() {
           gate = Completer();
           await launch(t, answer: answer);
           await openSessions(t);
-          await t.tap(find.text('Task a'));
+          await t.tap(row('Task a'));
           await t.pumpAndSettle();
           expect(find.text('Answer a'), findsOneWidget);
           expect(ada.calls, isEmpty);
@@ -393,9 +494,7 @@ void main() {
             answer: (r) => r.headers['Authorization'] == 'Bearer token-a1'
                 ? server.call(r)
                 : other(r));
-        await openSessions(t);
-        await t.tap(find.text('Task a'));
-        await t.pumpAndSettle();
+        expect(find.text('Answer a'), findsOneWidget);
         await openSettings(t);
         await t.tap(find.text('Bob'));
         await t.pumpAndSettle();
@@ -447,7 +546,7 @@ void main() {
         });
         await launch(t, answer: answer);
         await openSessions(t);
-        expect(find.text('Plan of Ada'), findsOneWidget);
+        expect(row('Plan of Ada'), findsOneWidget);
         expect(find.text('Plan of nobody'), findsNothing);
         await close(t);
 
@@ -475,6 +574,66 @@ void main() {
     expect(find.text('My notes'), findsOneWidget);
   });
 
+  testWidgets('a session that went on in a new job opens there', (t) async {
+    server.jobs['next'] = job('next', 'Task a', day: '21');
+    bootstrap(open: 'next');
+    await save({
+      ...accounts([account('a1', 'Ada')]),
+      'tree:$origin|a1': tree({'a': 'Task a'}),
+      'coding-listed:$origin|a1': ['a'],
+      'lists-by-account': true,
+    });
+    await launch(t);
+    expect(find.text('Answer next'), findsOneWidget);
+    expect(coding(), ['bootstrap']);
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpAndSettle();
+    await openSessions(t);
+    expect(row('Task a'), findsOneWidget);
+  });
+
+  testWidgets('a last session that was archived elsewhere does not open',
+      (t) async {
+    for (final typing in [false, true]) {
+      server.jobs['a'] = {
+        ...job('a', 'Task a'),
+        'archived_at': '2026-12-25T12:00:00Z'
+      };
+      bootstrap();
+      await save({
+        ...accounts([account('a1', 'Ada')]),
+        'tree:$origin|a1': tree({'a': 'Task a'}),
+        'coding-listed:$origin|a1': ['a'],
+        'lists-by-account': true,
+      });
+      gate = Completer();
+      await launch(t);
+      expect(bar('Task a'), findsOneWidget);
+      if (typing) await t.enterText(find.byType(TextField), 'Keep me');
+      await confirm(t);
+      // What was typed moves to a new session.
+      expect(bar(typing ? 'New session' : 'My project'), findsOneWidget);
+      expect(find.text('Keep me'), typing ? findsOneWidget : findsNothing);
+      expect(find.text('Answer a'), findsNothing);
+      await close(t);
+    }
+  });
+
+  testWidgets('a last session that is gone gives way to a new one', (t) async {
+    bootstrap();
+    await save({
+      ...accounts([account('a1', 'Ada')]),
+      'tree:$origin|a1': tree({'a': 'Task a'}),
+      'coding-listed:$origin|a1': ['a'],
+      'lists-by-account': true,
+    });
+    await launch(t);
+    expect(bar('My project'), findsOneWidget);
+    expect(find.byType(ChatOutline), findsNothing);
+    await openSessions(t);
+    expect(find.text('Task a'), findsNothing);
+  });
+
   testWidgets('a server without one answer is asked for each part', (t) async {
     server.jobs['a'] = job('a', 'Task a');
     await save(accounts([account('a1', 'Ada')]));
@@ -482,8 +641,10 @@ void main() {
     for (final part in ['bootstrap', 'state', 'projects']) {
       expect(server.to('GET', part), hasLength(1));
     }
+    expect(server.to('GET', 'jobs/a'), hasLength(1));
+    expect(find.text('Answer a'), findsOneWidget);
     await openSessions(t);
-    expect(find.text('Task a'), findsOneWidget);
+    expect(row('Task a'), findsOneWidget);
   });
 
   testWidgets('a part that is missing is asked for again', (t) async {
@@ -496,7 +657,9 @@ void main() {
     await launch(t);
     expect(server.to('GET', 'state'), hasLength(1));
     expect(server.to('GET', 'projects'), isEmpty);
+    expect(server.to('GET', 'jobs/a'), hasLength(1));
+    expect(find.text('Answer a'), findsOneWidget);
     await openSessions(t);
-    expect(find.text('Task a'), findsOneWidget);
+    expect(row('Task a'), findsOneWidget);
   });
 }

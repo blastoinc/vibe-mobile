@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -11,9 +12,11 @@ import 'package:vibe_mobile/app.dart';
 import 'package:vibe_mobile/car_voice.dart';
 import 'package:vibe_mobile/core/i18n/locale_controller.dart';
 import 'package:vibe_mobile/domain.dart';
+import 'package:vibe_mobile/l10n/app_localizations.dart';
 import 'package:vibe_mobile/push.dart';
 import 'package:vibe_mobile/server.dart';
 
+import 'coding_chat_test.dart' show FakeCoding, origin;
 import 'domain_test.dart' show FakePush;
 import 'helpers.dart';
 
@@ -221,4 +224,75 @@ void main() {
     await tap(find.text('Leer siguiente pregunta'));
     expect(find.textContaining('¿Quién usará'), findsOneWidget);
   });
+
+  for (final language in ['en', 'es']) {
+    testWidgets('commands keep to the project until someone chooses in $language',
+        (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final strings = lookupAppLocalizations(Locale(language));
+      final server = FakeCoding()
+        ..listing = true
+        ..jobs['a'] = {
+          'task_id': 'a',
+          'title': 'Task a',
+          'status': 'completed',
+          'report': 'Answer a'
+        }
+        ..answers['chat'] = ({'reply': 'Ready.'}, 200);
+      await prefs.setString('active', origin);
+      await prefs.setString('preferred_language', language);
+      await tester.pumpWidget(VibeApp(
+          Inbox(prefs, FakePush()), () async => null,
+          factory: (url) => Worker(url,
+              token: 'session', client: MockClient(server.call))));
+      await tester.pumpAndSettle();
+      List<Object?> asked() => [
+            for (final call in server.calls)
+              if (call.url.path == '/api/chat')
+                (jsonDecode(call.body) as Json)['projectId']
+          ];
+      List<String> ideas() => [
+            for (final key in prefs.getKeys())
+              if (key.startsWith('car.idea:')) key.split(':').last
+          ];
+      Future<void> tap(Finder target) async {
+        await tester.ensureVisible(target);
+        await tester.pumpAndSettle();
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+      }
+
+      Future<Object?> capture(String idea) async {
+        Object? answer;
+        unawaited(inbound('voiceCommand', {'command': 'capture', 'idea': idea})
+            .then((value) => answer = value));
+        await tester.pumpAndSettle();
+        return answer;
+      }
+
+      // The app opened the session on its own.
+      expect(find.text('Answer a'), findsOneWidget);
+      expect(await capture('One'), 'Ready.');
+      expect(asked(), ['root']);
+      expect(ideas(), ['root']);
+
+      // Other pages are no choice of a session.
+      await openSettings(tester, more: true);
+      await tap(find.text(strings.carTitle));
+      expect(find.text('One'), findsOneWidget);
+      await tap(find.text(strings.carStatus));
+      expect(find.text('Ready.'), findsOneWidget);
+      expect(asked(), ['root', 'root']);
+
+      await goBack(tester);
+      await goBack(tester);
+      await openSessions(tester);
+      await tap(find.widgetWithText(ListTile, 'Task a'));
+      expect(await capture('Two'), 'Ready.');
+      expect(asked(), ['root', 'root', 'a']);
+      expect(ideas(), unorderedEquals(['root', 'a']));
+    });
+  }
 }

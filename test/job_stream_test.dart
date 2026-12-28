@@ -61,6 +61,13 @@ void main() {
       'chat_messages': ['Add a cart']
     });
 
+  // An open session that runs shows a spinner, so it never settles.
+  Future<void> settle(WidgetTester t) async {
+    for (var i = 0; i < 12; i++) {
+      await t.pump(const Duration(milliseconds: 50));
+    }
+  }
+
   Future<void> launch(WidgetTester t, {String language = 'en'}) async {
     t.view.physicalSize = const Size(390, 844);
     t.view.devicePixelRatio = 1;
@@ -75,14 +82,7 @@ void main() {
     await t.pumpWidget(VibeApp(box, () async => null,
         factory: (url) =>
             Worker(url, token: 'session', client: server.client)));
-    await t.pumpAndSettle();
-  }
-
-  // An open session that runs shows a spinner, so it never settles.
-  Future<void> settle(WidgetTester t) async {
-    for (var i = 0; i < 12; i++) {
-      await t.pump(const Duration(milliseconds: 50));
-    }
+    await settle(t);
   }
 
   Future<void> soon(WidgetTester t) async {
@@ -96,7 +96,9 @@ void main() {
     }
   }
 
+  /// The latest session is open already.
   Future<void> open(WidgetTester t, String title) async {
+    if (find.widgetWithText(AppBar, title).evaluate().isNotEmpty) return;
     await t.tap(find.byIcon(Icons.menu));
     await settle(t);
     await t.tap(find.text(title));
