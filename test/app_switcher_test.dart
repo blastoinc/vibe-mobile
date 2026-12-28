@@ -282,6 +282,61 @@ void main() {
     expect(requests, 3);
   });
 
+  for (final (language, title) in [
+    ('en', 'License suspended'),
+    ('es', 'Licencia suspendida'),
+  ]) {
+    testWidgets('access changes arrive after an account switch in $language', (
+      t,
+    ) async {
+      Json account(String id, String name) => {
+        'id': id,
+        'blastoUrl': 'https://vibe.tenant.test',
+        'displayName': name,
+        'accessToken': id,
+      };
+      SharedPreferences.setMockInitialValues({
+        'preferred_language': language,
+        'blasto_accounts_v1': jsonEncode({
+          'activeAccountId': 'ada',
+          'accounts': [account('ada', 'Ada'), account('bob', 'Bob')],
+        }),
+      });
+      final inbox = Inbox(await SharedPreferences.getInstance(), FakePush());
+      final asked = <String?>[];
+      var suspended = false;
+      await t.pumpWidget(
+        VibeApp(
+          inbox,
+          () async => null,
+          factory: (_) => worker((r) async {
+            if (r.url.path != '/api/app-switcher') {
+              return http.Response('{"ok":true}', 200);
+            }
+            asked.add(r.headers['Authorization']);
+            return suspended
+                ? http.Response('{"code":"LICENSE_SUSPENDED"}', 402)
+                : response([vibe, bots]);
+          }),
+        ),
+      );
+      await t.pumpAndSettle();
+      await openSettings(t);
+      await t.tap(find.text('Bob'));
+      await t.pumpAndSettle();
+      expect(asked, ['Bearer ada', 'Bearer bob']);
+
+      suspended = true;
+      inbox.receive({'entitlements_revision': '2'});
+      await t.pumpAndSettle();
+      expect(asked, ['Bearer ada', 'Bearer bob', 'Bearer bob']);
+      expect(find.text(title), findsOneWidget);
+
+      await t.pumpWidget(const SizedBox());
+      expect(inbox.onEntitlementRevision, isNull);
+    });
+  }
+
   Future<void> render(
     WidgetTester t,
     AppSwitcher controller,
