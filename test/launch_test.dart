@@ -10,6 +10,7 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vibe_mobile/app.dart';
 import 'package:vibe_mobile/car_voice.dart';
+import 'package:vibe_mobile/chat.dart';
 import 'package:vibe_mobile/coding.dart';
 import 'package:vibe_mobile/coding_view.dart';
 import 'package:vibe_mobile/core/i18n/date_time_format.dart';
