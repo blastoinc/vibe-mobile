@@ -338,10 +338,13 @@ void main() {
     server.change('a', {'partial': 'One\n\nTwo'});
     await settle(t);
     expect(find.text('One'), findsOneWidget);
+    expect(find.text('Two'), findsNothing);
     expect(t.getTopLeft(find.text('Reply 29')), place);
 
+    // Back at the end, the rest shows without another change.
     await t.drag(list, const Offset(0, -200));
     await settle(t);
+    expect(find.text('Two'), findsOneWidget);
     server.change('a', {'partial': 'One two three'});
     await settle(t);
     expect(find.text('One two three'), findsOneWidget);
