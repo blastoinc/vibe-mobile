@@ -226,6 +226,21 @@ void main() {
           ]
         }),
         [(1, 'merged'), (2, 'conflict')]);
+    // The newest turn may not know the status yet. The list does.
+    final Json later = {
+      'id': 'core',
+      'status': 'review',
+      'pr_url': url(1),
+      'pr_head': 'abc',
+      'prs': [
+        {'url': url(1), 'title': 'Shop', 'merge_status': 'merged'}
+      ]
+    };
+    expect(read(later), [(1, 'merged')]);
+    expect(read({...later, 'merge_status': 'conflict'}), [(1, 'conflict')]);
+    expect(SessionPull.list(later).single.title, 'Shop');
+    expect(CodingSession.read(later).pull!.status, 'merged');
+    expect(CodingSession.read(later).mergeHead, '');
     expect(read({'pr_url': url(3), 'pr_unlinked': true}), isEmpty);
     for (final (pull, status) in <(Json, String)>[
       ({}, 'open'),

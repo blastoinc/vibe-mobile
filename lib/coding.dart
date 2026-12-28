@@ -144,19 +144,16 @@ class SessionPull {
       if (!_set(job['pr_unlinked'])) job['pr_url']
     ].map(_text).where((url) => url.isNotEmpty).firstOrNull;
     final others = job['prs'];
+    final known = job['merge_status'] ??
+        switch (job['status']) {
+          'pr' => 'open',
+          'merged' || 'closed' => job['status'],
+          _ => null
+        };
     final found = <String, SessionPull>{};
     for (final item in [
       if (linked != null)
-        {
-          'url': linked,
-          'title': job['pr_title'],
-          'merge_status': job['merge_status'] ??
-              switch (job['status']) {
-                'pr' => 'open',
-                'merged' || 'closed' => job['status'],
-                _ => null
-              }
-        },
+        {'url': linked, 'title': job['pr_title'], 'merge_status': known},
       if (others is List) ...others
     ]) {
       final Json data = item is Json ? item : {'url': item};
@@ -170,8 +167,15 @@ class SessionPull {
       final pull = SessionPull(url,
           title: _text(data['title']),
           status: _status(data, archived: _set(job['archived_at'])));
-      found.putIfAbsent(
-          '${pull.repo}#${pull.number}'.toLowerCase(), () => pull);
+      final key = '${pull.repo}#${pull.number}'.toLowerCase();
+      final first = found[key];
+      // The newest turn may not know the status of its pull request. The list
+      // does.
+      found[key] = first == null
+          ? pull
+          : SessionPull(first.url,
+              title: first.title.isEmpty ? pull.title : first.title,
+              status: known == null ? pull.status : first.status);
     }
     return found.values.toList();
   }
@@ -350,7 +354,8 @@ class CodingSession {
     final status = _text(j['status']), review = _map(j['review']);
     final pulls = SessionPull.list(j);
     // The commit to merge belongs to the linked pull request alone.
-    final linked = SessionPull.list({...j, 'prs': null}).firstOrNull;
+    final linked =
+        SessionPull.list({...j, 'prs': null}).isEmpty ? null : pulls.first;
     final mergeable = linked?.status == 'open' &&
         _set(j['id']) &&
         (j['kind'] ?? 'code') == 'code' &&
