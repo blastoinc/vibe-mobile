@@ -338,6 +338,72 @@ void main() {
         expect(copies.read('a1', origin), isEmpty);
       });
 
+      for (final (way, label) in [
+        ('switching accounts', 'Bob'),
+        ('adding an account', strings.addAnotherAccount),
+        ('changing the workspace', strings.workspace),
+      ]) {
+        testWidgets('opened sessions stay after $way', (t) async {
+          final both = [account('a1', 'Ada'), account('a2', 'Bob')];
+          final ada = FakeCoding()
+            ..listing = true
+            ..jobs['a'] = job('a', 'Task a');
+          Future<http.Response> answer(http.Request r) =>
+              (r.headers['Authorization'] == 'Bearer token-a1' ? ada : server)
+                  .call(r);
+          await save(accounts(both, language: language));
+          await launch(t, answer: answer);
+          await openSessions(t);
+          await t.tap(find.text('Task a'));
+          await t.pumpAndSettle();
+          expect(find.text('Answer a'), findsOneWidget);
+          expect(copies.read('a1', origin), isEmpty);
+          await openSettings(t);
+          await t.ensureVisible(find.text(label));
+          await t.tap(find.text(label));
+          await t.pumpAndSettle();
+          expect(copies.read('a1', origin).single['task_id'], 'a');
+          await close(t);
+
+          await box.prefs.setString('blasto_accounts_v1',
+              jsonEncode({'activeAccountId': 'a1', 'accounts': both}));
+          ada.calls.clear();
+          gate = Completer();
+          await launch(t, answer: answer);
+          await openSessions(t);
+          await t.tap(find.text('Task a'));
+          await t.pumpAndSettle();
+          expect(find.text('Answer a'), findsOneWidget);
+          expect(ada.calls, isEmpty);
+          await confirm(t);
+        });
+      }
+
+      testWidgets('switching to a refused account only deletes its copies',
+          (t) async {
+        final core = sso.Fake()..tokenError = 'invalid_grant';
+        server.jobs['a'] = job('a', 'Task a');
+        await save(accounts([
+          account('a1', 'Ada'),
+          account('a2', 'Bob', refresh: 'refresh-0', identity: sso.idToken())
+        ], language: language));
+        copies.write('a2', origin, '[{"task_id":"b"}]');
+        final other = through(core.client);
+        await launch(t,
+            answer: (r) => r.headers['Authorization'] == 'Bearer token-a1'
+                ? server.call(r)
+                : other(r));
+        await openSessions(t);
+        await t.tap(find.text('Task a'));
+        await t.pumpAndSettle();
+        await openSettings(t);
+        await t.tap(find.text('Bob'));
+        await t.pumpAndSettle();
+        expect(find.text(strings.coreSignIn), findsOneWidget);
+        expect(copies.read('a2', origin), isEmpty);
+        expect(copies.read('a1', origin).single['task_id'], 'a');
+      });
+
       testWidgets('an account that Core refuses goes to sign-in', (t) async {
         final core = sso.Fake()..tokenError = 'invalid_grant';
         await save({

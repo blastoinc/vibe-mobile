@@ -73,7 +73,7 @@
       "worker_local_rules": [
         "Thin-client storage delegation: never connect directly to D1, Hyperdrive, R2, S3, Azure Blob, or GCS",
         "Only local preferences, cached project trees, session state and the shared blasto_accounts_v1 store live on device. Access, refresh and ID tokens stay in that store and are sent only to the workspace origin",
-        "Session state includes a copy of the newest messages of the last 5 opened sessions, with at most 20 messages and 40000 characters each. Keep it in a folder of its own for each account, in the temporary folder of the app, which backups leave out. Never copy tokens, approvals, the queue or an answer that is still being written. Delete it on sign-out, when Blasto Core ends the session, when the session is deleted and when the account is no longer on the device",
+        "Session state includes a copy of the newest messages of the last 5 opened sessions, with at most 20 messages and 40000 characters each. Keep it in a folder of its own for each account, in the temporary folder of the app, which backups leave out. Never copy tokens, approvals, the queue or an answer that is still being written. Write it when the app leaves the screen and when the person goes to another account or workspace. Delete it on sign-out, when Blasto Core ends the session, when the session is deleted and when the account is no longer on the device",
         "Every account has its own list of sessions, also when two accounts use the same workspace"
       ]
     },
