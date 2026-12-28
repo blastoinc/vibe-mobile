@@ -26,6 +26,12 @@ class FakeCoding {
   List<String> repos = [];
   int submitStatus = 200;
   bool unreadable = false, lost = false;
+
+  /// Whether the server lists its jobs, and whether waiting work is held.
+  bool listing = false, paused = false;
+
+  /// Fixed answers by path, before anything else.
+  final answers = <String, (Object, int)>{};
   Completer<void>? hold;
 
   /// The new job that a message to a finished session starts.
@@ -44,6 +50,12 @@ class FakeCoding {
   Future<http.Response> call(http.Request r) async {
     calls.add(r);
     final path = r.url.path.replaceFirst('/api/', '');
+    if (answers[path] case (final data, final status)?) {
+      return json(data, status);
+    }
+    if (path == 'coding/state' && listing) {
+      return json({'jobs': jobs.values.toList(), 'paused': paused});
+    }
     if (path == 'coding/projects') {
       return json({
         'projects': [
@@ -160,12 +172,13 @@ void main() {
       'provider': 'claude',
       'resolved': {'model': 'opus', 'family': 'Claude', 'speed': 'deep'},
     });
-    expect(session.turn.messages, ['Fix it', 'And test it']);
+    expect(session.turn.messages.map((message) => message.text),
+        ['Fix it', 'And test it']);
     expect(session.turn.reply, 'Which one?');
     expect(session.options, ['A', 'B']);
     expect(session.repos, ['blastoinc/vibe']);
     expect(session.model, 'claude/opus');
-    expect(session.pull!.path, '/blastoinc/vibe/pull/7');
+    expect(session.pull!.url.path, '/blastoinc/vibe/pull/7');
     expect(
         CodingSession.read({'task_id': 'c', 'pr': 'https://evil.dev/a/b/pull/1'})
             .pull,
@@ -200,8 +213,10 @@ void main() {
     server.jobs['j'] = {'task_id': 'j'};
     for (final (status, path, body) in [
       ('running', 'messages', {'text': 'Go'}),
-      ('review', 'messages', {'text': 'Go', 'mode': 'steer'}),
-      ('stopped', 'messages', {'text': 'Go', 'mode': 'steer'}),
+      ('review', 'messages', {'text': 'Go'}),
+      ('paused', 'messages', {'text': 'Go'}),
+      ('stopped', 'messages', {'text': 'Go'}),
+      ('blocked', 'messages', {'text': 'Go', 'mode': 'steer'}),
       ('waiting', 'append', {'text': 'Go'}),
       ('needs_human', 'answer', {'answer': 'Go'}),
     ]) {
@@ -420,7 +435,7 @@ void main() {
     await openSessions(t);
     await t.tap(find.text('Fix taps'));
     await settle(t);
-    for (final text in ['First', 'One done', 'Third', 'Queued']) {
+    for (final text in ['First', 'One done', 'Third', 'Next up']) {
       expect(find.text(text), findsOneWidget);
     }
     expect(find.text('Second'), findsNWidgets(2));

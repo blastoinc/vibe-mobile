@@ -22,7 +22,7 @@ class SessionRepos extends StatefulWidget {
   final RepoBinding? binding;
   final ValueChanged<ProjectRepos> onAdded;
 
-  /// Opens the pipelines and pull requests of the main repository.
+  /// Opens the pull requests of the main repository.
   final VoidCallback onActivity;
 
   @override
@@ -124,7 +124,7 @@ class _SessionReposState extends State<SessionRepos> {
           dimension: minTouchTarget,
           child: Padding(
               padding: EdgeInsets.all(12),
-              child: CircularProgressIndicator(strokeWidth: 2)))
+              child: Later(CircularProgressIndicator(strokeWidth: 2))))
       : IconButton(
           tooltip: strings.sessionReposAdd(name),
           onPressed: busy.isEmpty ? () => add(name) : null,
@@ -235,7 +235,7 @@ class _SessionReposState extends State<SessionRepos> {
                   else
                     choice(name, addable: true),
                 if (loading)
-                  const LinearProgressIndicator()
+                  const Later(LinearProgressIndicator())
                 else if (failed) ...[
                   Text(strings.sessionReposLoadFailed),
                   Align(
@@ -261,7 +261,7 @@ class _SessionReposState extends State<SessionRepos> {
                       Navigator.pop(context);
                       widget.onActivity();
                     },
-                    child: Text(strings.sessionReposActivity)),
+                    child: Text(strings.pullRequests)),
               ])),
               const SizedBox(height: 8),
               Row(children: [

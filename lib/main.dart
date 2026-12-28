@@ -20,10 +20,13 @@ Future<void> main() async {
   final prefs = await SharedPreferences.getInstance();
   final push = FirebasePush();
   final inbox = Inbox(prefs, push);
+  runApp(VibeApp(inbox, pickAsset));
+  // The first screen does not wait for notifications. One that started the app
+  // opens its session as soon as it is read here.
+  await WidgetsBinding.instance.endOfFrame;
   try {
     await push.start(inbox);
   } catch (e) {
     debugPrint('Push unavailable: $e');
   }
-  runApp(VibeApp(inbox, pickAsset));
 }

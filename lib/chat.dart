@@ -1,23 +1,29 @@
 import 'package:flutter/material.dart';
 
+import 'attachments.dart';
 import 'domain.dart';
 import 'l10n/app_localizations.dart';
 import 'markdown.dart';
 import 'theme.dart';
 
-const _mono = 'Menlo';
-const _monoFallback = ['monospace'];
 const _column = 760.0;
 
 class ChatMessage {
   const ChatMessage(this.text, this.selections,
-      {this.mine = false, this.caption});
+      {this.mine = false, this.caption, this.files = const [], this.tone});
   final String text;
+  final List<SentFile> files;
+
+  /// Set for a note about the session, which nobody wrote.
+  final StatusTone? tone;
 
   /// The model that the server resolved, instead of [selections].
   final String? caption;
   final List<Selection> selections;
   final bool mine;
+
+  ChatMessage captioned(String caption) => ChatMessage(text, selections,
+      mine: mine, caption: caption, files: files, tone: tone);
 }
 
 /// Keeps the conversation and the composer in one readable column.
@@ -33,8 +39,11 @@ class ChatColumn extends StatelessWidget {
 }
 
 class MessageView extends StatelessWidget {
-  const MessageView(this.message, {super.key, this.caption});
+  const MessageView(this.message, {super.key, this.caption, this.onFile});
   final ChatMessage message;
+
+  /// Null while a file cannot be downloaded.
+  final ValueChanged<SentFile>? onFile;
 
   /// Resolved model details, shown once per exchange.
   final String? caption;
@@ -61,7 +70,13 @@ class MessageView extends StatelessWidget {
                         child: SelectableText(message.text,
                             style:
                                 const TextStyle(fontSize: 16, height: 1.45))))))
-        : _Reply(message.text);
+        : message.tone == null
+            ? _Reply(message.text)
+            : Text(message.text,
+                style: TextStyle(
+                    fontSize: 15,
+                    height: 1.45,
+                    color: tokens.status(message.tone!).text));
     return Container(
         width: double.infinity,
         padding: const EdgeInsets.symmetric(vertical: 9),
@@ -70,6 +85,8 @@ class MessageView extends StatelessWidget {
                 mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
             children: [
               body,
+              if (message.files.isNotEmpty)
+                FileLinks(message.files, onFile: onFile),
               if (caption != null)
                 Padding(
                     padding: const EdgeInsets.only(top: 6),
@@ -79,21 +96,147 @@ class MessageView extends StatelessWidget {
   }
 }
 
-/// Assistant replies render GitHub-Flavored Markdown. User messages stay plain.
-class _Reply extends StatelessWidget {
-  const _Reply(this.text);
+/// An answer while it is written. The text waits while a person reads further
+/// up, so that the lines they read stay in place. Screen readers read it on
+/// request only.
+class WritingView extends StatefulWidget {
+  const WritingView(this.text, {super.key});
   final String text;
+
+  @override
+  State<WritingView> createState() => _WritingViewState();
+}
+
+class _WritingViewState extends State<WritingView> {
+  late String text = widget.text;
+  ScrollPosition? place;
+
+  bool get atEnd => (place?.pixels ?? 0) < 40;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final next = Scrollable.maybeOf(context)?.position;
+    if (next == place) return;
+    place?.removeListener(catchUp);
+    place = next?..addListener(catchUp);
+  }
+
+  @override
+  void didUpdateWidget(WritingView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (atEnd) text = widget.text;
+  }
+
+  /// Shows what came in the meantime once the person is back at the end.
+  void catchUp() {
+    if (atEnd && text != widget.text) setState(() => text = widget.text);
+  }
+
+  @override
+  void dispose() {
+    place?.removeListener(catchUp);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      MessageView(ChatMessage(text, const []));
+}
+
+/// The files of a message.
+class FileLinks extends StatelessWidget {
+  const FileLinks(this.files, {super.key, this.onFile});
+  final List<SentFile> files;
+  final ValueChanged<SentFile>? onFile;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context)!;
+    final download = onFile;
+    return Wrap(spacing: 4, children: [
+      for (final file in files)
+        Tooltip(
+            message: strings.downloadFile(file.name),
+            child: TextButton.icon(
+                onPressed: download == null ? null : () => download(file),
+                icon: const Icon(Icons.attach_file, size: 16),
+                label: Text(file.name,
+                    maxLines: 1, overflow: TextOverflow.ellipsis)))
+    ]);
+  }
+}
+
+/// Stands in for messages that are on their way.
+class ChatOutline extends StatelessWidget {
+  const ChatOutline({super.key});
 
   @override
   Widget build(BuildContext context) {
     final tokens = BlastoTokens.of(context);
+    Widget bar(double width, {bool mine = false}) => Align(
+        alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+        child: FractionallySizedBox(
+            widthFactor: width,
+            child: Container(
+                height: mine ? 44 : 14,
+                margin: EdgeInsets.symmetric(vertical: mine ? 14 : 6),
+                decoration: BoxDecoration(
+                    color: mine ? tokens.bubble : tokens.line,
+                    borderRadius: BorderRadius.circular(mine ? 20 : 7)))));
+    return Semantics(
+        container: true,
+        label: AppLocalizations.of(context)!.loadingSession,
+        child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
+            child: ChatColumn(
+                child: Column(children: [
+              bar(.6, mine: true),
+              for (final width in [.95, .9, .7]) bar(width),
+              bar(.4, mine: true),
+              for (final width in [.9, .5]) bar(width)
+            ]))));
+  }
+}
+
+/// Assistant replies render GitHub-Flavored Markdown. User messages stay plain.
+class _Reply extends StatefulWidget {
+  const _Reply(this.text);
+  final String text;
+
+  @override
+  State<_Reply> createState() => _ReplyState();
+}
+
+class _ReplyState extends State<_Reply> {
+  /// Stays the same widget until the text or the theme changes, so that an
+  /// answer is not read again each time the session changes.
+  Widget? view;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    view = null;
+  }
+
+  @override
+  void didUpdateWidget(_Reply oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.text != widget.text) view = null;
+  }
+
+  @override
+  Widget build(BuildContext context) => view ??= markdown(context);
+
+  Widget markdown(BuildContext context) {
+    final tokens = BlastoTokens.of(context);
     final prose = TextStyle(
         fontFamily: tokens.dark ? null : 'Georgia',
         fontFamilyFallback: tokens.dark ? null : const ['serif'],
-        fontSize: tokens.dark ? 16 : 17.5,
-        height: 1.55,
+        fontSize: tokens.dark ? 15.5 : 17,
+        height: 1.6,
         color: tokens.ink);
-    return MarkdownView(text, style: prose);
+    return MarkdownView(widget.text, style: prose);
   }
 }
 
@@ -144,8 +287,8 @@ class ComposerPill extends StatelessWidget {
     final tokens = BlastoTokens.of(context);
     final style = tokens.dark
         ? const TextStyle(
-            fontFamily: _mono,
-            fontFamilyFallback: _monoFallback,
+            fontFamily: fontCode,
+            fontFamilyFallback: markdownMonoFallback,
             fontSize: 12.5)
         : Theme.of(context).textTheme.labelLarge!.copyWith(fontSize: 14);
     final content = Row(mainAxisSize: MainAxisSize.min, children: [

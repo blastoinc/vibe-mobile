@@ -1,22 +1,27 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+
+import 'coding.dart';
 import 'domain.dart';
-import 'core/i18n/date_time_format.dart';
 import 'l10n/app_localizations.dart';
 import 'repo_picker.dart';
 import 'server.dart';
 import 'theme.dart';
-import 'vcs.dart';
 
+/// The open pull requests of a repository.
 class SourceView extends StatefulWidget {
   const SourceView(
       {super.key,
       required this.worker,
       required this.binding,
       required this.onBind,
+      required this.onOpen,
       this.project});
   final Worker? worker;
   final RepoBinding? binding;
   final ValueChanged<RepoBinding> onBind;
+  final ValueChanged<Uri> onOpen;
   final String? project;
   @override
   State<SourceView> createState() => _SourceViewState();
@@ -24,280 +29,176 @@ class SourceView extends StatefulWidget {
 
 class _SourceViewState extends State<SourceView> {
   AppLocalizations get strings => AppLocalizations.of(context)!;
-  late final binding = widget.binding ??
+  RepoBinding get binding =>
+      widget.binding ??
       RepoBinding(
           VcsProvider.github, widget.worker == null ? 'blastoinc/vibe' : '');
-  late final api = VcsClient(widget.worker, binding, localization: strings);
-  late var provider = binding.provider;
-  bool pulls = false, busy = false;
-  late Future<List<Object>> data = load();
+  bool busy = false;
+  String? error;
+  late final demo = [
+    PullRequest(42, strings.navigation,
+        branch: 'feature/navigation', base: 'main', sha: '48bc934'),
+    PullRequest(43, strings.search,
+        branch: 'feature/search', base: 'main', sha: 'a1289cf', draft: true)
+  ];
+  late Future<List<PullRequest>> data = load();
 
-  Future<List<Object>> load() => pulls ? api.pullRequests() : api.pipelines();
+  Future<List<PullRequest>> load() {
+    final worker = widget.worker;
+    final pulls = worker == null
+        ? Future.value([...demo])
+        : worker.openPulls(binding.repo);
+    // A quick failure can come before the next frame listens for it.
+    return pulls..ignore();
+  }
 
   Future<void> edit() async {
     final value = await showDialog<RepoBinding>(
         context: context,
         builder: (c) => _SourceBindDialog(
-            worker: widget.worker,
-            project: widget.project,
-            provider: provider,
-            binding: binding));
+            worker: widget.worker, project: widget.project, binding: binding));
     if (mounted && value != null) widget.onBind(value);
   }
 
-  Future<void> run(Future<void> Function() action) async {
-    if (busy) return;
-    setState(() => busy = true);
-    try {
-      await action();
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(strings.repoError)));
-      }
-    }
-    if (mounted) {
-      setState(() {
-        busy = false;
-        data = load();
-      });
-    }
-  }
-
-  Future<void> confirm(PullRequest p) async {
-    final result = await showDialog<bool>(
+  Future<void> merge(PullRequest pull) async {
+    final strings = this.strings, worker = widget.worker, repo = binding.repo;
+    final agreed = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
                 scrollable: true,
-                title: Text(strings.mergePrompt(p.number)),
-                content: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(provider.label),
-                      Text(binding.repo),
-                      Text(p.title),
-                      Text('${p.branch} → ${p.base ?? binding.defaultBranch}'),
-                      Text(checks(p)),
-                    ]),
+                title: Text(pull.title),
+                content: Text(strings.confirmMergePull(repo, '${pull.number}',
+                    pull.sha.substring(0, math.min(8, pull.sha.length)))),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(c),
                       child: Text(strings.cancel)),
                   FilledButton(
                       onPressed: () => Navigator.pop(c, true),
-                      child: Text(strings.confirmMerge))
+                      child: Text(strings.merge))
                 ]));
-    if (mounted && result == true) {
-      await run(() => api.merge(p));
+    if (!mounted || agreed != true) return;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    String? problem;
+    try {
+      final merged = worker == null
+          ? demo.remove(pull)
+          : await worker.mergePull(repo, pull.number, pull.sha);
+      if (!merged) problem = strings.pullUnconfirmed;
+    } catch (e) {
+      problem = reason(e) ?? strings.requestFailed;
     }
+    if (!mounted) return;
+    setState(() {
+      busy = false;
+      error = problem;
+      data = load();
+    });
   }
 
-  Future<void> review(PullRequest p) async {
-    var body = '';
-    var action = ReviewAction.comment;
-    final form = GlobalKey<FormState>();
-    final send = await showDialog<bool>(
-        context: context,
-        builder: (c) => AlertDialog(
-                scrollable: true,
-                title: Text(strings.reviewTitle(p.number)),
-                content: Form(
-                    key: form,
-                    child: Column(children: [
-                      DropdownButtonFormField<ReviewAction>(
-                          initialValue: action,
-                          isExpanded: true,
-                          items: [
-                            for (final a in ReviewAction.values)
-                              DropdownMenuItem(
-                                  value: a, child: Text(a.localized(strings)))
-                          ],
-                          onChanged: (a) => action = a!),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                          maxLines: 3,
-                          decoration:
-                              InputDecoration(labelText: strings.reviewComment),
-                          onChanged: (s) => body = s.trim(),
-                          validator: (_) =>
-                              body.isEmpty && action != ReviewAction.approve
-                                  ? strings.enterComment
-                                  : null)
-                    ])),
-                actions: [
-                  TextButton(
-                      onPressed: () => Navigator.pop(c),
-                      child: Text(strings.cancel)),
-                  FilledButton(
-                      onPressed: () {
-                        if (form.currentState!.validate()) {
-                          Navigator.pop(c, true);
-                        }
-                      },
-                      child: Text(strings.submit))
-                ]));
-    if (mounted && send == true) {
-      await run(() => api.review(p.number, action, body));
-    }
-  }
+  /// Why the server refused, in the language of the app.
+  String? reason(Object? error) =>
+      error is WorkerError && error.reason.isNotEmpty ? error.reason : null;
 
-  String status(String value) => switch (value) {
-        'open' => strings.open,
-        'closed' => strings.closed,
-        'merged' => strings.merged,
-        'draft' => strings.draft,
-        'passed' => strings.passed,
-        'running' => strings.running,
-        'queued' => strings.queued,
-        'unknown' => strings.unknown,
-        'pending' => strings.pending,
-        'failed' => strings.failed,
-        'success' => strings.success,
-        'cancelled' || 'canceled' => strings.cancelled,
-        _ => value
-      };
-
-  String checks(PullRequest p) => [
-        strings.checks(status(p.checks)),
-        if (p.summary.isNotEmpty) p.summary
-      ].join(' · ');
-
-  Widget pipeline(Pipeline p) => Card(
-      child: ListTile(
-          title: Text(p.name),
-          subtitle:
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text([
-              p.branch,
-              p.commit,
-              if (p.duration.isNotEmpty)
-                formatPipelineDuration(p.duration, strings)
-            ].join(' · ')),
-            Wrap(
-                spacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  StatusPill(status(p.status), value: p.status),
-                  TextButton.icon(
-                      onPressed: busy ? null : () => run(() => api.rerun(p.id)),
-                      icon: const Icon(Icons.replay),
-                      label: Text(strings.rerun))
-                ])
-          ])));
-
-  Widget pull(PullRequest p) => Card(
-          child: Column(children: [
+  Widget row(PullRequest pull, bool waiting) => Card(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
         ListTile(
-            title: Text('#${p.number} ${p.title}'),
-            subtitle: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Wrap(
-                      spacing: 8,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        StatusPill(status(p.status), value: p.status),
-                        Text(
-                            '${p.branch} → ${p.base ?? binding.defaultBranch}'),
-                      ]),
-                  Text(
-                      '${checks(p)}${p.conflicts ? " · ${strings.conflicts}" : !p.mergeable && p.status == "open" ? " · ${strings.blocked}" : ""}'),
-                ])),
-        ExpansionTile(
-            key: PageStorageKey((binding, p.number)),
-            title: Text(strings.comments(p.comments.length)),
-            children: [
-              for (final comment in p.comments) ListTile(title: Text(comment))
-            ]),
-        Wrap(spacing: 8, children: [
-          TextButton(
-              onPressed: busy || p.status == 'merged' ? null : () => review(p),
-              child: Text(strings.review)),
-          FilledButton(
-              onPressed: busy || !p.ready ? null : () => confirm(p),
-              child: Text(strings.merge))
-        ]),
-        const SizedBox(height: 8)
+            title: Text('#${pull.number} ${pull.title}'),
+            subtitle: Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      StatusPill(pull.draft ? strings.draft : strings.pullOpen,
+                          tone: pull.draft
+                              ? StatusTone.neutral
+                              : StatusTone.success),
+                      Text('${pull.branch} → ${pull.base}'),
+                    ])),
+            onTap: widget.worker == null
+                ? null
+                : () => widget.onOpen(Uri.https(
+                    'github.com', '/${binding.repo}/pull/${pull.number}'))),
+        Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: FilledButton(
+                onPressed: waiting || !pull.ready ? null : () => merge(pull),
+                child: Text(strings.merge)))
       ]));
 
   @override
-  Widget build(BuildContext context) =>
-      ListView(padding: const EdgeInsets.all(16), children: [
-        DropdownButton<VcsProvider>(
-            isExpanded: true,
-            value: provider,
-            items: [
-              for (final v in VcsProvider.values)
-                DropdownMenuItem(value: v, child: Text(v.label))
-            ],
-            onChanged: busy
-                ? null
-                : (v) {
-                    if (v == null || v == provider) return;
-                    if (binding.valid) {
-                      widget.onBind(RepoBinding(v, binding.repo,
-                          defaultBranch: binding.defaultBranch));
-                    } else {
-                      setState(() => provider = v);
-                    }
-                  }),
-        ListTile(
-            title: Text(binding.valid ? binding.repo : strings.connectRepo),
-            subtitle: binding.valid ? Text(binding.defaultBranch) : null,
-            trailing: const Icon(Icons.edit_outlined),
-            onTap: busy ? null : edit),
-        if (binding.valid) ...[
-          Wrap(spacing: 8, children: [
-            for (final showPulls in [false, true])
-              ChoiceChip(
-                  showCheckmark: false,
-                  selected: pulls == showPulls,
-                  label: Text(
-                      showPulls ? strings.pullRequests : strings.pipelines),
-                  onSelected: busy
-                      ? null
-                      : (_) => setState(() {
-                            pulls = showPulls;
-                            data = load();
-                          })),
-            IconButton(
-                tooltip: strings.refresh,
-                icon: const Icon(Icons.refresh),
-                onPressed: busy ? null : () => setState(() => data = load()))
-          ]),
-          FutureBuilder<List<Object>>(
-              future: data,
-              builder: (_, snapshot) {
-                if (busy || snapshot.connectionState != ConnectionState.done) {
-                  return const LinearProgressIndicator();
-                }
-                if (snapshot.hasError) {
-                  return Text(strings.loadError);
-                }
-                final items = snapshot.requireData;
-                if (items.isEmpty) {
-                  return Text(pulls ? strings.noPulls : strings.noPipelines);
-                }
-                return Column(children: [
-                  for (final item in items)
-                    item is Pipeline
-                        ? pipeline(item)
-                        : pull(item as PullRequest)
-                ]);
-              })
-        ]
-      ]);
+  Widget build(BuildContext context) {
+    final problem = error;
+    return ListView(padding: const EdgeInsets.all(16), children: [
+      ListTile(
+          title: Text(binding.valid ? binding.repo : strings.connectRepo),
+          subtitle: binding.valid ? Text(binding.defaultBranch) : null,
+          trailing: const Icon(Icons.edit_outlined),
+          onTap: busy ? null : edit),
+      if (binding.valid && binding.provider != VcsProvider.github)
+        Text(strings.pullsGithubOnly)
+      else if (binding.valid) ...[
+        Row(children: [
+          Expanded(
+              child: Text(strings.pullRequests,
+                  style: Theme.of(context).textTheme.titleMedium)),
+          IconButton(
+              tooltip: strings.refresh,
+              icon: const Icon(Icons.refresh),
+              onPressed: busy
+                  ? null
+                  : () => setState(() {
+                        error = null;
+                        data = load();
+                      }))
+        ]),
+        if (problem != null)
+          Semantics(
+              liveRegion: true,
+              child: Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(problem,
+                      style: TextStyle(
+                          color: BlastoTokens.of(context)
+                              .status(StatusTone.danger)
+                              .text)))),
+        FutureBuilder<List<PullRequest>>(
+            future: data,
+            builder: (_, snapshot) {
+              final waiting =
+                  busy || snapshot.connectionState != ConnectionState.done;
+              if (waiting && !snapshot.hasData) {
+                return const Later(LinearProgressIndicator());
+              }
+              if (snapshot.hasError) {
+                final failure = snapshot.error;
+                return Text(failure is WorkerError && failure.status == 403
+                    ? strings.pullsNoAccess
+                    : reason(failure) ?? strings.loadError);
+              }
+              final pulls = snapshot.requireData;
+              if (pulls.isEmpty) return Text(strings.noPulls);
+              // The last list stays while the next one is on its way.
+              return Column(children: [
+                if (waiting) const Later(LinearProgressIndicator()),
+                for (final pull in pulls) row(pull, waiting)
+              ]);
+            })
+      ]
+    ]);
+  }
 }
 
 class _SourceBindDialog extends StatefulWidget {
   const _SourceBindDialog(
-      {required this.worker,
-      required this.project,
-      required this.provider,
-      required this.binding});
+      {required this.worker, required this.project, required this.binding});
   final Worker? worker;
   final String? project;
-  final VcsProvider provider;
   final RepoBinding binding;
 
   @override
@@ -320,14 +221,13 @@ class _SourceBindDialogState extends State<_SourceBindDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
       scrollable: true,
-      title: Text(widget.provider.label),
+      title: Text(strings.connectRepo),
       content: Form(
           key: form,
           child: Column(children: [
             RepoPicker(
                 worker: widget.worker,
                 project: widget.project,
-                github: widget.provider == VcsProvider.github,
                 initialValue: repo,
                 labelText: strings.repository,
                 hintText: strings.ownerRepo,
@@ -341,9 +241,8 @@ class _SourceBindDialogState extends State<_SourceBindDialog> {
                     });
                   }
                 },
-                validator: (_) => RepoBinding(widget.provider, repo).valid
-                    ? null
-                    : strings.enterRepo),
+                validator: (_) =>
+                    RepoBinding.named(repo) ? null : strings.enterRepo),
             const SizedBox(height: 12),
             TextFormField(
                 controller: branchField,
@@ -360,14 +259,12 @@ class _SourceBindDialogState extends State<_SourceBindDialog> {
               if (form.currentState!.validate()) {
                 Navigator.pop(
                     context,
-                    RepoBinding(widget.provider, repo,
+                    RepoBinding(VcsProvider.github, repo,
                         defaultBranch: branch,
-                        others: widget.provider == widget.binding.provider
-                            ? [
-                                for (final other in widget.binding.others)
-                                  if (other != repo) other
-                              ]
-                            : const []));
+                        others: [
+                          for (final other in widget.binding.others)
+                            if (other != repo) other
+                        ]));
               }
             },
             child: Text(strings.save))

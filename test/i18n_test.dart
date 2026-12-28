@@ -241,7 +241,6 @@ void main() {
     final past = now.subtract(const Duration(minutes: 2));
     expect(formatRelativeTime(past, en, now: now), '2m ago');
     expect(formatRelativeTime(past, es, now: now), 'hace 2 min');
-    expect(formatPipelineDuration('2m 14s', es), '2 min 14 s');
   });
 
   test('optional authenticated preference sync and legacy fallback', () async {

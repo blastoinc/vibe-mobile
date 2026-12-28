@@ -3,12 +3,12 @@
   "kind": "service",
   "service": "vibe-app",
   "repo": "blastoinc/vibe-mobile",
-  "revision": 16,
+  "revision": 22,
   "spec": "Blasto v5",
   "owner": "Blasto Inc",
   "repository": "blastoinc/vibe-mobile",
   "help": {
-    "release": "2026-12-22",
+    "release": "2026-12-28",
     "languages": ["en", "es"],
     "articles": ["start", "core", "planning", "git", "apps", "support"],
     "service": "vibe",
@@ -17,7 +17,7 @@
         "method": "GET", "path": "/api/help/docs",
         "query": ["lang"],
         "response": ["app_version", "language", "articles"],
-        "fallback": "Use bundled articles for missing data, other releases or other languages."
+        "fallback": "Use bundled articles for missing data, other releases or other languages. The start, planning, apps and support guides are always the bundled ones, because their screens differ on the phone."
       },
       {
         "method": "POST", "path": "/api/help/ask",
@@ -47,6 +47,7 @@
     "maxSentences": 2,
     "worker": "POST /api/chat",
     "offline": "Local project and latest idea, sample question",
+    "project": "The project until a person chooses or starts a session, sends a message or opens a notification. The session that the app opens on its own does not count.",
     "iosRelease": "Customer iOS builds omit CarPlay scene and capability declarations until Apple grants a CarPlay entitlement. Phone and Siri stay available. Restoring CarPlay requires the granted entitlement, a CarPlay scene and a CarPlay scene delegate."
   },
   "purpose": "Blasto Vibe for iOS and Android: a thin Flutter client that delegates durable storage, source control credentials and AI execution to the Blasto Vibe Worker API.",
@@ -72,7 +73,9 @@
       "blob_backends": ["delegated_to_vibe_worker"],
       "worker_local_rules": [
         "Thin-client storage delegation: never connect directly to D1, Hyperdrive, R2, S3, Azure Blob, or GCS",
-        "Only local preferences, cached project trees, session state and the shared blasto_accounts_v1 store live on device. Access, refresh and ID tokens stay in that store and are sent only to the workspace origin"
+        "Only local preferences, cached project trees, session state and the shared blasto_accounts_v1 store live on device. Access, refresh and ID tokens stay in that store and are sent only to the workspace origin",
+        "Session state includes a copy of the newest messages of the last 5 opened sessions, with at most 20 messages and 40000 characters each. Keep it in a folder of its own for each account, in the temporary folder of the app, which backups leave out. Never copy tokens, approvals, the queue or an answer that is still being written. Write it when the app leaves the screen and when the person goes to another account or workspace. Delete it on sign-out, when Blasto Core ends the session, when the session is deleted and when the account is no longer on the device",
+        "Every account has its own list of sessions, also when two accounts use the same workspace"
       ]
     },
     "auth": {
@@ -103,7 +106,7 @@
     },
     {
       "id": "searchable-repo-picker",
-      "rule": "Repository and source-control inputs use a searchable picker. List GitHub repositories with GET /api/coding/github/repos and fall back to GET /api/github/repos. Create a repository with POST /api/coding/github/repos using name, optional org and description, private true and auto_init true, then select the returned full_name. Show private or public status. Keep manual owner/repo entry in Demo, offline, when GitHub is not connected, or when the binding is Bitbucket or Origin.",
+      "rule": "Repository and source-control inputs use a searchable picker. List GitHub repositories with GET /api/coding/github/repos and fall back to GET /api/github/repos. Create a repository with POST /api/coding/github/repos using name, optional org and description, private true and auto_init true, then select the returned full_name. Show private or public status. Keep manual owner/repo entry in Demo, offline, or when GitHub is not connected.",
       "severity": "must"
     },
     {
@@ -118,7 +121,7 @@
     },
     {
       "id": "shared-accounts",
-      "rule": "Share one blasto_accounts_v1 document across Blasto Bots, Blasto Vibe, Blasto Pulse and Blasto Command Center. The document is {activeAccountId, accounts:[{id, blastoUrl, email, displayName, accessToken, refreshToken, idToken, expiresAt, addedAt}]}. iOS reads and writes it in Keychain access group 4A65AJT797.dev.blasto.shared with service dev.blasto.shared.accounts. Android stores it encrypted and exposes a signature-protected ContentProvider at <applicationId>.blasto_accounts, then merges peer providers on startup. On launch, use activeAccountId when a saved account is present. The account menu lists the active account, other saved accounts, Add another account, Scan QR to sign in another device and Sign out.",
+      "rule": "Share one blasto_accounts_v1 document across Blasto Bots, Blasto Vibe, Blasto Pulse and Blasto Command Center. The document is {activeAccountId, accounts:[{id, blastoUrl, email, displayName, accessToken, refreshToken, idToken, expiresAt, addedAt}]}. iOS reads and writes it in Keychain access group 4A65AJT797.dev.blasto.shared with service dev.blasto.shared.accounts. Android stores it encrypted and exposes a signature-protected ContentProvider at <applicationId>.blasto_accounts, then merges peer providers on startup. On launch, use activeAccountId when a saved account is present. Show its saved sessions at once and check the workspace and the account behind them. Until the account is confirmed, send nothing with its token, keep every action off except reading and typing, and never show the data of another account. An account that is refused or cannot be checked goes to the sign-in screen. The account menu lists the active account, other saved accounts, Add another account, Scan QR to sign in another device and Sign out.",
       "severity": "must"
     },
     {
@@ -148,7 +151,12 @@
     },
     {
       "id": "vcs-merge-confirmation",
-      "rule": "Merge only an open, mergeable, conflict-free pull request with passing checks, after the user confirms the target. Always squash.",
+      "rule": "The repository screen lists the open GitHub pull requests of the repository with GET /api/coding/github/pulls. Merge only an open pull request that is not a draft, after the user confirms the repository, the number and the commit. The screen and a session both merge with POST /api/coding/github/pulls/merge at the commit that the app showed, and send the strategy squash. The server and GitHub decide about conflicts and required checks, and the app shows why they refuse. Without a confirmation from GitHub, never report it as merged. Saved Bitbucket and Origin bindings still load and ask for a GitHub repository. Do not offer pipelines, reviews or other providers until Vibe serves them.",
+      "severity": "must"
+    },
+    {
+      "id": "pull-request-links",
+      "rule": "The pull requests of a session and of the repository screen open in the default browser of the device, never in a browser inside the app, and only over HTTPS. The device may give the link to an installed GitHub app. When nothing can open the link, say so in the language of the app. Sign-in, sign-out, renewal and pages of Blasto Core keep the browser inside the app. lib/access.dart holds both.",
       "severity": "must"
     },
     {
@@ -183,12 +191,17 @@
     },
     {
       "id": "minimal-chrome",
-      "rule": "The bar holds the menu, the session title and new session. The drawer, or a docked rail from 900 logical pixels, holds the app mark, new session, sessions and Settings. The composer holds attach, repository, branch, model and send. Settings holds appearance, language, workspace, sign-out and one More section with push, email preferences, guided setup, Voice & Car Mode, Help & Docs and Schedules. A session is a project. A new one inherits the repository binding and takes its title from the first message. Idea, worksheet, context, sharing, activity, assets, inbox, sub-project, storage, email admin and BlastoSpec status screens are removed. Notification taps for assets or inbox open the session.",
+      "rule": "The bar holds the menu, the session title and new session. The drawer, or a docked rail from 900 logical pixels, holds the app mark, new session, sessions and Settings. Sessions are listed by latest activity, with a blue ring while one works and a dot when it needs someone (yellow), finished (green) or failed (red). The composer holds attach, repository, branch, model and send. Send turns into Stop task while the open session works and nothing is typed or attached. Settings holds appearance, language, workspace, links to Machines and AI keys in Blasto Core (the one in the app switcher, then the one that signed the account in, then the one for the address of Vibe), sign-out and one More section with push, email preferences, guided setup, Voice & Car Mode, Help & Docs and Schedules. A session is a project. A new one inherits the repository binding and takes its title from the first message. Idea, worksheet, context, sharing, activity, assets, inbox, sub-project, storage, email admin and BlastoSpec status screens are removed. Notification taps for assets or inbox open the session.",
       "severity": "must"
     },
     {
       "id": "coding-session-messages",
-      "rule": "Messages of a signed-in account use Coding sessions, as on the web. The first message submits a task under an ID that the app chose, so a second try cannot start it twice. Later messages answer a question, add to a waiting task or go to the message queue of the session. Show the messages, status, answer, queued messages and pull request, follow the session to its newest turn and read it again while it is live and the app is open. A message that the server refuses goes back into the composer. Demo stays on the device. Voice and car commands keep their routes. lib/coding_view.dart shows the session.",
+      "rule": "Messages of a signed-in account use Coding sessions, as on the web. The first message submits a task under an ID that the app chose, so a second try cannot start it twice. Later messages answer a question, add to a waiting task or go to the message queue of the session. A message without words sends its files under their names. Without a choice of its own, a message to a turn that runs or is held follows the queue or steer preference in Blasto Core. Queued messages can be steered or sent now, or removed. Show the messages with their files, status, answer, queued messages, interrupted and stopped turns, why a turn failed and what to do about it, and every pull request with its status: open, conflict, merged, closed or archived. Those of earlier turns stay after a follow-up message. The Open pull request button opens the one of the current turn, or else the latest of the earlier turns, and only the one of the current turn can be merged. Follow the session to its newest turn. While a turn waits or runs, take its changes from GET /api/coding/jobs/{id}/stream. Read the session again every 2 seconds while it is live without a stream, and every 10 seconds while a pull request can still change. Do all of this only while the app is open and the session is on screen, not behind Settings, the repository screen or another full-screen page. Read the session at once when it is back on screen. Show partial as the answer being written, and keep a finished text until the next one starts or the turn ends. Never save it, animate it or announce it to screen readers, and hold it still while a person reads further up, until they are back at the end. Build only the messages near the screen, and do not read an answer as Markdown again until its text changes. Read JSON above 50 KB on another thread. When a session opens for the first time, show the outline of a conversation until its messages arrive. After that, its messages stay while they are read again. In the workspace, a spinner or progress bar for a wait shows only after 200 ms. Every session keeps its place in the conversation, and the text and files that were not sent, until the workspace closes. Never write them to the device. A tap on a notification opens the session at its newest message. When a notification arrives while the app is open, read the open session at once if it is about that one and no stream brings it, and the list if it is about another one or the session is not on screen. While Blasto Core is unreachable, show the copy that Vibe saved and when. While work is paused, say so and offer to start it. A message that the server refuses goes back into the composer, with the reason that the server gives in the language of the app. Demo stays on the device. Voice and car commands keep their routes. lib/coding_view.dart shows the session.",
+      "severity": "must"
+    },
+    {
+      "id": "message-attachments",
+      "rule": "The upload policy of the server is the only list of file types and limits. Read GET /api/attachments/policy when a file is attached, tell what the server would refuse before the upload and let the server repeat every check. Without a policy only the server checks. Download a file with an authenticated request and save it where the person chooses. Never put a session in a URL. lib/attachments.dart holds the checks.",
       "severity": "must"
     },
     {
@@ -198,7 +211,7 @@
     },
     {
       "id": "coding-session-lifecycle",
-      "rule": "Archive, restore and delete coding sessions with POST /api/coding/jobs/{id}/archive, POST /api/coding/jobs/{id}/unarchive and POST /api/coding/jobs/{id}/delete or DELETE /api/coding/jobs/{id}. Pass project as a query param and send {} on writes. GET /api/coding/state and GET /api/coding/copy omit archived jobs unless include_archived=1. GET /api/coding/jobs/{id} still opens an archived job and includes archived_at. Confirm before delete. If the open session is archived or deleted, select another active session or start a new one. Demo keeps archive, restore and delete on device. Older Workers that lack these routes keep local session actions.",
+      "rule": "Start with GET /api/coding/bootstrap and use the separate routes for what it leaves out. Until the first answer, show the saved list in the order of the last visit. At the start, open the active session with the latest activity, as on the web. Until the server names it, start on the one that was the latest at the last visit, and show an outline in place of its messages until the account is confirmed. This never takes a person away from what they have begun: after a touch, typed text or a notification, what they see stays. Read the list again every 5 seconds while the app is open, or every 15 seconds while the open session comes from the event stream, with archived jobs. Follow names, archives and deletions from other devices, and hide jobs in the trash. A session that the server never listed stays on the device. Pause, stop or resume a turn with POST /api/coding/jobs/{id}/pause, /stop and /resume, and confirm before interrupting one that runs. Steer on a waiting message sends it at once without a question, as on the web. Approve a result with POST /api/coding/review and its version. Show an archive, a restore and an approval at once. If the server does not accept one, go back to what was there before with the reason, but do not take a person away from what they are writing. The list of the server does not undo an archive or a restore that still waits for its answer. Never send an approval twice: after a try without an answer, first ask GET /api/coding/jobs/{id} whether the same version still waits, and send nothing when it does not or when nobody can tell. Archive, restore and delete coding sessions with POST /api/coding/jobs/{id}/archive, POST /api/coding/jobs/{id}/unarchive and POST /api/coding/jobs/{id}/delete or DELETE /api/coding/jobs/{id}. Pass project as a query param and send {} on writes. GET /api/coding/state and GET /api/coding/copy omit archived jobs unless include_archived=1. GET /api/coding/jobs/{id} still opens an archived job and includes archived_at. Confirm before delete. If the open session is archived or deleted, here or on another device, select another active session or start a new one. Before leaving a session that is no longer listed, ask for it, because it may have moved to its next job. Text and files that were not sent move to a new session, also when the session was not open: it stays in the list until someone opens it. Demo keeps archive, restore and delete on device. Older Workers that lack these routes keep local session actions.",
       "severity": "must"
     },
     {
@@ -250,15 +263,22 @@
           "required_request_fields": ["project", "repo"] }
       ],
       "optional_endpoints": [
+        { "method": "GET", "path": "/api/coding/bootstrap",
+          "query": ["project", "include_archived", "job"],
+          "response": ["projects", "state", "job"],
+          "notes": "The answers of projects, state and one job in one request, asked for once when the app starts. Without job it is the session with the latest activity. The app reads a part that is null on its own route, and every part when the server has no such route." },
+        { "method": "GET", "path": "/api/coding/jobs/{id}/stream",
+          "query": ["project"],
+          "notes": "Server-sent events of the open session while it waits or runs. Event job has the same JSON as GET /api/coding/jobs/{id} each time it changes, and event end closes the stream. The session goes in the Authorization header, never in the URL. When the server closes the connection without end, the app connects again after the retry time, but not before 2 seconds. After end, an error, another answer or 25 seconds of silence, the app reads the job again on its own route. It asks for the stream again after 5 seconds, or after 30 seconds if no job came from it." },
         { "method": "GET", "path": "/api/coding/state",
           "query": ["project", "include_archived"],
-          "notes": "Omits archived jobs unless include_archived is 1 or true. Jobs include archived_at." },
+          "notes": "Omits archived jobs unless include_archived is 1 or true, and the app always asks for them. Jobs include archived_at and optional status, updated_at, created_at and review.trashed. Optional paused tells that waiting work is held. Read again every 5 seconds while the app is open, or every 15 seconds while the open session comes from the event stream." },
         { "method": "GET", "path": "/api/coding/copy",
-          "query": ["project", "include_archived"],
-          "notes": "Saved copy used when state is unavailable. Same archive filter as state." },
+          "query": ["project", "include_archived", "job"],
+          "notes": "Saved copy used when state is unavailable, with optional synced_at. Same archive filter as state. With job, the saved copy of one session, used when Blasto Core is unreachable." },
         { "method": "GET", "path": "/api/coding/jobs/{id}",
           "query": ["project"],
-          "notes": "Archived jobs stay readable and include archived_at. Read again every 4 seconds while the open session is live. Optional chat_messages, chat_history, chat_queue, chat_next, repos, report, human_question, resolved and pr_url default to empty." },
+          "notes": "Archived jobs stay readable and include archived_at. Read again every 2 seconds while the open session is live and no event stream brings it. Optional partial is the text that a running turn writes now, and events hold the finished texts. Optional chat_messages, chat_attachments, chat_history, chat_queue, chat_next, repos, report, error, human_question, resolved, review, pr_url, pr_title, pr_head, pr_error, merge_status and prs default to empty. prs lists the pull requests of the whole session, oldest first, as links or as objects with url, title and merge_status or state. The pr_url and other pr_ fields are those of this job alone." },
         { "method": "POST", "path": "/api/coding/tasks/submit",
           "query": ["project"],
           "request": ["id", "spec", "kind", "work_type", "repo", "repos", "provider", "model", "attachment_ids"],
@@ -267,10 +287,34 @@
           "query": ["project"],
           "request": ["text", "mode", "attachment_ids"],
           "response": ["result", "task_id"],
-          "notes": "Without mode while a turn runs, so the preference in Blasto Core decides. mode is steer when no turn runs, so the message goes out now." },
+          "notes": "Without mode, so the preference in Blasto Core decides. mode is steer only after a failed turn, which nothing else gets a message past." },
         { "method": "DELETE", "path": "/api/coding/jobs/{id}/messages/{messageId}",
           "query": ["project"],
           "notes": "Removes a queued message." },
+        { "method": "POST", "path": "/api/coding/jobs/{id}/messages/{messageId}/steer",
+          "query": ["project"], "request": [],
+          "notes": "Sends a queued message now and interrupts a turn that runs." },
+        { "method": "POST", "path": "/api/coding/jobs/{id}/pause",
+          "query": ["project"], "request": [],
+          "notes": "Holds a waiting or running turn." },
+        { "method": "POST", "path": "/api/coding/jobs/{id}/stop",
+          "query": ["project"], "request": [],
+          "notes": "Ends a turn. Its output stays in the session." },
+        { "method": "POST", "path": "/api/coding/jobs/{id}/resume",
+          "query": ["project"], "request": [],
+          "notes": "Continues a paused or stopped turn." },
+        { "method": "POST", "path": "/api/coding/review",
+          "query": ["project"], "request": ["action", "items"],
+          "notes": "action is approve. items hold task_id and the review version on screen." },
+        { "method": "POST", "path": "/api/coding/control",
+          "query": ["project"], "request": ["action"],
+          "notes": "action is resume. Starts waiting work of the project again." },
+        { "method": "GET", "path": "/api/coding/github/pulls",
+          "query": ["project", "repo"],
+          "notes": "The JSON array of open pull requests as GitHub returns it. The app reads number, title, state, draft, head.ref, head.sha and base.ref. 403 means that no GitHub account can read the repository." },
+        { "method": "POST", "path": "/api/coding/github/pulls/merge",
+          "query": ["project"], "request": ["repo", "number", "sha", "strategy"], "response": ["merged"],
+          "notes": "strategy is squash. sha is pr_head, or head.sha of a listed pull request. Anything but merged true is not a merge." },
         { "method": "POST", "path": "/api/coding/jobs/{id}/answer",
           "query": ["project"], "request": ["answer", "attachment_ids"] },
         { "method": "POST", "path": "/api/coding/jobs/{id}/append",
@@ -284,6 +328,11 @@
         { "method": "POST", "path": "/api/attachments",
           "request": ["file"], "response": ["attachment"],
           "notes": "Multipart upload. Messages name the file with attachment_ids." },
+        { "method": "GET", "path": "/api/attachments/policy",
+          "response": ["policy"],
+          "notes": "Limits, extensions and blocked extensions. 404 without file storage, so only the server checks." },
+        { "method": "GET", "path": "/api/attachments/{id}",
+          "notes": "The bytes of a file on a message, for people who can read the session." },
         { "method": "POST", "path": "/api/coding/jobs/{id}/archive",
           "query": ["project"],
           "request": [],
@@ -340,14 +389,20 @@
       "interface": "vibe.vcs.v1",
       "api_version": "v1",
       "required_capabilities": ["vcs_github", "vcs_bitbucket", "vcs_origin", "pipelines", "pulls", "merge_guardrails"],
-      "required_endpoints": [
-        { "method": "GET", "path": "/api/vcs/{provider}/repos/{owner}/{repo}/pipelines" },
-        { "method": "POST", "path": "/api/vcs/{provider}/repos/{owner}/{repo}/pipelines/{runId}/rerun" },
-        { "method": "GET", "path": "/api/vcs/{provider}/repos/{owner}/{repo}/pulls" },
-        { "method": "POST", "path": "/api/vcs/{provider}/repos/{owner}/{repo}/pulls/{number}/comments" },
-        { "method": "POST", "path": "/api/vcs/{provider}/repos/{owner}/{repo}/pulls/{number}/merge" }
+      "required_endpoints": [],
+      "optional_endpoints": [
+        { "method": "GET", "path": "/api/vcs/{provider}/repos/{owner}/{repo}/pipelines",
+          "notes": "Planned: Vibe does not serve this route, and the app does not call it." },
+        { "method": "POST", "path": "/api/vcs/{provider}/repos/{owner}/{repo}/pipelines/{runId}/rerun",
+          "notes": "Planned: Vibe does not serve this route, and the app does not call it." },
+        { "method": "GET", "path": "/api/vcs/{provider}/repos/{owner}/{repo}/pulls",
+          "notes": "Planned: Vibe does not serve this route, and the app does not call it." },
+        { "method": "POST", "path": "/api/vcs/{provider}/repos/{owner}/{repo}/pulls/{number}/comments",
+          "notes": "Planned: Vibe does not serve this route, and the app does not call it." },
+        { "method": "POST", "path": "/api/vcs/{provider}/repos/{owner}/{repo}/pulls/{number}/merge",
+          "notes": "Planned: Vibe does not serve this route, and the app does not call it." }
       ],
-      "fallback_behavior": "Report that repository data or the action is unavailable; never report a failed re-run, review or merge as done."
+      "fallback_behavior": "The app uses the GitHub pull request routes of the coding interface."
     },
     {
       "service": "vibe",

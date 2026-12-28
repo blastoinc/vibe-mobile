@@ -223,45 +223,12 @@
   "defaultBranch": "Rama predeterminada",
   "enterBranch": "Introduzca una rama",
   "save": "Guardar",
-  "repoError": "Falló la solicitud. Compruebe el estado del repositorio antes de volver a intentarlo.",
-  "mergePrompt": "¿Fusionar #{number}?",
-  "@mergePrompt": {
-    "placeholders": {
-      "number": {
-        "type": "int"
-      }
-    }
-  },
-  "confirmMerge": "Confirmar fusión",
-  "reviewTitle": "Revisar #{number}",
-  "@reviewTitle": {
-    "placeholders": {
-      "number": {
-        "type": "int"
-      }
-    }
-  },
-  "reviewComment": "Comentario de revisión",
-  "enterComment": "Escriba un comentario",
-  "submit": "Enviar",
-  "rerun": "Volver a ejecutar",
-  "comments": "Comentarios ({count})",
-  "@comments": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "review": "Revisar",
   "merge": "Fusionar",
   "connectRepo": "Conectar repositorio",
   "pullRequests": "Solicitudes de cambio",
-  "pipelines": "Flujos de CI / Acciones",
   "refresh": "Actualizar",
   "loadError": "No se pudieron cargar los datos del repositorio. Actualice para volver a intentarlo.",
   "noPulls": "Sin solicitudes de cambio",
-  "noPipelines": "Sin flujos de CI",
   "language": "Idioma",
   "systemDefault": "Predeterminado del sistema",
   "english": "English",
@@ -281,47 +248,12 @@
   "audio": "audio",
   "video": "vídeo",
   "file": "archivo",
-  "checks": "Comprobaciones: {status}",
-  "@checks": {
-    "placeholders": {
-      "status": {
-        "type": "String"
-      }
-    }
-  },
-  "conflicts": "Conflictos",
-  "blocked": "Fusión bloqueada",
-  "comment": "Comentar",
   "approve": "Aprobar",
-  "requestChanges": "Solicitar cambios",
-  "buildTest": "Compilar y probar",
-  "preview": "Vista previa",
   "navigation": "Mejorar la navegación del proyecto",
   "search": "Añadir búsqueda",
-  "sampleComment": "Sam: Me parece bien.",
-  "yourReview": "Usted · {action} {body}",
-  "@yourReview": {
-    "placeholders": {
-      "action": {
-        "type": "String"
-      },
-      "body": {
-        "type": "String"
-      }
-    }
-  },
-  "passed": "correcto",
-  "running": "en curso",
-  "queued": "en cola",
-  "open": "abierta",
-  "draft": "borrador",
-  "merged": "fusionada",
-  "closed": "cerrada",
-  "failed": "fallido",
+  "draft": "Borrador",
   "unknown": "desconocido",
   "pending": "pendiente",
-  "cancelled": "cancelado",
-  "success": "éxito",
   "minutes": "{value} min",
   "@minutes": {
     "placeholders": {
@@ -463,8 +395,8 @@
   "helpStartTitle": "Primeros pasos con Blasto Vibe",
   "helpStartCategory": "Inicio",
   "helpStartSummary": "Inicie una sesión en su espacio de trabajo y envíe el primer mensaje.",
-  "helpStartBody": "Abra el menú, elija Nueva sesión y envíe un mensaje. La sesión toma el título de ese primer mensaje. Utilice el menú de la sesión para archivarla o eliminarla después de confirmar. Abra Archivadas para restaurar una sesión.\n\nAdjunte un archivo, elija un repositorio y seleccione un modelo en el redactor. Ajustes incluye la apariencia, el idioma, el espacio de trabajo y el cierre de sesión.",
-  "helpStartKeywords": "espacios, proyectos, sesiones, crear, empezar, archivar, eliminar",
+  "helpStartBody": "Abra el menú, elija Nueva sesión y envíe un mensaje. La sesión toma el título de ese primer mensaje. Pulse el botón del repositorio para elegir uno o varios repositorios para la sesión o para agregar uno al proyecto. Los cambios y la solicitud de cambios de la sesión corresponden al repositorio principal. El agente enlaza en su respuesta las solicitudes de los demás. Seleccione un modelo en el redactor antes del primer mensaje.\n\nAdjunte hasta 10 archivos con el clip. El agente lee el texto de documentos, hojas de cálculo, código y archivos comprimidos. De las imágenes, el audio y el video solo recibe el nombre y el tipo.\n\nMientras se ejecuta una tarea, un mensaje nuevo espera y se envía después de la respuesta actual. Para interrumpir la respuesta, pulse Redirigir junto al mensaje en cola. Para que sea la opción predeterminada de todos los mensajes, abra Configuración en Blasto Core, luego Mensajes en Blasto Vibe. Un anillo azul señala la sesión que está trabajando. Un punto amarillo indica que requiere su atención, uno verde que terminó y uno rojo que falló.\n\nUtilice el menú de la sesión para pausar o detener una tarea, archivar la sesión o eliminarla después de confirmar. Abra Archivadas para restaurar una sesión. Ajustes incluye la apariencia, el idioma, el espacio de trabajo y el cierre de sesión. Las máquinas y las claves de IA se abren en Blasto Core.",
+  "helpStartKeywords": "archivos, adjuntos, espacios, proyectos, sesiones, crear, empezar, archivar, eliminar",
   "helpCoreTitle": "Conectar con Blasto Core y configurar la IA personal",
   "helpCoreCategory": "Configuración",
   "helpCoreSummary": "Use su propio proveedor y modelo de IA para recibir ayuda.",
@@ -473,22 +405,22 @@
   "helpPlanningTitle": "Programaciones y configuración guiada",
   "helpPlanningCategory": "Planificación",
   "helpPlanningSummary": "Ejecute una tarea con una programación diaria o semanal.",
-  "helpPlanningBody": "Abra Ajustes, luego Más y después Tareas programadas. Cree una tarea diaria o semanal en la zona horaria de este dispositivo. Ponga en pausa, reanude o ejecute una programación cuando lo necesite.\n\nLa configuración guiada y las preferencias de correo también están en Más. Los proyectos siguen siendo privados salvo que los comparta desde Blasto Vibe en la web.",
+  "helpPlanningBody": "Abra Ajustes, luego Más y después Tareas programadas. Cree una tarea diaria o semanal en la zona horaria de este dispositivo. Ponga en pausa, reanude o ejecute una programación cuando lo necesite.\n\nLa configuración guiada y las preferencias de correo también están en Más. Los proyectos siguen siendo privados salvo que los comparta desde Blasto Vibe en la web. Los planes que envía Blasto Pulse también se abren allí.",
   "helpPlanningKeywords": "programacion, diaria, semanal, configuracion, correo, planificacion",
   "helpGitTitle": "Control de versiones (Git / VCS) y entrega de código",
   "helpGitCategory": "Desarrollo",
   "helpGitSummary": "Prepare una rama para revisión y compruebe si se puede fusionar.",
-  "helpGitBody": "Busque un repositorio o cree uno nuevo y seleccione la rama en el control de versiones. Si GitHub no está conectado, introduzca propietario/repositorio manualmente. Para entregar el código, incluya en la solicitud de cambios la rama, el cambio, cómo verificarlo y las dudas pendientes.\n\nRevise las diferencias y los resultados de la integración continua. Resuelva los conflictos y las comprobaciones fallidas antes de fusionar. Confirme la rama de destino. Las fusiones siempre se compactan. El servidor vuelve a verificar los permisos, el estado abierto, las comprobaciones y la posibilidad de fusión.",
+  "helpGitBody": "Cuando termine una tarea de programación, abra la solicitud de cambios desde la sesión. Después de otro mensaje, las solicitudes de cambios anteriores siguen enlazadas en la sesión. Revise el resumen breve y fusione con un solo botón Fusionar. El servidor vuelve a comprobar que la solicitud esté abierta, sin conflictos y lista para fusionarse.",
   "helpGitKeywords": "git, vcs, github, bitbucket, fusionar, integración, rama, pull request",
   "helpAppsTitle": "Blasto Vibe Mobile y Desktop",
   "helpAppsCategory": "Aplicaciones",
   "helpAppsSummary": "Acceda al mismo servicio desde el teléfono o el ordenador.",
-  "helpAppsBody": "En Blasto Vibe Mobile, use la dirección del servidor que le facilite el administrador e inicie sesión con Blasto Core o con el correo. Compruebe el paso de vinculación móvil en la configuración. El teléfono necesita una dirección accesible porque localhost apunta al propio teléfono.\n\nEn Blasto Vibe Desktop, revise el servidor y la cuenta antes de abrir un proyecto. En Ayuda y Docs puede leer las guías de esta versión. El historial de ayuda se guarda en la sesión actual de este dispositivo.\n\nLos cambios del modo sin conexión se guardan en el dispositivo.",
+  "helpAppsBody": "En Blasto Vibe Mobile, use la dirección del servidor que le facilite el administrador e inicie sesión con Blasto Core o con el correo. Compruebe el paso de vinculación móvil en la configuración. El teléfono necesita una dirección accesible porque localhost apunta al propio teléfono.\n\nDescargue Blasto Vibe Desktop desde https://blasto.dev/download/. En la aplicación, revise el servidor y la cuenta antes de abrir un proyecto. En Ayuda y Docs puede leer las guías de esta versión. El historial de ayuda se guarda en la sesión actual de este dispositivo.\n\nLos cambios del modo sin conexión se guardan en el dispositivo.",
   "helpAppsKeywords": "móvil, escritorio, teléfono, vinculación, aplicaciones, electron, sincronizar, sincronización",
   "helpSupportTitle": "Solución de problemas y soporte",
   "helpSupportCategory": "Soporte",
   "helpSupportSummary": "Diagnostique fallos de acceso, conexión y proyectos ausentes.",
-  "helpSupportBody": "Compruebe la dirección del servidor y la red y vuelva a iniciar sesión. Si falta un proyecto, revise el espacio de trabajo. Pida al propietario que compruebe su acceso antes de crear un duplicado.\n\nSi el problema persiste, envíe al administrador la versión que aparece en Docs, la plataforma, los pasos para reproducirlo y el error exacto. Elimine los datos personales, las credenciales y el código privado de las capturas.",
+  "helpSupportBody": "Compruebe la dirección del servidor y la red y vuelva a iniciar sesión. Si falta un proyecto, revise el espacio de trabajo. Pida al propietario que compruebe su acceso antes de crear un duplicado. Si se rechaza una tarea porque su repositorio no está en el proyecto, pulse el botón del repositorio en el redactor y agregue el repositorio al proyecto.\n\nSi el problema persiste, envíe al administrador la versión que aparece en Docs, la plataforma, los pasos para reproducirlo y el error exacto. Elimine los datos personales, las credenciales y el código privado de las capturas.",
   "helpSupportKeywords": "error, fallo, acceso, falta, soporte, problemas",
   "helpLocal": "Guías sin conexión",
   "helpSources": "Guías de Blasto Vibe",
@@ -512,6 +444,7 @@
   "attach": "Adjuntar",
   "unread": "Sin leer",
   "working": "Trabajando",
+  "loadingSession": "Cargando la sesión",
   "model": "Modelo",
   "messageVibe": "Mensaje para Vibe",
   "replyVibe": "Responder a Vibe",
@@ -550,7 +483,6 @@
     }
   },
   "sessionReposLoadFailed": "No se pudieron cargar sus repositorios de GitHub. Conecte GitHub e inténtelo de nuevo, o escriba propietario/repositorio arriba.",
-  "sessionReposActivity": "Flujos de CI y solicitudes de cambio",
   "sessionModel": "Esta sesión conserva su modelo.",
   "modelByCore": "Blasto Core elige el modelo cuando empieza la sesión",
   "jobWaiting": "En cola",
@@ -565,7 +497,105 @@
   "jobClosed": "Cerrada sin fusionar",
   "jobPushed": "Corrección enviada",
   "jobFailed": "Algo salió mal con esta tarea.",
+  "pullOpen": "Abierta",
+  "pullConflict": "Con conflictos",
+  "pullArchived": "Archivada",
+  "pullUnknown": "Estado desconocido",
+  "pullsGithubOnly": "Las solicitudes de cambio se muestran para repositorios de GitHub. Elija uno para verlas.",
+  "pullsNoAccess": "Ninguna cuenta de GitHub en Blasto Core puede leer este repositorio. Conecte una en Conexiones y secretos o elija otro repositorio.",
   "openPull": "Abrir la solicitud de cambio",
   "messageQueued": "En cola",
-  "messageNotSent": "No enviado"
+  "messageNotSent": "No enviado",
+  "downloadFile": "Descargar {name}",
+  "@downloadFile": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "fileBlocked": "Este tipo de archivo está bloqueado por seguridad.",
+  "fileType": "Este tipo de archivo no es compatible.",
+  "fileEmpty": "El archivo está vacío.",
+  "fileTooLarge": "El archivo es demasiado grande. El límite es de {limit} MB.",
+  "@fileTooLarge": {
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "fileCount": "Puede adjuntar hasta {limit} archivos por mensaje.",
+  "@fileCount": {
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "fileTotal": "Los archivos de un mensaje pueden sumar hasta {limit} MB.",
+  "@fileTotal": {
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "jobFailedGithub": "El equipo que ejecuta esta tarea no pudo obtener {repo} de GitHub. En Blasto Core, abra Conexiones y secretos y conecte una cuenta de GitHub que pueda leer este repositorio, mediante inicio de sesión o con una clave. Después envíe la tarea de nuevo.",
+  "@jobFailedGithub": {
+    "placeholders": {
+      "repo": {
+        "type": "String"
+      }
+    }
+  },
+  "jobFailedSignIn": "El proveedor de IA no tiene la sesión iniciada en el equipo que ejecuta esta tarea. Inicie sesión allí y envíe la tarea de nuevo.",
+  "repoNotInProject": "Este repositorio no está en el proyecto. Agréguelo desde la lista de repositorios o elija otro.",
+  "pauseTask": "Pausar tarea",
+  "resumeTask": "Reanudar tarea",
+  "stopTask": "Detener tarea",
+  "confirmInterrupt": "¿Interrumpir {name}? Lo que ya mostró se conserva en la sesión.",
+  "@confirmInterrupt": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "interrupted": "Interrumpido",
+  "steering": "Redirigiendo",
+  "steer": "Redirigir",
+  "sendNow": "Enviar ahora",
+  "messageNext": "Siguiente",
+  "approved": "Aprobado",
+  "pullFailed": "No se pudo abrir la solicitud de cambios en GitHub. Revise la conexión de GitHub y el repositorio en Blasto Core.",
+  "linkFailed": "Ninguna aplicación de este dispositivo pudo abrir el enlace.",
+  "pullUnconfirmed": "GitHub no confirmó la fusión. Revise la solicitud de cambios.",
+  "confirmMergePull": "¿Fusionar {repo}#{number} en el commit {sha}?",
+  "@confirmMergePull": {
+    "placeholders": {
+      "repo": {
+        "type": "String"
+      },
+      "number": {
+        "type": "String"
+      },
+      "sha": {
+        "type": "String"
+      }
+    }
+  },
+  "queuePaused": "El trabajo está en pausa.",
+  "offlineCopy": "No se puede conectar con Blasto Core. Esta es la copia guardada en Blasto Vibe.",
+  "offlineSince": "No se puede conectar con Blasto Core. Esta es la copia guardada en Blasto Vibe el {time}.",
+  "@offlineSince": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "opensInCore": "Se abre en Blasto Core",
+  "coreMachines": "Máquinas",
+  "coreKeys": "Claves de IA"
 }

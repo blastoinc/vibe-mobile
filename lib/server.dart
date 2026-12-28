@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -68,6 +70,17 @@ class Servers {
 }
 
 const native = MethodChannel('dev.blasto.vibe/mobile');
+
+/// An answer above this size would hold the screen still while it is read.
+const largeAnswer = 50 * 1024;
+
+/// Reads a large answer, as text or bytes, on another thread. Widget tests
+/// replace this, because they do not wait for other threads.
+Future<Object?> Function(Object answer) readAside =
+    (answer) => compute(_readJson, answer);
+
+Object? _readJson(Object answer) =>
+    jsonDecode(answer is String ? answer : utf8.decode(answer as List<int>));
 
 class Worker {
   Worker(this.origin,
@@ -139,20 +152,23 @@ class Worker {
 
   static const codingProject = 'default';
 
-  String _codingQuery(String project, {bool includeArchived = false}) =>
-      'project=${Uri.encodeQueryComponent(project)}${includeArchived ? '&include_archived=1' : ''}';
+  String _codingQuery(String project) =>
+      'project=${Uri.encodeQueryComponent(project)}';
 
-  Future<List<CodingJob>> codingJobs(String project,
-      {bool includeArchived = false}) async {
-    final query = _codingQuery(project, includeArchived: includeArchived);
+  /// Every session of the project, archived ones too. Null means that neither
+  /// the list nor its saved copy could be read.
+  Future<CodingState?> codingState(String project) async {
+    final query = '${_codingQuery(project)}&include_archived=1';
     try {
-      return codingJobsFrom(await request('/coding/state?$query'));
-    } catch (_) {
+      return CodingState.read(await request('/coding/state?$query'));
+    } catch (error) {
       try {
-        return codingJobsFrom(
-            await request('/coding/copy?$query', allowMissing: true));
+        return CodingState.read(
+            await request('/coding/copy?$query', allowMissing: true),
+            saved: true,
+            lost: error is WorkerError && error.coreLost);
       } catch (_) {
-        return const [];
+        return null;
       }
     }
   }
@@ -275,14 +291,7 @@ class Worker {
       }
       req = r;
     }
-    req.headers['Accept-Language'] = language;
-    req.headers['X-API-Version'] = '2026-12-22';
-    req.followRedirects = false;
-    req.headers.addAll(headers);
-    final response = await client
-        .send(req)
-        .then(http.Response.fromStream)
-        .timeout(Duration(seconds: path == '/health' ? 6 : 90));
+    final response = await _exchange(req, path);
     if (allowMissing && response.statusCode == 404) return <String, dynamic>{};
     if (validation && [400, 422].contains(response.statusCode)) {
       return {
@@ -290,30 +299,11 @@ class Worker {
         'ok': false
       };
     }
-    if (response.statusCode == 401 && session != null) {
-      try {
-        // Core tells whether the person signed out in another Blasto app.
-        await session.refresh();
-      } on Exception {
-        // The request still fails with its own status.
-      }
-    }
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      if (response.statusCode == 402) {
-        Object? body;
-        try {
-          body = jsonDecode(utf8.decode(response.bodyBytes));
-        } on FormatException {
-          // Preserve the HTTP error for non-JSON responses.
-        }
-        if (body is Json && body['code'] == 'LICENSE_SUSPENDED') {
-          onSuspended?.call(body);
-        }
-      }
-      throw WorkerError(response.statusCode);
-    }
-    if (response.bodyBytes.isEmpty) return <String, dynamic>{};
-    final body = jsonDecode(utf8.decode(response.bodyBytes));
+    await _check(response, path);
+    final bytes = response.bodyBytes;
+    if (bytes.isEmpty) return <String, dynamic>{};
+    final body =
+        bytes.length > largeAnswer ? await readAside(bytes) : _readJson(bytes);
     if (body is Json && path != '/app-switcher' && path != '/entitlements') {
       final block = body['switcher'];
       final revision = body['entitlements_revision'] ??
@@ -322,11 +312,89 @@ class Worker {
     }
     return body;
   }
+
+  /// The bytes of a file on a message.
+  Future<List<int>> attachment(String id) async {
+    final path = '/attachments/${Uri.encodeComponent(id)}';
+    await core?.ensureFresh();
+    final response =
+        await _exchange(http.Request('GET', Uri.parse('$origin/api$path')), path);
+    await _check(response, path);
+    return response.bodyBytes;
+  }
+
+  /// The changes of one session as they happen. Fails when the server answers
+  /// with anything but an event stream.
+  Future<Stream<List<int>>> jobEvents(String id) async {
+    final path =
+        '/coding/jobs/${Uri.encodeComponent(id)}/stream?${_codingQuery(codingProject)}';
+    await core?.ensureFresh();
+    final response = await _open(
+        http.Request('GET', Uri.parse('$origin/api$path'))
+          ..headers['Accept'] = 'text/event-stream');
+    if (response.statusCode != 200) {
+      await _check(await http.Response.fromStream(response), path);
+    }
+    final type = response.headers['content-type'] ?? '';
+    if (type.startsWith('text/event-stream')) return response.stream;
+    unawaited(response.stream.listen(null).cancel());
+    throw const FormatException('No event stream');
+  }
+
+  Future<http.StreamedResponse> _open(http.BaseRequest req) {
+    req.headers['Accept-Language'] = language;
+    req.headers['X-API-Version'] = '2026-12-22';
+    req.followRedirects = false;
+    req.headers.addAll(headers);
+    return client.send(req);
+  }
+
+  Future<http.Response> _exchange(http.BaseRequest req, String path) {
+    return _open(req)
+        .then(http.Response.fromStream)
+        .timeout(Duration(seconds: path == '/health' ? 6 : 90));
+  }
+
+  Future<void> _check(http.Response response, String path) async {
+    if (response.statusCode == 401) {
+      try {
+        // Core tells whether the person signed out in another Blasto app.
+        await core?.refresh();
+      } on Exception {
+        // The request still fails with its own status.
+      }
+    }
+    if (response.statusCode >= 200 && response.statusCode < 300) return;
+    Object? body;
+    try {
+      body = jsonDecode(utf8.decode(response.bodyBytes));
+    } on FormatException {
+      // Preserve the HTTP error for non-JSON responses.
+    }
+    if (body is! Json) throw WorkerError(response.statusCode);
+    if (response.statusCode == 402 && body['code'] == 'LICENSE_SUSPENDED') {
+      onSuspended?.call(body);
+    }
+    final code = body['code'], reason = body['error'];
+    // Only these routes answer with a reason in the language of the request.
+    final explained =
+        path.startsWith('/coding/') || path.startsWith('/attachments');
+    throw WorkerError(response.statusCode,
+        code: code is String ? code : '',
+        reason: explained && code is String && reason is String ? reason : '');
+  }
 }
 
 class WorkerError extends HttpException {
-  WorkerError(this.status) : super('Worker returned $status');
+  WorkerError(this.status, {this.code = '', this.reason = ''})
+      : super('Worker returned $status');
   final int status;
+
+  /// Why the server refused, and the same in the language of the app.
+  final String code, reason;
+
+  /// Vibe answers, but Blasto Core does not.
+  bool get coreLost => code == 'core_unavailable';
 }
 
 extension SetupEmailApi on Worker {

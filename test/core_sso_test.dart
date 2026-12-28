@@ -555,6 +555,37 @@ void main() {
       expect(find.text('auto'), findsOneWidget);
     });
 
+    testWidgets('a session that Core renews at launch is saved', (t) async {
+      await box.prefs.setString(
+          'blasto_accounts_v1',
+          jsonEncode({
+            'activeAccountId': 'saved',
+            'accounts': [
+              {
+                'id': 'saved',
+                'blastoUrl': vibe,
+                'email': 'ada@example.com',
+                'displayName': 'Ada',
+                'accessToken': 'old-token',
+                'refreshToken': 'refresh-0',
+                'idToken': idToken(),
+                'expiresAt': '2026-01-01T12:00:00Z',
+                'addedAt': '2026-01-01T11:00:00Z',
+              }
+            ],
+          }));
+      await launch(t);
+      expect(find.text('auto'), findsOneWidget);
+      final stored = jsonDecode(box.prefs.getString('blasto_accounts_v1')!);
+      expect(stored['accounts'].single['id'], 'saved');
+      expect(stored['accounts'].single['refreshToken'], 'refresh-1');
+      // Three checks of the workspace, two of Core and the renewal.
+      expect(
+        fake.requests.takeWhile((r) => !r.headers.containsKey('Authorization')),
+        hasLength(6),
+      );
+    });
+
     testWidgets('pairing acknowledgment errors never block Core sign-in',
         (t) async {
       fake.pairingStatus = 404;

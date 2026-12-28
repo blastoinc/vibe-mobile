@@ -16,7 +16,10 @@ abstract interface class PushAdapter {
 }
 
 class FirebasePush implements PushAdapter {
-  Future<void> start(Inbox inbox) async {
+  Future<void>? _started;
+  Future<void> start(Inbox inbox) => _started ??= _start(inbox);
+
+  Future<void> _start(Inbox inbox) async {
     await Firebase.initializeApp();
     void receive(RemoteMessage m, [bool opened = false]) {
       if (!inbox.enabled) return;
@@ -37,13 +40,17 @@ class FirebasePush implements PushAdapter {
   }
 
   @override
-  Future<Permission> request() async =>
-      switch ((await FirebaseMessaging.instance.requestPermission())
-          .authorizationStatus) {
-        AuthorizationStatus.denied => Permission.denied,
-        AuthorizationStatus.notDetermined => Permission.notDetermined,
-        _ => Permission.granted
-      };
+  Future<Permission> request() async {
+    // Settings can ask before the start is done.
+    await _started;
+    return switch ((await FirebaseMessaging.instance.requestPermission())
+        .authorizationStatus) {
+      AuthorizationStatus.denied => Permission.denied,
+      AuthorizationStatus.notDetermined => Permission.notDetermined,
+      _ => Permission.granted
+    };
+  }
+
   @override
   Future<String> token() async {
     final messaging = FirebaseMessaging.instance;
@@ -160,6 +167,9 @@ class Inbox extends ChangeNotifier {
   int get total => unread();
   void Function(int)? onEntitlementRevision;
 
+  /// Tells that a new notification for a session arrived in the open app.
+  void Function(String session)? onArrival;
+
   void receive(Json data, {bool opened = false}) {
     final revision = int.tryParse(data['entitlements_revision'].toString());
     if (revision != null) onEntitlementRevision?.call(revision);
@@ -171,6 +181,7 @@ class Inbox extends ChangeNotifier {
       open(n);
     } else {
       sync();
+      if (existing == null) onArrival?.call(n.project);
     }
   }
 

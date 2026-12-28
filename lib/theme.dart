@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 /// Blasto Vibe appearance: Warm Light and Focused Dark.
@@ -11,44 +13,44 @@ class BlastoTokens {
 
   final bool dark;
 
-  Color get canvas => Color(dark ? 0xFF18191B : 0xFFFAF9F5);
-  Color get sunken => Color(dark ? 0xFF1F2124 : 0xFFF3F1E9);
-  Color get surface => Color(dark ? 0xFF1F2124 : 0xFFFFFEFB);
-  Color get bubble => Color(dark ? 0xFF1F2124 : 0xFFEFECE2);
-  Color get hover => Color(dark ? 0xFF2B2D31 : 0xFFE9E6DB);
-  Color get ink => Color(dark ? 0xFFE8E8E6 : 0xFF1F1E1D);
-  Color get soft => Color(dark ? 0xFFB4B7BB : 0xFF57544D);
-  Color get muted => Color(dark ? 0xFF92969C : 0xFF6D6A61);
-  Color get line => Color(dark ? 0xFF2B2D31 : 0xFFE5E1D5);
-  Color get lineStrong => Color(dark ? 0xFF3A3D42 : 0xFFDAD5C6);
-  Color get accent => Color(dark ? 0xFFF29A75 : 0xFFD9481C);
+  Color get canvas => Color(dark ? 0xFF1A1B1E : 0xFFFAF8F5);
+  Color get sunken => Color(dark ? 0xFF222427 : 0xFFF3F0EA);
+  Color get surface => Color(dark ? 0xFF222427 : 0xFFFFFFFF);
 
-  /// Accent for text, and behind text. Meets 4.5:1 in both modes.
-  Color get accentStrong => Color(dark ? 0xFFF29A75 : 0xFFC23F17);
-  Color get accentSoft =>
-      dark ? const Color(0x29F29A75) : const Color(0xFFF7EBE4);
+  /// Dialogs, sheets and menus.
+  Color get raised => Color(dark ? 0xFF2A2D32 : 0xFFFFFFFF);
+  Color get bubble => Color(dark ? 0xFF2A2D32 : 0xFFF0ECE3);
+  Color get hover => Color(dark ? 0xFF2F3237 : 0xFFEAE6DB);
+  Color get ink => Color(dark ? 0xFFE8E8E6 : 0xFF1F1E1B);
+  Color get soft => Color(dark ? 0xFFB4B7BB : 0xFF57544D);
+  Color get muted => Color(dark ? 0xFFA3A7AD : 0xFF66625A);
+  Color get line => Color(dark ? 0xFF2F3237 : 0xFFE6E1D6);
+  Color get lineStrong => Color(dark ? 0xFF41454B : 0xFFD6D0C2);
+  Color get accent => Color(dark ? 0xFFF29A75 : 0xFFC96442);
+
+  /// Accent behind text, and accent for text. Both meet 4.5:1 in both modes.
+  Color get accentStrong => Color(dark ? 0xFFF29A75 : 0xFFB04F2E);
+  Color get accentText => Color(dark ? 0xFFF29A75 : 0xFFA34727);
+  Color get accentSoft => Color(dark ? 0xFF3A2D28 : 0xFFF6E9E2);
   Color get onAccent => Color(dark ? 0xFF1C1512 : 0xFFFFFFFF);
   Color get barrier => dark ? const Color(0x8F000000) : const Color(0x521F1E1D);
 
   StatusColors status(StatusTone tone) => switch (tone) {
         StatusTone.success => dark
-            ? const StatusColors(Color(0xFF86C795), Color(0x1F86C795))
+            ? const StatusColors(Color(0xFF86C795), Color(0xFF243029))
             : const StatusColors(Color(0xFF2F6F43), Color(0xFFEAF3E6)),
         StatusTone.warning => dark
-            ? const StatusColors(Color(0xFFE0B96A), Color(0x1FE0B96A))
-            : const StatusColors(Color(0xFF85560C), Color(0xFFF8EEDA)),
+            ? const StatusColors(Color(0xFFE0B566), Color(0xFF332C20))
+            : const StatusColors(Color(0xFF80540F), Color(0xFFFAF0DC)),
         StatusTone.danger => dark
-            ? const StatusColors(Color(0xFFEC8F7F), Color(0x1FEC8F7F))
+            ? const StatusColors(Color(0xFFEC8F7F), Color(0xFF352624))
             : const StatusColors(Color(0xFFB3341C), Color(0xFFFBEAE4)),
-        StatusTone.info => dark
-            ? const StatusColors(Color(0xFF8FB8DE), Color(0x1F8FB8DE))
-            : const StatusColors(Color(0xFF2B5D8A), Color(0xFFE6EEF5)),
-        StatusTone.queued => dark
-            ? const StatusColors(Color(0xFFB9A8DB), Color(0x1FB9A8DB))
-            : const StatusColors(Color(0xFF6A5495), Color(0xFFEFEAF6)),
+        StatusTone.info || StatusTone.queued => dark
+            ? const StatusColors(Color(0xFF9DBBD6), Color(0xFF252D34))
+            : const StatusColors(Color(0xFF3C5D7C), Color(0xFFE9EFF4)),
         StatusTone.neutral => dark
-            ? const StatusColors(Color(0xFFB4B7BB), Color(0xFF2B2D31))
-            : const StatusColors(Color(0xFF57544D), Color(0xFFEFECE2)),
+            ? const StatusColors(Color(0xFFA3A7AD), Color(0xFF2A2D32))
+            : const StatusColors(Color(0xFF66625A), Color(0xFFF0ECE3)),
       };
 }
 
@@ -92,7 +94,8 @@ StatusTone toneFor(String value) => switch (value) {
       _ => StatusTone.neutral,
     };
 
-const _font = 'Inter';
+const fontText = 'Geist';
+const fontCode = 'GeistMono';
 const _tight = TextStyle(letterSpacing: 0);
 
 ThemeData palette(bool dark) {
@@ -128,7 +131,7 @@ ThemeData palette(bool dark) {
       canvasColor: tokens.canvas,
       dividerColor: tokens.line,
       cardColor: tokens.surface,
-      fontFamily: _font,
+      fontFamily: fontText,
       textTheme: const TextTheme(
           titleMedium: _tight,
           titleSmall: _tight,
@@ -155,12 +158,12 @@ ThemeData palette(bool dark) {
               borderRadius: BorderRadius.circular(cardRadius),
               side: BorderSide(color: tokens.line))),
       dialogTheme: DialogThemeData(
-          backgroundColor: tokens.surface,
+          backgroundColor: tokens.raised,
           shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(sheetRadius))),
       bottomSheetTheme: BottomSheetThemeData(
-          backgroundColor: tokens.surface,
-          modalBackgroundColor: tokens.surface,
+          backgroundColor: tokens.raised,
+          modalBackgroundColor: tokens.raised,
           shape: const RoundedRectangleBorder(
               borderRadius:
                   BorderRadius.vertical(top: Radius.circular(sheetRadius)))),
@@ -192,7 +195,7 @@ ThemeData palette(bool dark) {
       textButtonTheme: TextButtonThemeData(
           style: TextButton.styleFrom(
               minimumSize: touch,
-              foregroundColor: tokens.accentStrong,
+              foregroundColor: tokens.accentText,
               shape: shape)),
       iconButtonTheme: IconButtonThemeData(
           style: IconButton.styleFrom(
@@ -201,7 +204,7 @@ ThemeData palette(bool dark) {
           backgroundColor: tokens.surface,
           selectedColor: tokens.accentSoft,
           labelStyle:
-              TextStyle(fontFamily: _font, fontSize: 14, color: tokens.ink),
+              TextStyle(fontFamily: fontText, fontSize: 14, color: tokens.ink),
           side: BorderSide(color: tokens.line),
           shape: const StadiumBorder(),
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4)),
@@ -216,9 +219,9 @@ ThemeData palette(bool dark) {
           elevation: 0,
           shape: const RoundedRectangleBorder()),
       snackBarTheme: SnackBarThemeData(
-          backgroundColor: tokens.surface,
+          backgroundColor: tokens.raised,
           contentTextStyle:
-              TextStyle(fontFamily: _font, fontSize: 14, color: tokens.ink),
+              TextStyle(fontFamily: fontText, fontSize: 14, color: tokens.ink),
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(cardRadius))),
@@ -236,11 +239,42 @@ ThemeData palette(bool dark) {
               side: WidgetStatePropertyAll(BorderSide(color: tokens.lineStrong)),
               shape: WidgetStatePropertyAll(shape))),
       popupMenuTheme: PopupMenuThemeData(
-          color: tokens.surface,
+          color: tokens.raised,
           shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(cardRadius))),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
           backgroundColor: tokens.accent, foregroundColor: tokens.onAccent));
+}
+
+/// Shows [child] only when a wait is long enough to notice.
+class Later extends StatefulWidget {
+  const Later(this.child, {super.key});
+  final Widget child;
+
+  @override
+  State<Later> createState() => _LaterState();
+}
+
+class _LaterState extends State<Later> {
+  bool shown = false;
+  late final Timer timer;
+
+  @override
+  void initState() {
+    super.initState();
+    timer = Timer(const Duration(milliseconds: 200),
+        () => setState(() => shown = true));
+  }
+
+  @override
+  void dispose() {
+    timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      shown ? widget.child : const SizedBox.shrink();
 }
 
 class StatusPill extends StatelessWidget {

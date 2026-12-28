@@ -102,27 +102,34 @@ Future<bool> isCoreOrigin(String origin, http.Client client) async {
 }
 
 Future<bool> isVibeOrigin(String origin, http.Client client) async {
-  if (await isCoreOrigin(origin, client)) return false;
-  final caps = await _read(client, Uri.parse('$origin/api/capabilities'));
-  if (caps != null && caps['service'] is String && caps['service'] != 'vibe') {
-    return false;
+  // None of these throws, and none needs the answer of another.
+  final core = CoreProvider.discover(origin, client)
+      .then((_) => true, onError: (_) => false);
+  final caps = _read(client, Uri.parse('$origin/api/capabilities'));
+  final healthy = Worker(origin, client: client).healthy();
+  if (await core) return false;
+  final service = (await caps)?['service'];
+  if (service is String && service != 'vibe') return false;
+  return healthy;
+}
+
+/// Finds the Vibe workspace for a customer Blasto URL, starting with [known],
+/// where it was last time.
+Future<String> findVibe(String input, http.Client client,
+    {String? known}) async {
+  final candidates = vibeCandidates(normalize(input));
+  for (final candidate in _unique([
+    if (candidates.contains(known)) known!,
+    ...candidates,
+  ])) {
+    if (await isVibeOrigin(candidate, client)) return candidate;
   }
-  return Worker(origin, client: client).healthy();
+  throw const FormatException(invalidHostMessage);
 }
 
 /// Finds the Vibe workspace and Core sign-in origin for a customer Blasto URL.
 Future<BlastoTargets> resolveBlasto(String input, http.Client client) async {
-  final origin = normalize(input);
-  String? vibe;
-  for (final candidate in vibeCandidates(origin)) {
-    if (await isVibeOrigin(candidate, client)) {
-      vibe = candidate;
-      break;
-    }
-  }
-  if (vibe == null) {
-    throw const FormatException(invalidHostMessage);
-  }
+  final origin = normalize(input), vibe = await findVibe(input, client);
 
   String? core;
   try {

@@ -15,7 +15,7 @@ flutter run
 
 Open **More options** and choose **Demo / Offline** to explore without credentials. Demo keeps project and asset metadata on the device and displays your messages locally. Messages are session-only. File picker paths can point to temporary files. Release builds do not offer demo transcript controls.
 
-On phones the menu button opens your sessions. From 900 logical pixels they stay in a rail that the same button hides. **New session** starts on the current repository and takes its title from your first message. Long-press a session to delete it. The composer holds attachments, the repository, the branch and the model. Tap the model to choose Chat, Code or Voice, or to override the automatic model. Settings controls appearance, language, the workspace and sign-out. Push, email preferences, guided setup, Voice & Car Mode and Help & Docs are under **More**.
+The app starts on your latest session. On phones the menu button opens the others. From 900 logical pixels they stay in a rail that the same button hides. **New session** starts on the current repository and takes its title from your first message. Long-press a session to delete it. Sessions are listed by latest activity and show whether they are working, need you, finished or failed. A running session shows its answer while it is written. Each session keeps your place in the conversation and what you have not sent while the app is open. Pause, resume or stop a task from the session menu. The composer holds attachments, the repository, the branch and the model. Tap the model to choose Chat, Code or Voice, or to override the automatic model. Settings controls appearance, language, the workspace and sign-out, and links to Machines and AI keys in Blasto Core. Push, email preferences, guided setup, Voice & Car Mode and Help & Docs are under **More**.
 
 **Settings → More** includes push, email preferences, guided setup, Voice & Car Mode, Help & Docs and Schedules. Schedules offer Daily and Weekly in the time zone of this device.
 
@@ -25,13 +25,13 @@ Open **Settings → More → Voice & Car Mode** to try spoken commands in Englis
 
 ## Source control
 
-Tap the repository in the composer to choose up to 10 repositories for a new session, set the main one and add repositories to the project. Choose **Pipelines and pull requests** there, or tap the repository of a session that has started, for the source control screen. In Demo the repository opens that screen directly. Select GitHub, Bitbucket or Origin (Cursor/Grok) and set the repository (such as `blastoinc/core`, `blastoinc/vibe` or `blastoinc/bots`) and default branch separately for each session. When GitHub is connected, search the repository list or create a new private repository. If GitHub is not connected, enter owner/repo manually. Re-run pipelines, read comments and submit reviews. Only open, conflict-free, mergeable PRs with passing checks allow merge. Every merge requires confirmation of the target and always squashes. Demo actions are simulated while the view is open.
+Tap the repository in the composer to choose up to 10 repositories for a new session, set the main one and add repositories to the project. Choose **Pull requests** there, or tap the repository of a session that has started, to see its open GitHub pull requests. In Demo the repository opens that screen directly. Set the repository (such as `blastoinc/core`, `blastoinc/vibe` or `blastoinc/bots`) and default branch separately for each session. When GitHub is connected, search the repository list or create a new private repository. If GitHub is not connected, enter owner/repo manually. Tap a pull request to open it on GitHub in the default browser of the device. Drafts cannot be merged. Every merge requires confirmation of the repository, number and commit, and GitHub decides about conflicts and required checks. Demo actions are simulated while the view is open.
 
 ## Connect a Worker
 
 Enter your Blasto URL, such as `blasto.yourdomain.com`. A bare hostname defaults to HTTPS. HTTP is allowed only for localhost and 127.0.0.1, which refer to the device itself. The app strips trailing slashes, remembers the saved Blasto URL and resolves the Vibe workspace with `GET /api/health` before saving. Allow this endpoint through access controls and return a successful JSON object such as `{"ok":true}`.
 
-Choose **Sign in with Blasto Core**. A system browser auth session at your self-hosted URL shares one Core login across Blasto apps, and **Sign out of all Blasto apps** ends it everywhere. **Scan QR code** accepts a `blasto://qr-login` link from your Core host. Email, password, GitHub and other options stay under **More options**, and password managers can fill those fields. Saved accounts live in the shared `blasto_accounts_v1` store so signing in on one Blasto app makes that account available in the others. On launch the app uses `activeAccountId` when a saved account is present. The avatar menu lists saved accounts, **Add another account**, **Scan QR to sign in another device** and **Sign out**. Saved servers, local trees and notification history use shared preferences. Local data is kept by origin, shared across accounts on that origin. Signing out removes the push registration when the server is reachable. Disable push before retiring a server.
+Choose **Sign in with Blasto Core**. A system browser auth session at your self-hosted URL shares one Core login across Blasto apps, and **Sign out of all Blasto apps** ends it everywhere. **Scan QR code** accepts a `blasto://qr-login` link from your Core host. Email, password, GitHub and other options stay under **More options**, and password managers can fill those fields. Saved accounts live in the shared `blasto_accounts_v1` store so signing in on one Blasto app makes that account available in the others. On launch the app uses `activeAccountId` when a saved account is present. The avatar menu lists saved accounts, **Add another account**, **Scan QR to sign in another device** and **Sign out**. Saved servers, local trees and notification history use shared preferences. Every account has its own list of sessions. Notification history is kept by origin and shared across accounts on that origin. The app opens with the saved sessions and checks the account behind them. It keeps the newest messages of the last 5 opened sessions in its temporary folder, so that they show at once, and deletes them on sign-out. Signing out removes the push registration when the server is reachable. Disable push before retiring a server.
 
 ### Expected integration contract
 
@@ -50,23 +50,19 @@ The following routes are client assumptions to verify against your deployment. S
 | GET /api/auth/github or /api/auth/cloudflare | Start browser sign-in. The provider flow must offer a session token on completion. |
 | POST /api/coding/tasks/submit | Start a session with id, spec, repo and optional repos, provider, model and attachment_ids. |
 | GET /api/coding/jobs/{id} | Return the messages, status, report and queue of a session. The app reads an open session again while it is live. |
-| POST /api/coding/jobs/{id}/messages, /answer or /append | Continue a session. DELETE /api/coding/jobs/{id}/messages/{messageId} removes a queued message. |
+| POST /api/coding/jobs/{id}/messages, /answer or /append | Continue a session. DELETE /api/coding/jobs/{id}/messages/{messageId} removes a queued message and POST to its /steer sends it now. |
+| POST /api/coding/jobs/{id}/pause, /stop or /resume | Control the turn of a session. |
+| GET /api/coding/github/pulls | Return the open pull requests of repo as the JSON array that GitHub returns. |
+| POST /api/coding/review or /api/coding/github/pulls/merge | Approve a result, or squash its pull request after another check on the server. |
 | GET and PUT /api/coding/projects | Read the repositories of the project and add one. |
 | POST /api/attachments | Multipart file. Return attachment.id for attachment_ids. The project tree itself is local. |
+| GET /api/attachments/policy or /api/attachments/{id} | Return the accepted types and limits, or the bytes of a file on a message. |
 | POST /api/chat | Used by Voice & Car Mode only. Send projectId, flow, model and message. Return a reply string in a JSON object. |
 | WebSocket /api/voice | Send projectId, flow, model and voice in the first JSON frame, then mono 24 kHz PCM16 audio. Return transcript lines as text frames. Mute suspends audio transmission. The client displays text replies and does not play synthesized audio. |
 
 For Core sign-in, register a public client in Core with the ID `vibe-mobile`, the app `vibe`, and `blasto-vibe://auth/callback` as both a redirect URI and a post-logout redirect URI. The app uses Authorization Code with PKCE S256 and sends the Core access token to the workspace as a bearer token. The workspace must accept it.
 
-The VCS client in lib/vcs.dart uses `/api/vcs/{github|bitbucket|origin}/repos/{owner}/{repo}` with the following suffixes. The Worker should recheck permissions and merge readiness at submission.
-
-| Route | Behavior |
-| --- | --- |
-| GET /pipelines | Return a pipelines array with id, name, branch, commit, status and duration (display string). |
-| POST /pipelines/{runId}/rerun | Re-run the selected pipeline with an empty JSON object. |
-| GET /pulls | Return a pulls array with number, title, branch, optional base, status, checks (e.g. passed), checksSummary, boolean mergeable and conflicts, and comments as display strings. |
-| POST /pulls/{number}/comments | Send body and action (comment, approve or requestChanges). |
-| POST /pulls/{number}/merge | Send method squash. |
+The pull requests screen needs a GitHub account in Blasto Core. Vibe has no routes for pipelines, reviews, Bitbucket or Origin, so the app does not offer them.
 
 Auto chooses claude/haiku for Chat and Voice, claude/sonnet for Code and openai/gpt-realtime-mini for the separate voice picker. Tap either model to override it or restore auto. Each exchange keeps its original model details.
 

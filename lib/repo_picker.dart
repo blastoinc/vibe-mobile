@@ -15,8 +15,7 @@ class RepoPicker extends FormField<String> {
       String? hintText,
       super.validator,
       ValueChanged<String>? onChanged,
-      ValueChanged<GithubRepo>? onRepo,
-      bool github = true})
+      ValueChanged<GithubRepo>? onRepo})
       : super(
             builder: (state) => _RepoPickerBody(
                 state: state,
@@ -25,8 +24,7 @@ class RepoPicker extends FormField<String> {
                 labelText: labelText,
                 hintText: hintText,
                 onChanged: onChanged,
-                onRepo: onRepo,
-                github: github));
+                onRepo: onRepo));
 }
 
 class _RepoPickerBody extends StatefulWidget {
@@ -37,14 +35,12 @@ class _RepoPickerBody extends StatefulWidget {
       required this.labelText,
       required this.hintText,
       required this.onChanged,
-      required this.onRepo,
-      required this.github});
+      required this.onRepo});
   final FormFieldState<String> state;
   final Worker? worker;
   final String? project, labelText, hintText;
   final ValueChanged<String>? onChanged;
   final ValueChanged<GithubRepo>? onRepo;
-  final bool github;
 
   @override
   State<_RepoPickerBody> createState() => _RepoPickerBodyState();
@@ -68,8 +64,7 @@ class _RepoPickerBodyState extends State<_RepoPickerBody> {
   void didUpdateWidget(covariant _RepoPickerBody oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.worker != widget.worker ||
-        oldWidget.project != widget.project ||
-        oldWidget.github != widget.github) {
+        oldWidget.project != widget.project) {
       load();
     }
     if (text.text != value) text.text = value;
@@ -83,7 +78,7 @@ class _RepoPickerBodyState extends State<_RepoPickerBody> {
 
   Future<void> load() async {
     final worker = widget.worker;
-    if (worker == null || !widget.github) {
+    if (worker == null) {
       setState(() {
         repos = null;
         loading = false;
@@ -129,7 +124,7 @@ class _RepoPickerBodyState extends State<_RepoPickerBody> {
     if (loading) {
       return InputDecorator(
           decoration: InputDecoration(labelText: label, errorText: widget.state.errorText),
-          child: const LinearProgressIndicator());
+          child: const Later(LinearProgressIndicator()));
     }
     if (manual || repos == null) {
       return TextFormField(
@@ -313,7 +308,7 @@ class _CreateRepoState extends State<CreateRepo> {
                       ? null
                       : (value) => setState(() => private = value)),
               if (error != null) Text(error!),
-              if (busy) const LinearProgressIndicator(),
+              if (busy) const Later(LinearProgressIndicator()),
               FilledButton(
                   onPressed: busy ? null : create,
                   child: Text(strings.createRepo))

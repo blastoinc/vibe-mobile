@@ -99,11 +99,11 @@ void main() {
       expect(find.text('Saved'), findsOneWidget);
       for (final text in t.widgetList<RichText>(find.byType(RichText))) {
         expect(text.text.style?.fontFamily,
-            anyOf('Inter', 'Georgia', 'Menlo', 'MaterialIcons'),
+            anyOf(fontText, fontCode, 'Georgia', 'MaterialIcons'),
             reason: text.text.toPlainText());
       }
       expect(palette(theme == 'dark').chipTheme.labelStyle!.fontFamily,
-          'Inter');
+          fontText);
     });
   }
 
@@ -241,11 +241,11 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byTooltip('Attach'), findsOneWidget);
     await tap(t, find.textContaining('vibe · main'));
-    await t.scrollUntilVisible(find.text('Pipelines and pull requests'), 80,
+    await t.scrollUntilVisible(find.text('Pull requests'), 80,
         scrollable: find.descendant(
             of: find.byType(SessionRepos),
             matching: find.byType(Scrollable)).first);
-    await tap(t, find.text('Pipelines and pull requests'));
+    await tap(t, find.text('Pull requests'));
     expect(find.text('blastoinc/vibe'), findsOneWidget);
     await goBack(t);
     expect(find.byTooltip('Attach'), findsOneWidget);

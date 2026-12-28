@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import 'access.dart';
 import 'app_switcher.dart';
+import 'attachments.dart';
 import 'blasto_accounts.dart';
 import 'blasto_login.dart';
 import 'car_voice.dart';
@@ -14,15 +15,18 @@ import 'chat.dart';
 import 'coding.dart';
 import 'coding_view.dart';
 import 'core_sso.dart';
+import 'core/i18n/date_time_format.dart';
 import 'core/i18n/locale_controller.dart';
 import 'core/theme/theme_controller.dart';
 import 'domain.dart';
 import 'help.dart';
+import 'job_stream.dart';
 import 'l10n/app_localizations.dart';
 import 'push.dart';
 import 'qr_login.dart';
 import 'qr_scan.dart';
 import 'questions.dart';
+import 'saved_sessions.dart';
 import 'schedules.dart';
 import 'server.dart';
 import 'session_repos.dart';
@@ -39,11 +43,18 @@ class VibeApp extends StatefulWidget {
   const VibeApp(this.inbox, this.pick,
       {super.key,
       this.factory = Worker.new,
-      this.browse = openBrowser});
+      this.browse = openBrowser,
+      this.openLink = openOutside,
+      this.save = saveFile,
+      this.copies = const SavedSessions()});
   final Inbox inbox;
   final Future<Asset?> Function() pick;
   final Worker Function(String) factory;
-  final Future<bool> Function(Uri) browse;
+
+  /// [browse] stays inside the app, as sign-in needs. [openLink] leaves it.
+  final Future<bool> Function(Uri) browse, openLink;
+  final Future<void> Function(String name, List<int> bytes) save;
+  final SavedSessions copies;
   @override
   State<VibeApp> createState() => _VibeAppState();
 }
@@ -60,8 +71,22 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
   final navigator = GlobalKey<NavigatorState>();
   final coreCallbacks = StreamController<Uri>.broadcast();
   bool restoring = true, addingAccount = false;
+
+  /// The saved sessions of an account show while the account is checked.
+  bool checking = false;
+
+  /// The worker of a workspace that was drawn before its account was checked.
+  /// That workspace stays when the checked one takes over.
+  Worker? seat;
+
+  /// The ID of the account that the workspace on screen belongs to.
+  String owner = '';
+
+  /// Accounts that signed out or were refused. Their copies stay deleted, also
+  /// when their workspace closes after that.
+  final forgotten = <String>{};
   Worker? heldSession;
-  String accountEmail = '';
+  String heldOwner = '', accountEmail = '';
   Future<void> accountWrites = Future.value();
 
   @override
@@ -79,30 +104,73 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
   Future<void> restoreAccounts() async {
     try {
       await accounts.sync();
+      widget.copies.prune(accounts.store.accounts.map((item) => item.id));
+      await adoptList();
       final account = accounts.store.active;
+      if (!mounted) return;
       if (account != null && !servers.demo && account.accessToken.isNotEmpty) {
+        if (worker != null && workspaceOf(account) == worker!.origin) {
+          setState(() {
+            checking = true;
+            owner = account.id;
+            seat = worker;
+          });
+        }
         await useAccount(account);
       }
     } catch (_) {
       // A missing peer store or expired session falls back to the login card.
     }
-    if (mounted) setState(() => restoring = false);
+    if (mounted) setState(() => restoring = checking = false);
   }
 
+  /// Older versions kept one list of sessions for each workspace. The first
+  /// start of this version gives it to the account, if there is only one.
+  /// Otherwise nobody can tell whose it is, and it never shows again.
+  Future<void> adoptList() async {
+    final prefs = servers.prefs;
+    if (prefs.getBool('lists-by-account') ?? false) return;
+    final account = accounts.store.accounts.singleOrNull;
+    final shared = account == null ? null : workspaceOf(account);
+    final tree = prefs.getString('tree:$shared');
+    final known = prefs.getStringList('coding-listed:$shared');
+    if (tree != null) {
+      await prefs.setString('tree:$shared|${account!.id}', tree);
+    }
+    if (known != null) {
+      await prefs.setStringList('coding-listed:$shared|${account!.id}', known);
+    }
+    await prefs.setBool('lists-by-account', true);
+  }
+
+  String homeOf(BlastoAccount account) => normalize(
+      account.blastoUrl.isEmpty ? servers.active ?? '' : account.blastoUrl);
+
+  /// The workspace of the last visit, if it can be the one of this account.
+  String? workspaceOf(BlastoAccount account) =>
+      vibeCandidates(homeOf(account)).contains(servers.active)
+          ? servers.active
+          : null;
+
   Future<void> useAccount(BlastoAccount account) async {
-    final probe = widget.factory(
-        normalize(account.blastoUrl.isEmpty ? servers.active ?? '' : account.blastoUrl));
+    final home = homeOf(account), known = workspaceOf(account);
+    final probe = worker == null ? widget.factory(home) : null;
+    final client = (worker ?? probe!).client;
+    // Nothing here sends a token, so Core can be looked up at the same time.
+    final core = known == null || account.idToken.isEmpty
+        ? null
+        : CoreProvider.find(known, client);
+    core?.ignore();
     try {
-      final targets = await resolveBlasto(
-          account.blastoUrl.isEmpty ? probe.origin : account.blastoUrl,
-          probe.client);
-      if (worker?.origin != targets.vibe) await connect(targets.vibe);
+      final vibe = await findVibe(home, client, known: known);
+      if (worker?.origin != vibe) await connect(vibe);
       await servers.rememberBlastoUrl(account.blastoUrl);
       await accounts.activate(account.id);
       if (account.idToken.isNotEmpty) {
         try {
-          final provider =
-              await CoreProvider.find(targets.vibe, worker!.client);
+          final provider = await (core != null && vibe == known
+              ? core
+              : CoreProvider.find(vibe, worker!.client));
           final claims = idTokenClaims(account.idToken);
           final session = CoreSession.restore(
             provider,
@@ -117,15 +185,24 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
                 : account.id,
           );
           await session.ensureFresh();
-          signedIn(core: session, persist: false);
+          signedIn(core: session, account: account);
           return;
+        } on CoreSsoException catch (error) {
+          // Core ended this session, so only a new sign-in can help.
+          if (error.refused && account.refreshToken.isNotEmpty) {
+            final old = worker!;
+            owner = account.id;
+            signedOut();
+            old.client.close();
+            return;
+          }
         } on Exception {
           // Fall through to the saved access token.
         }
       }
-      signedIn(token: account.accessToken, persist: false);
+      signedIn(token: account.accessToken, account: account);
     } finally {
-      if (probe.client != worker?.client) probe.client.close();
+      if (probe != null && probe.client != worker?.client) probe.client.close();
     }
   }
 
@@ -139,7 +216,9 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
     return true;
   }
 
-  void signedIn({String? token, CoreSession? core, bool persist = true}) {
+  /// Shows the workspace of a saved [account], or of a new sign-in.
+  void signedIn({String? token, CoreSession? core, BlastoAccount? account}) {
+    if (!mounted) return;
     final old = worker!;
     final next = Worker(old.origin,
         client: old.client,
@@ -152,12 +231,24 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
       signedOut();
       next.client.close();
     };
+    final email = account?.email ?? accountEmail;
+    accountEmail = '';
+    final id = account?.id ?? accountId(next, email);
     core?.onRenewed = () {
-      accountWrites = accountWrites.then((_) => rememberAccount(next));
+      accountWrites = accountWrites.then((_) => rememberAccount(next, id, email));
     };
+    if (account == null && core == null && email.isEmpty) {
+      // Without a name, this may be another person than last time.
+      unawaited(servers.prefs.remove('tree:${old.origin}|$id'));
+      unawaited(servers.prefs.remove('coding-listed:${old.origin}|$id'));
+      widget.copies.forget(id);
+    }
+    forgotten.remove(id);
     final previous = heldSession;
     setState(() {
+      if (old != seat) seat = null;
       worker = next;
+      owner = id;
       addingAccount = false;
       heldSession = null;
     });
@@ -167,26 +258,31 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
     locales.attach(next);
     themes.attach(next);
     unawaited(next.acknowledgePairing());
-    if (persist) {
-      accountWrites = accountWrites.then((_) => rememberAccount(next));
+    // Core takes a refresh token once, so a renewal at launch is saved too.
+    if (next.token != account?.accessToken) {
+      accountWrites = accountWrites.then((_) => rememberAccount(next, id, email));
     }
   }
 
-  Future<void> rememberAccount(Worker session) async {
+  String accountId(Worker session, String email) {
+    final core = session.core;
+    final person = core != null
+        ? 'core:${core.subject}'
+        : 'session:${email.isEmpty ? session.origin : email}';
+    return '$person:${servers.blastoUrl ?? Uri.parse(session.origin).authority}';
+  }
+
+  Future<void> rememberAccount(Worker session, String id, String typed) async {
     final token = session.token;
     if (token == null || token.isEmpty) return;
     final core = session.core;
     final claims = core == null ? const <String, dynamic>{} : idTokenClaims(core.idToken);
-    final email = claims['email'] is String
-        ? claims['email'] as String
-        : accountEmail;
+    final email =
+        claims['email'] is String ? claims['email'] as String : typed;
     final name = claims['name'] is String
         ? claims['name'] as String
         : (email.isNotEmpty ? email : session.origin);
     final blastoUrl = servers.blastoUrl ?? Uri.parse(session.origin).authority;
-    final id = core != null
-        ? 'core:${core.subject}:$blastoUrl'
-        : 'session:${email.isEmpty ? session.origin : email}:$blastoUrl';
     await accounts.upsert(BlastoAccount(
       id: id,
       blastoUrl: blastoUrl.startsWith('http') ? blastoUrl : 'https://$blastoUrl',
@@ -206,6 +302,9 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
   /// Returns to the sign-in screen without closing the old worker.
   void signedOut() {
     worker?.onLogout?.call();
+    widget.copies.forget(owner);
+    forgotten.add(owner);
+    owner = '';
     navigator.currentState?.popUntil((route) => route.isFirst);
     setState(() => worker = widget.factory(worker!.origin));
     locales.attach(worker);
@@ -260,6 +359,7 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
 
   void addAccount() {
     heldSession = worker;
+    heldOwner = owner;
     setState(() {
       addingAccount = true;
       if (worker != null) {
@@ -276,7 +376,10 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
     heldSession = null;
     setState(() {
       addingAccount = false;
-      if (previous != null) worker = previous;
+      if (previous != null) {
+        worker = previous;
+        owner = heldOwner;
+      }
     });
     if (current != null && current.client != previous?.client) {
       current.client.close();
@@ -376,6 +479,9 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
     }
     worker?.client.close();
     worker = url == null ? null : widget.factory(url);
+    seat = null;
+    owner = '';
+    checking = false;
     locales.attach(worker);
     themes.attach(worker);
     widget.inbox.load();
@@ -405,13 +511,14 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
       darkTheme: palette(true),
       themeMode: themes.mode,
       home: Builder(builder: (context) {
-        if (restoring) {
+        if (restoring && !checking) {
           return const Scaffold(
-              body: Center(child: CircularProgressIndicator()));
+              body: Center(child: Later(CircularProgressIndicator())));
         }
-        if (setup ||
-            addingAccount ||
-            worker != null && worker!.token == null) {
+        if (!checking &&
+            (setup ||
+                addingAccount ||
+                worker != null && worker!.token == null)) {
           return Scaffold(
               body: SafeArea(
                   child: Column(children: [
@@ -430,7 +537,7 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
                       final user = data['user'];
                       final email = data['email'] ??
                           (user is Map ? user['email'] : null);
-                      if (email is String) accountEmail = email;
+                      accountEmail = email is String ? email : '';
                     },
                     browse: widget.browse,
                     coreCallbacks: coreCallbacks.stream,
@@ -439,9 +546,17 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
                     login: (token) => signedIn(token: token)))
           ])));
         }
+        final account = owner, origin = worker?.origin ?? '';
         return Workspace(
-            key: ObjectKey(worker),
+            key: ObjectKey(seat ?? worker),
             app: widget,
+            checking: checking,
+            account: account,
+            keep: (sessions) {
+              if (!forgotten.contains(account)) {
+                widget.copies.write(account, origin, sessions);
+              }
+            },
             locales: locales,
             themes: themes,
             worker: worker,
@@ -466,7 +581,20 @@ class Workspace extends StatefulWidget {
       required this.addAccount,
       required this.approveDevice,
       required this.switchServer,
+      required this.checking,
+      required this.account,
+      required this.keep,
       this.accounts = const BlastoAccountStore()});
+
+  /// The account is not confirmed yet. Only what is saved shows, and nothing
+  /// is sent.
+  final bool checking;
+
+  /// The ID of the account. Empty in Demo.
+  final String account;
+
+  /// Replaces the copy of the sessions that were opened last.
+  final void Function(String sessions) keep;
   final LocaleController locales;
   final ThemeController themes;
   final VibeApp app;
@@ -481,24 +609,38 @@ class Workspace extends StatefulWidget {
 }
 
 class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
-  late final switcher = AppSwitcher(api);
+  late AppSwitcher switcher = AppSwitcher(null);
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     asleep = state != AppLifecycleState.resumed;
     if (asleep) {
-      poll?.cancel();
+      saveKept();
     } else {
       unawaited(switcher.refresh(resumed: true));
-      if (coding.containsKey(active)) unawaited(openJob(active));
+      unawaited(loadJobs());
     }
+    look();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Flutter stops animations under a full-screen page, not under a sheet.
+    final hidden = !TickerMode.valuesOf(context).enabled;
+    if (hidden == covered) return;
+    covered = hidden;
+    look();
   }
 
   void switcherChanged() {
     if (switcher.suspended) {
       Navigator.of(context).popUntil((route) => route.isFirst);
       stop();
-      poll?.cancel();
+    }
+    if (suspended != switcher.suspended) {
+      suspended = switcher.suspended;
+      look();
     }
     setState(() {});
   }
@@ -506,9 +648,15 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   AppLocalizations get strings => AppLocalizations.of(context)!;
   Inbox get inbox => widget.app.inbox;
   Worker? get api => widget.worker;
-  String get storage => 'tree:${inbox.scope}';
+
+  /// Every account has its own list, also when two use the same workspace.
+  String get scope => widget.account.isEmpty
+      ? inbox.scope
+      : '${api!.origin}|${widget.account}';
+  String get storage => 'tree:$scope';
   String get goneKey => 'coding-deleted:${inbox.scope}';
   String get legacyKey => 'coding-lifecycle-legacy:${inbox.scope}';
+  String get knownKey => 'coding-listed:$scope';
   late final Set<String> deletedJobs;
   late bool legacyLifecycle;
   late Project root;
@@ -534,20 +682,85 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
 
   /// Sessions as the server has them, by job ID.
   final coding = <String, CodingSession>{};
+
+  /// What running sessions write, by job ID. Never saved.
+  final writing = <String, String>{};
+
+  /// The sessions that were opened last, the newest at the end. They only show
+  /// until the server answers.
+  final kept = <String, CodingSession>{};
+  String keptText = '';
+
+  /// The last list of sessions from the server, also by job ID.
+  CodingState? listed;
+  var jobs = <String, CodingJob>{};
+
+  /// Sessions that the server had, by latest activity, so that one it no longer
+  /// has goes here too.
+  late Set<String> known;
+
+  /// Counts the lists asked for, so that an old answer cannot undo a change.
+  int lists = 0;
+  bool listing = false;
+  Timer? refreshing;
+  AttachmentPolicy? policy;
   ProjectRepos projectRepos = const ProjectRepos();
 
-  /// The message on its way to the server, and messages it did not accept.
+  /// The message on its way to the server.
   ({String session, ChatMessage message})? sending;
+
+  /// What was typed or attached in sessions that are not on screen, and
+  /// messages that the server did not accept.
   final unsent = <String, ({String text, List<Asset> files})>{};
+
+  /// The session that is read for the first time.
+  String? opening;
+
+  /// Under which name the place in a session is kept, if not its ID. Every turn
+  /// gives the session a new ID.
+  final placeNames = <String, String>{};
+
+  /// Text and code in a message can scroll too. They keep nothing, so that
+  /// they do not change the place of the session.
+  final inside = PageStorageBucket();
+
+  /// Sessions with an archive or a restore on its way to the server.
+  final moving = <String>{};
+
+  /// The version of each result that was approved here, and every version that
+  /// was sent, because the answer of the server can get lost.
+  final approved = <String, Object>{};
+  final approvals = <(String, Object)>{};
 
   /// First messages without an answer. The server may have them.
   final unconfirmed = <String, String>{};
   Timer? poll;
   int reading = 0;
-  bool asleep = false;
+
+  /// Brings the open session while it runs. After it ends, [rest] holds the
+  /// next one back. [news] counts what it brought.
+  JobStream? follower;
+  Timer? rest;
+  int news = 0;
+  bool asleep = false, covered = false, suspended = false;
+
+  /// The person can see the page of the open session.
+  bool get onScreen =>
+      !asleep && !covered && !suspended && tab == PageTab.workspace;
   bool rail = true, showArchived = false;
   Conversation? session;
-  bool live = false, muted = false, busy = false;
+  bool live = false, muted = false;
+
+  /// A request runs, or the account is not confirmed yet.
+  bool busy = false;
+  bool begun = false;
+
+  /// The person has done something, or a notification brought them here. Until
+  /// then the app chooses the session.
+  bool touched = false;
+
+  /// The person has chosen a session. Until then the car keeps to the project.
+  bool chosen = false;
   Object? error;
   @override
   void initState() {
@@ -557,56 +770,253 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         saved == null ? Project('root', '') : Project.read(jsonDecode(saved));
     deletedJobs = {...?inbox.prefs.getStringList(goneKey)};
     legacyLifecycle = inbox.prefs.getBool(legacyKey) ?? false;
-    car = CarVoiceController(inbox.prefs, () => current,
+    known = {...?inbox.prefs.getStringList(knownKey)};
+    if (widget.account.isNotEmpty) {
+      for (final copy
+          in widget.app.copies.read(widget.account, api!.origin)) {
+        final session = CodingSession.read(copy);
+        kept[session.id] = session;
+      }
+    }
+    WidgetsBinding.instance.addObserver(this);
+    inbox.addListener(refresh);
+    route();
+    if (api != null && !touched) enterLast();
+    busy = widget.checking;
+    if (!widget.checking) begin();
+  }
+
+  @override
+  void didUpdateWidget(Workspace oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.checking && !widget.checking) begin();
+  }
+
+  /// Starts everything that needs the server, once the account is confirmed.
+  void begin() {
+    begun = true;
+    busy = false;
+    car = CarVoiceController(inbox.prefs, () => chosen ? current : root,
         worker: api,
         scope: inbox.scope,
         locales: widget.locales,
         microphoneBusy: () => session != null);
-    WidgetsBinding.instance.addObserver(this);
+    switcher = AppSwitcher(api)..addListener(switcherChanged);
     inbox.onEntitlementRevision = switcher.revisionChanged;
-    switcher.addListener(switcherChanged);
+    inbox.onArrival = arrived;
     unawaited(switcher.refresh());
-    inbox.addListener(refresh);
-    route();
-    unawaited(loadJobs());
-    unawaited(loadRepos().catchError((_) {}));
+    if (api == null) return;
+    unawaited(load(api!));
+    refreshing = Timer.periodic(const Duration(seconds: 5), (timer) {
+      // The stream brings the open session, so the list can take its time.
+      if (following && timer.tick % 3 != 0) return;
+      if (!asleep && !listing && !busy && !switcher.suspended) {
+        unawaited(loadJobs());
+      }
+    });
   }
 
-  Future<void> loadRepos() async {
-    final repos = await api?.projectRepos();
+  /// Reads the projects, the list and the open session together. What the
+  /// server leaves out is read on its own. Until the person chooses a session,
+  /// the one with the latest activity opens, as on the web.
+  Future<void> load(Worker worker) async {
+    final opened = active;
+    final id = touched && opened != root.id ? opened : null;
+    final start = worker.codingStart(id);
+    unawaited(loadRepos(
+            start.then((all) async => all?.repos ?? await worker.projectRepos()))
+        .catchError((_) {}));
+    if (id != null) {
+      unawaited(openJob(id,
+          first: start.then(
+              (all) async => all?.session ?? await worker.codingSession(id))));
+    }
+    await loadJobs(start.then((all) async =>
+        all?.state ?? await worker.codingState(Worker.codingProject)));
+    final latest = (await start)?.session;
+    if (!mounted) return;
+    final last = touched || active != opened
+        ? null
+        : ordered
+            .where((p) => !p.archived && jobs.containsKey(p.id))
+            .firstOrNull;
+    if (last != null) {
+      setState(() => select(last));
+    } else if (!chosen && active == opened && current.archived) {
+      // Another device archived it since the last visit.
+      return leaveArchived();
+    }
+    if (id != null) return;
+    if (last != null || active == opened && opened != root.id) {
+      await openJob(active,
+          first: latest?.id == active ? Future.value(latest) : null);
+    } else if (latest != null && latest.next == null) {
+      // Shows without another request when someone taps it.
+      showSession(latest.id, latest);
+    }
+  }
+
+  /// Starts on the session that was the latest at the last visit, until the
+  /// server tells which one is now.
+  void enterLast() {
+    final last = known
+        .where((id) => root.all.any((p) => p.id == id && !p.archived))
+        .firstOrNull;
+    if (last == null) return;
+    enter(last);
+    opening = last;
+  }
+
+  Future<void> loadRepos([Future<ProjectRepos>? answer]) async {
+    final repos = await (answer ?? api?.projectRepos());
     if (mounted && repos != null) setState(() => projectRepos = repos);
   }
 
-  Future<void> loadJobs() async {
+  /// Brings the sessions here in line with the server, which may have new,
+  /// renamed, archived or deleted ones from another device.
+  Future<void> loadJobs([Future<CodingState?>? answer]) async {
     final worker = api;
-    if (worker == null) return;
-    final jobs = await worker.codingJobs(Worker.codingProject,
-        includeArchived: showArchived);
-    if (!mounted || api != worker) return;
+    if (worker == null || !begun) return;
+    final request = ++lists;
+    listing = true;
+    final state = await (answer ?? worker.codingState(Worker.codingProject));
+    if (!mounted || api != worker || request != lists) return;
+    listing = false;
+    // The last list stays while no other can be read.
+    if (state == null) return;
+    final before = jobs;
+    listed = state;
+    jobs = {
+      for (final job in state.jobs)
+        if (!deletedJobs.contains(job.id)) job.id: job
+    };
+    final copies = kept.length;
+    kept.removeWhere((id, _) => jobs[id]?.trashed ?? false);
+    if (kept.length < copies) saveKept();
     var next = root;
-    var changed = false;
-    for (final job in jobs) {
-      if (deletedJobs.contains(job.id)) continue;
+    for (final job in jobs.values) {
+      if (job.trashed) continue;
       if (!next.all.any((p) => p.id == job.id)) {
         next = next.add(next.id,
             child: Project(job.id, job.title,
                 archivedAt: legacyLifecycle ? null : job.archivedAt));
-        changed = true;
-      } else if (!legacyLifecycle &&
-          next.find(job.id).archivedAt != job.archivedAt) {
+        continue;
+      }
+      final here = next.find(job.id);
+      if (job.title != job.id && job.title != here.name) {
+        next = next.rename(job.id, job.title);
+      }
+      if (!legacyLifecycle &&
+          !moving.contains(job.id) &&
+          here.archivedAt != job.archivedAt) {
         next = next.archive(job.id, job.archivedAt);
-        changed = true;
       }
     }
-    if (!changed) return;
-    root = next;
+    if (!identical(next, root)) {
+      root = next;
+      save();
+    }
+    if (!state.saved && !legacyLifecycle) forgetGone();
+    final now = jobs[active], shown = coding[active], old = before[active];
+    setState(() {});
+    if (now?.trashed ?? false) return leaveDeleted();
+    // With the first list, [load] opens the latest session instead.
+    if ((touched || before.isNotEmpty) && gone(active)) return openJob(active);
+    if (!legacyLifecycle &&
+        !moving.contains(active) &&
+        old?.archived == false &&
+        now?.archived == true) {
+      return leaveArchived();
+    }
+    if (now == null || shown == null || following || !onScreen) return;
+    // A queued message may have become the next turn, in a job of its own.
+    if ((old == null
+            ? now.status != shown.status
+            : now.status != old.status || now.active != old.active) ||
+        before.isNotEmpty && jobs.keys.any((id) => !before.containsKey(id))) {
+      unawaited(openJob(active));
+    }
+  }
+
+  /// Drops sessions that were deleted on another device. One may have moved on
+  /// to its next job, so [openJob] asks for the open one first, and for one
+  /// with an unsent message when it opens.
+  void forgetGone() {
+    final gone = known.difference(jobs.keys.toSet());
+    bool held(String id) => id == active || unsent.containsKey(id);
+    for (final id in gone) {
+      if (!held(id) && root.all.any((p) => p.id == id)) drop(id);
+    }
+    int time(CodingJob job) => job.active?.millisecondsSinceEpoch ?? 0;
+    final recent = [...jobs.values];
+    mergeSort(recent, compare: (a, b) => time(b).compareTo(time(a)));
+    final next = [
+      for (final job in recent) job.id,
+      ...gone.where(held)
+    ];
+    if (listEquals(next, known.toList())) return;
+    known = next.toSet();
+    inbox.prefs.setStringList(knownKey, next);
+  }
+
+  /// The server listed this session before and does not any more.
+  bool gone(String id) =>
+      listed?.saved == false &&
+      !legacyLifecycle &&
+      known.contains(id) &&
+      !jobs.containsKey(id);
+
+  /// Leaves the open session after another device deleted it.
+  void leaveDeleted() {
+    if (sending != null) return;
+    final id = active, page = tab;
+    moveDraft();
+    drop(id);
+    setState(() => tab = page);
+  }
+
+  /// Leaves the open session after another device archived it.
+  void leaveArchived() {
+    final page = tab;
+    if (!moveDraft()) leaveGone();
+    setState(() => tab = page);
+  }
+
+  /// Moves what was typed here to a new session, if there is anything.
+  bool moveDraft() {
+    final text = draft.text, files = [...attached];
+    if (text.trim().isEmpty && files.isEmpty) return false;
+    draft.clear();
+    attached.clear();
+    startSession();
+    draft.text = text;
+    attached.addAll(files);
+    for (final file in files) {
+      root = root.remove(file.id).add(active, asset: file);
+    }
     save();
-    if (mounted) setState(() {});
+    return true;
+  }
+
+  /// Forgets a session with everything kept for it here.
+  void drop(String id) {
+    final ids = root.find(id).ids.toSet();
+    root = root.remove(id);
+    save();
+    history.removeWhere((k, _) => ids.contains(k));
+    coding.removeWhere((k, _) => ids.contains(k));
+    writing.removeWhere((k, _) => ids.contains(k));
+    kept.removeWhere((k, _) => ids.contains(k));
+    saveKept();
+    if (ids.contains(active)) leaveGone();
+    unsent.removeWhere((k, _) => ids.contains(k));
+    inbox.prune(ids);
   }
 
   void route() {
     final n = inbox.target;
     if (n == null) return;
+    touched = chosen = true;
     inbox.target = null;
     if (root.all.any((p) => p.assets.any((a) => a.id == n.project))) return;
     if (!root.all.any((p) => p.id == n.project)) {
@@ -615,7 +1025,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     }
     stop();
     leave();
-    active = n.project;
+    enter(n.project);
+    // A notification is about the newest message.
+    placeNames[active] = newId();
     tab = n.tab == PageTab.assets || n.tab == PageTab.notifications
         ? PageTab.workspace
         : n.tab;
@@ -627,19 +1039,34 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     if (mounted) setState(route);
   }
 
+  /// Shows what a notification is about without waiting for the next read.
+  void arrived(String id) {
+    if (asleep) return;
+    if (id != active || !onScreen || !coding.containsKey(id)) {
+      unawaited(loadJobs());
+    } else if (!following) {
+      unawaited(openJob(id));
+    }
+  }
+
   void save() => inbox.prefs.setString(storage, jsonEncode(root));
   @override
   void dispose() {
+    saveKept();
     WidgetsBinding.instance.removeObserver(this);
     // After a switch, the workspace of the next account listens already.
     if (inbox.onEntitlementRevision == switcher.revisionChanged) {
       inbox.onEntitlementRevision = null;
     }
+    if (inbox.onArrival == arrived) inbox.onArrival = null;
     switcher.dispose();
-    car.dispose();
+    if (begun) car.dispose();
     inbox.removeListener(refresh);
     stop();
     poll?.cancel();
+    unfollow();
+    rest?.cancel();
+    refreshing?.cancel();
     draft.dispose();
     super.dispose();
   }
@@ -664,34 +1091,63 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     if (mounted) setState(() => busy = false);
   }
 
-  /// Clears what belongs to the session on screen.
+  /// Clears what belongs to the session on screen. What was not sent waits
+  /// until the session is open again.
   void leave() {
     poll?.cancel();
+    unfollow();
+    keepDraft();
     draft.clear();
     attached.clear();
     error = null;
   }
 
-  void select(Project p) {
-    stop();
-    leave();
-    active = p.id;
-    tab = PageTab.workspace;
-    if (unsent.remove(active) case final kept?) {
+  void enter(String id) {
+    active = id;
+    if (unsent.remove(id) case final kept?) {
       draft.text = kept.text;
       attached.addAll(kept.files);
     }
+  }
+
+  void keepDraft() {
+    if (draft.text.trim().isEmpty && attached.isEmpty) return;
+    unsent[active] = (text: draft.text, files: [...attached]);
+  }
+
+  /// Puts back what was not sent, before anything typed since.
+  void putBack(String id, String text, List<Asset> files) {
+    String join(String later) =>
+        [text, later].where((part) => part.trim().isNotEmpty).join('\n\n');
+    if (id == active) {
+      draft.text = join(draft.text);
+      attached.insertAll(0, files);
+      return;
+    }
+    final kept = unsent[id];
+    unsent[id] =
+        (text: join(kept?.text ?? ''), files: [...files, ...?kept?.files]);
+  }
+
+  void select(Project p) {
+    stop();
+    leave();
+    enter(p.id);
+    tab = PageTab.workspace;
     inbox.read(active);
   }
 
   /// Opens an untitled session on the current repository.
   void startSession() {
+    chosen = true;
     frame.currentState?.closeDrawer();
     showArchived = false;
+    keepDraft();
     final binding = this.binding;
     final spare = root.all
         .where((p) =>
             p.id != root.id &&
+            !unsent.containsKey(p.id) &&
             p.name.isEmpty &&
             p.assets.isEmpty &&
             p.subprojects.isEmpty &&
@@ -706,6 +1162,20 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     save();
     select(next);
   }
+
+  Future<bool> confirm(String question, String action) async =>
+      await showDialog<bool>(
+          context: context,
+          builder: (c) => AlertDialog(content: Text(question), actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(c),
+                    child: Text(strings.cancel)),
+                FilledButton(
+                    onPressed: () => Navigator.pop(c, true),
+                    child: Text(action))
+              ])) ==
+          true &&
+      mounted;
 
   Future<void> remove(Project p) async {
     if (await showDialog<bool>(
@@ -743,44 +1213,152 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       }
     }
     if (!mounted) return;
-    final ids = p.ids.toSet();
-    root = root.remove(p.id);
-    save();
-    history.removeWhere((k, _) => ids.contains(k));
-    coding.removeWhere((k, _) => ids.contains(k));
-    if (ids.contains(active)) leaveGone();
-    inbox.prune(ids);
-    if (mounted) setState(() {});
+    if (root.all.any((item) => item.id == p.id)) drop(p.id);
+    setState(() {});
+    unawaited(loadJobs());
   }
 
+  /// Archives or restores a session at once, and goes back if the server does
+  /// not accept it.
   Future<void> setArchived(String id, bool archived) async {
-    if (id == root.id) return;
-    await run(() async {
-      String? stamp;
-      if (api != null) {
-        try {
-          final result = archived
-              ? await api!.archiveCodingJob(Worker.codingProject, id)
-              : await api!.unarchiveCodingJob(Worker.codingProject, id);
-          final job = result['job'];
-          stamp = job is Json ? job['archived_at'] as String? : null;
-        } on WorkerError catch (error) {
-          if (error.status != 404) rethrow;
-          markLegacyLifecycle();
+    // The server does not know a session whose first message is on its way.
+    if (id == root.id || sending?.session == id || !moving.add(id)) return;
+    final before = root.find(id).archivedAt, list = showArchived;
+    final left = archived && active == id;
+    error = null;
+    root = root.archive(
+        id, archived ? DateTime.now().toUtc().toIso8601String() : null);
+    save();
+    if (left) leaveGone();
+    if (!archived) showArchived = false;
+    final next = active;
+    setState(() {});
+    Object? failure;
+    String? stamp;
+    try {
+      final result = archived
+          ? await api?.archiveCodingJob(Worker.codingProject, id)
+          : await api?.unarchiveCodingJob(Worker.codingProject, id);
+      if (result?['job'] case {'archived_at': final String at}) stamp = at;
+    } on WorkerError catch (error) {
+      if (error.status == 404) {
+        markLegacyLifecycle();
+      } else {
+        failure = error;
+      }
+    } catch (error) {
+      failure = error;
+    }
+    moving.remove(id);
+    if (!mounted) return;
+    if (root.all.any((p) => p.id == id)) {
+      if (failure != null) {
+        root = root.archive(id, before);
+      } else {
+        if (archived && (stamp?.isNotEmpty ?? false)) {
+          root = root.archive(id, stamp);
+        }
+        // The next list must not look like a change from another device.
+        if (jobs[id] case final job?) {
+          jobs[id] = job.archive(root.find(id).archivedAt);
         }
       }
-      root = root.archive(
-          id,
-          archived
-              ? (stamp != null && stamp.isNotEmpty
-                  ? stamp
-                  : DateTime.now().toUtc().toIso8601String())
-              : null);
       save();
-      if (archived && active == id) leaveGone();
-      if (!archived && showArchived) showArchived = false;
+      // Nobody is taken away from what they are writing.
+      if (failure != null &&
+          left &&
+          active == next &&
+          tab == PageTab.workspace &&
+          draft.text.trim().isEmpty &&
+          attached.isEmpty) {
+        select(root.find(id));
+        unawaited(openJob(id));
+      }
+    }
+    setState(() {
+      if (failure == null) return;
+      error = failure;
+      if (!archived) showArchived = list;
     });
+    unawaited(loadJobs());
   }
+
+  /// Approves a result at once, and goes back if the server does not accept it.
+  /// The answer can get lost, so another try first asks whether the result
+  /// still waits. No approval is sent twice.
+  Future<void> approve(CodingSession session) async {
+    final worker = api, id = session.id, version = session.version;
+    if (worker == null || version == null || approved[id] == version) return;
+    setState(() {
+      error = null;
+      approved[id] = version;
+    });
+    Object? failure;
+    try {
+      if (approvals.add((id, version)) || await worker.stillWaits(session)) {
+        await worker.approve(session);
+      }
+    } catch (error) {
+      failure = error;
+    }
+    if (!mounted) return;
+    if (failure != null) {
+      setState(() {
+        error = failure;
+        approved.remove(id);
+      });
+    }
+    unawaited(loadJobs());
+    if (id != active) return;
+    await openJob(id);
+    // Only the answer was lost.
+    if (mounted && failure != null && (coding[id]?.approved ?? false)) {
+      setState(() => error = null);
+    }
+  }
+
+  /// Pauses, resumes or stops the turn of a session.
+  Future<void> control(String id, SessionAction action) async {
+    if (statusOf(id) == 'running' &&
+        !await confirm(strings.confirmInterrupt(projectName(root.find(id))),
+            actionLabel(strings, action))) {
+      return;
+    }
+    await change(id, (worker) => worker.controlSession(id, action));
+  }
+
+  /// Changes a session on the server and shows what came of it.
+  Future<void> change(String id, Future<void> Function(Worker) task) =>
+      run(() async {
+        await task(api!);
+        unawaited(loadJobs());
+        if (id == active) await openJob(id);
+      });
+
+  Future<void> merge(CodingSession session) async {
+    final pull = session.pull!, sha = session.mergeHead;
+    if (!await confirm(
+        strings.confirmMergePull(pull.repo, '${pull.number}',
+            sha.substring(0, math.min(8, sha.length))),
+        strings.merge)) {
+      return;
+    }
+    var merged = false;
+    await change(session.id,
+        (worker) async =>
+            merged = await worker.mergePull(pull.repo, pull.number, sha));
+    if (mounted && error == null && !merged) {
+      setState(() => error = ExplainedError(strings.pullUnconfirmed));
+    }
+  }
+
+  Future<void> openPull(Uri page) async {
+    if (await widget.app.openLink(page) || !mounted) return;
+    setState(() => error = ExplainedError(strings.linkFailed));
+  }
+
+  Future<void> download(SentFile file) => run(() async =>
+      widget.app.save(file.name, await api!.attachment(file.id)));
 
   void markLegacyLifecycle() {
     if (legacyLifecycle) return;
@@ -791,7 +1369,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   void leaveGone() {
     showArchived = false;
     final next =
-        root.all.where((p) => !p.archived && p.id != active).lastOrNull;
+        ordered.where((p) => !p.archived && p.id != active).firstOrNull;
     if (next != null) {
       select(next);
       unawaited(openJob(next.id));
@@ -807,24 +1385,64 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     if (!showArchived && current.archived) leaveGone();
   }
 
+  String statusOf(String id) =>
+      (id == active ? coding[id]?.status : null) ??
+      jobs[id]?.status ??
+      coding[id]?.status ??
+      '';
+
+  /// The latest activity first, as on the web. Sessions that the server does
+  /// not list yet come before that, and the project itself comes last.
+  List<Project> get ordered {
+    int rank(Project p) => p.id == root.id
+        ? 2
+        : api != null &&
+                !jobs.containsKey(p.id) &&
+                (p.name.isEmpty ||
+                    unconfirmed.containsKey(p.id) ||
+                    coding.containsKey(p.id))
+            ? 0
+            : 1;
+    // Until the server answers, the list keeps the order of the last visit.
+    final places = {
+      if (listed == null)
+        for (final (index, id) in known.indexed) id: known.length - index
+    };
+    int latest(Project p) =>
+        jobs[p.id]?.active?.millisecondsSinceEpoch ?? places[p.id] ?? 0;
+    final list = [
+      for (final p in [...root.all].reversed)
+        if (!(jobs[p.id]?.trashed ?? false)) p
+    ];
+    // Equal or missing dates keep the newest first, so the sort is stable.
+    mergeSort(list, compare: (a, b) {
+      final order = rank(a).compareTo(rank(b));
+      return order != 0 ? order : latest(b).compareTo(latest(a));
+    });
+    return list;
+  }
+
   Widget sessions() => SessionList(
       switcher: switcher,
       active: tab == PageTab.workspace ? active : null,
       demo: api == null,
       settings: tab == PageTab.settings,
       archived: showArchived,
+      locked: widget.checking,
       items: [
-        for (final p in [...root.all].reversed)
+        for (final p in ordered)
           (
             id: p.id,
             title: projectName(p),
             unread: inbox.unread(project: p.id) > 0,
             removable: p.id != root.id,
-            archived: p.archived
+            archived: p.archived,
+            status: statusOf(p.id)
           )
       ],
       onNew: startSession,
       onSelect: (id) {
+        chosen = true;
         frame.currentState?.closeDrawer();
         select(root.find(id));
         unawaited(openJob(id));
@@ -833,6 +1451,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       onArchive: (id) => setArchived(id, true),
       onRestore: (id) => setArchived(id, false),
       onArchived: toggleArchived,
+      onAction: control,
       onSettings: () {
         frame.currentState?.closeDrawer();
         show(PageTab.settings);
@@ -840,29 +1459,37 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
 
   /// Reads a session and follows it to its newest turn, from the job that has
   /// the last message if that is known.
-  Future<void> openJob(String id, {String? from}) async {
+  Future<void> openJob(String id,
+      {String? from, Future<CodingSession?>? first}) async {
     final worker = api;
-    if (worker == null || id == root.id) return;
-    final request = ++reading;
+    if (worker == null || !begun || id == root.id) return;
+    final request = ++reading, seen = news;
+    opening =
+        coding.containsKey(id) || root.find(id).name.isEmpty ? null : id;
     poll?.cancel();
     CodingSession? session;
     Object? failure;
     try {
-      session = await worker.latestSession(from ?? id);
+      session = await worker.latestSession(from ?? id, first: first);
     } catch (error) {
       failure = error;
     }
     if (!mounted || api != worker || request != reading) return;
+    if (opening != null) setState(() => opening = null);
     if (session != null) {
-      showSession(id, session);
+      // What the stream brought since then is newer.
+      if (news == seen || session.id != id) showSession(id, session);
+    } else if (failure == null && from == null && active == id && gone(id)) {
+      leaveDeleted();
+      return;
     } else if (failure != null && !coding.containsKey(id) && active == id) {
       setState(() => error = failure);
     }
-    watch(from: session == null ? from : null);
+    watch(from: session == null ? from : null, failed: session == null);
   }
 
   void showSession(String opened, CodingSession session) {
-    final job = session.job;
+    final job = session.job, before = root;
     if (!root.all.any((p) => p.id == opened)) return;
     if (!root.all.any((p) => p.id == job.id)) {
       root = root.add(root.id, child: Project(job.id, job.title));
@@ -878,36 +1505,122 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                   : 'main',
               others: repos.skip(1).toList()));
     }
-    if (!legacyLifecycle && root.find(job.id).archivedAt != job.archivedAt) {
+    if (!legacyLifecycle &&
+        !moving.contains(job.id) &&
+        root.find(job.id).archivedAt != job.archivedAt) {
       root = root.archive(job.id, job.archivedAt);
     }
-    save();
+    if (!identical(root, before)) save();
     final moved = active == opened && opened != job.id;
+    if (opened != job.id) placeNames[job.id] = placeNames[opened] ?? opened;
+    final text = session.writing(writing[job.id]);
     setState(() {
       coding[job.id] = session;
+      if (text == null) {
+        writing.remove(job.id);
+      } else {
+        writing[job.id] = text;
+      }
       if (moved) active = job.id;
     });
     if (moved) inbox.read(active);
+    if (job.id != active || widget.account.isEmpty) return;
+    kept.remove(active);
+    kept[active] = session;
+    while (kept.length > keptSessions) {
+      kept.remove(kept.keys.first);
+    }
   }
 
-  /// Reads the open session again while its answer is on the way, or when the
-  /// job that has the last message could not be read.
-  void watch({String? from}) {
+  /// Writes the copies when the app leaves the screen or this workspace closes,
+  /// not while people read.
+  void saveKept() {
+    if (widget.account.isEmpty) return;
+    final text = jsonEncode([
+      for (final session in kept.values)
+        if (session.copy case final copy?) copy
+    ]);
+    if (text == keptText) return;
+    keptText = text;
+    widget.keep(text);
+  }
+
+  /// The stream brings the changes of the open session.
+  bool get following => follower?.open ?? false;
+
+  void unfollow() {
+    follower?.close();
+    follower = null;
+  }
+
+  void follow(String id) {
+    if (follower?.id == id || (rest?.isActive ?? false)) return;
+    unfollow();
+    follower = JobStream(api!, id, onJob: (session) {
+      if (session.id != id) return;
+      news++;
+      if (session.next != null) {
+        unfollow();
+        unawaited(openJob(id, first: Future.value(session)));
+        return;
+      }
+      final changed = coding[id]?.status != session.status;
+      showSession(id, session);
+      watch();
+      if (changed) unawaited(loadJobs());
+    }, onEnd: () {
+      // A server without a stream is not asked again soon.
+      rest = Timer(Duration(seconds: following ? 5 : 30), () {});
+      follower = null;
+      if (!(poll?.isActive ?? false)) watch(failed: true);
+    });
+  }
+
+  /// Stops when the page of the open session leaves the screen, and catches up
+  /// when it is back.
+  void look() {
+    if (!onScreen) {
+      watch();
+    } else if (coding.containsKey(active)) {
+      unawaited(openJob(active));
+    }
+  }
+
+  /// Follows the open session while its answer is on the way. Reads it again
+  /// until the stream brings it, when the job that has the last message could
+  /// not be read, or while a pull request can still change.
+  void watch({String? from, bool failed = false}) {
     poll?.cancel();
     final session = coding[active];
-    if (session == null || !session.live && from == null || asleep) return;
-    poll = Timer(const Duration(seconds: 4), () {
+    if (session == null || !onScreen) return unfollow();
+    final soon = session.live || from != null;
+    // A merge or a conflict on GitHub shows too, only not as fast.
+    if (!soon && !session.pulls.any((pull) => pull.changes)) return unfollow();
+    // Nothing starts while the work is paused. The list tells when that ends.
+    if (session.status == 'waiting' && from == null && listed?.paused == true) {
+      return unfollow();
+    }
+    if (from == null && ['running', 'waiting'].contains(session.status)) {
+      follow(active);
+      if (following) return;
+    } else {
+      unfollow();
+    }
+    poll = Timer(Duration(seconds: !soon ? 10 : (failed ? 4 : 2)), () {
       // The server sends queued messages when it lists the sessions.
-      if (session.queue.isNotEmpty) unawaited(loadJobs());
+      if (session.queue.isNotEmpty && !listing) unawaited(loadJobs());
       unawaited(openJob(active, from: from));
     });
   }
 
-  void show(PageTab page) => setState(() {
-        if (page != PageTab.workspace) stop();
-        error = null;
-        tab = page;
-      });
+  void show(PageTab page) {
+    setState(() {
+      if (page != PageTab.workspace) stop();
+      error = null;
+      tab = page;
+    });
+    look();
+  }
 
   Future<void> openSchedules() async {
     await Navigator.push<void>(
@@ -920,12 +1633,30 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     final id = active;
     final picked = await widget.app.pick();
     if (picked == null || !mounted) return null;
+    await checkFile(picked);
+    if (!mounted) return null;
     final file = await api?.uploadAttachment(picked) ?? picked;
     if (!mounted) return null;
     root = root.add(id, asset: file);
     save();
-    if (id == active) attached.add(file);
+    if (id == active) {
+      attached.add(file);
+    } else {
+      putBack(id, '', [file]);
+    }
     return file;
+  }
+
+  /// Tells before the upload what the server would refuse.
+  Future<void> checkFile(Asset picked) async {
+    try {
+      policy ??= await api?.attachmentPolicy();
+    } catch (_) {
+      // The server checks every file again.
+    }
+    if (!mounted) return;
+    final problem = policy?.problem(strings, [...attached, picked]);
+    if (problem != null) throw ExplainedError(problem);
   }
 
   /// The server never shows a file that no message names.
@@ -985,6 +1716,17 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     ]);
   }
 
+  /// Blasto Core as the server names it, or else the one that signed this
+  /// account in, or the one that belongs to the address of Vibe.
+  Uri get coreHome {
+    final app = switcher.apps.where((app) => app.id == 'core').firstOrNull;
+    final dev = Uri.parse(api!.origin).host.endsWith('.dev.blasto.dev');
+    final issuer = api!.core?.provider.issuer;
+    return app?.web.replace(path: '/') ??
+        (issuer == null ? null : Uri.parse(issuer).replace(path: '/')) ??
+        Uri.https(dev ? 'core.dev.blasto.dev' : 'core.blasto.dev', '/');
+  }
+
   Widget settings() {
     const inset = EdgeInsets.symmetric(horizontal: 12);
     return ChatColumn(
@@ -1030,6 +1772,17 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
               api == null ? strings.offline : Uri.parse(api!.origin).authority),
           trailing: const Icon(Icons.chevron_right),
           onTap: busy ? null : widget.switchServer),
+      if (api != null)
+        for (final (title, page) in [
+          (strings.coreMachines, coreHome.replace(fragment: 'machines')),
+          (strings.coreKeys, coreHome)
+        ])
+          ListTile(
+              contentPadding: inset,
+              title: Text(title),
+              subtitle: Text(strings.opensInCore),
+              trailing: const Icon(Icons.open_in_new, size: 20),
+              onTap: () => widget.app.browse(page)),
       ExpansionTile(
           tilePadding: inset,
           shape: const Border(),
@@ -1153,8 +1906,13 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   Future<void> send() async {
     if (current.archived) return;
     final text = draft.text.trim();
-    if (text.isEmpty) return;
     final files = [...attached];
+    if (text.isEmpty && files.isEmpty) return;
+    chosen = true;
+    // The server also names a message without words after its files.
+    final shown = CodingMessage(
+        text.isEmpty ? files.map((file) => file.name).join(', ') : text,
+        [for (final file in files) SentFile(file.id, file.name)]);
     // The first message of the project itself opens a session.
     if (online && active == root.id) {
       final session = Project(newId(), '', binding: binding);
@@ -1162,7 +1920,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       active = session.id;
     }
     final fresh = active != root.id && current.name.isEmpty;
-    if (fresh) root = root.rename(active, sessionTitle(text));
+    if (fresh) root = root.rename(active, sessionTitle(shown.text));
     if (online && !coding.containsKey(active)) {
       root = root.bind(active, binding);
     }
@@ -1170,26 +1928,31 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     draft.clear();
     attached.clear();
     if (!online) {
-      setState(() =>
-          messages.insert(0, ChatMessage(text, metadata, mine: true)));
+      setState(() => messages.insert(
+          0,
+          ChatMessage(shown.text, metadata,
+              mine: true, files: shown.files)));
       return;
     }
-    await deliver(api!, active, text, files, fresh: fresh);
+    await deliver(api!, active, text, files, shown, fresh: fresh);
   }
 
   /// A message that the server did not accept goes back into the composer.
-  Future<void> deliver(
-      Worker worker, String id, String text, List<Asset> files,
+  Future<void> deliver(Worker worker, String id, String text,
+      List<Asset> files, CodingMessage shown,
       {required bool fresh}) async {
     var session = coding[id];
     final ids = [for (final file in files) file.id];
     // A read from before this message must not replace what is on screen.
     poll?.cancel();
+    unfollow();
     reading++;
+    opening = null;
     setState(() => sending = (
           session: id,
-          message: ChatMessage(text, const [],
+          message: ChatMessage(shown.text, const [],
               mine: true,
+              files: shown.files,
               caption: fresh && manual != null
                   ? label(selection)
                   : null)
@@ -1209,20 +1972,16 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       // The message stays on screen when the next read fails.
       if (session == null) {
         coding[id] = CodingSession(
-            job: CodingJob(id, sessionTitle(text)),
+            job: CodingJob(id, sessionTitle(shown.text)),
             status: 'waiting',
-            turn: CodingTurn([text], ''));
+            turn: CodingTurn([shown], ''));
       }
+      unawaited(loadJobs());
       if (mounted && active == id) await openJob(id, from: job);
     } catch (_) {
-      if (mounted && active == id) {
-        draft.text = [text, draft.text]
-            .where((part) => part.trim().isNotEmpty)
-            .join('\n\n');
-        attached.insertAll(0, files);
-        if (session != null) unawaited(openJob(id));
-      } else {
-        unsent[id] = (text: text, files: files);
+      if (mounted) {
+        putBack(id, text, files);
+        if (active == id && session != null) unawaited(openJob(id));
       }
       rethrow;
     } finally {
@@ -1274,10 +2033,13 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
 
   /// The session on the server and what was said by voice, newest first.
   List<ChatMessage> get conversation {
-    final session = coding[active], sent = sending;
+    // Nothing said shows on its own before the account is confirmed.
+    final copy = begun || touched ? kept[active] : null;
+    final session = coding[active] ?? copy, sent = sending;
     final written = [
       if (sent != null && sent.session == active) sent.message,
-      if (session != null) ...sessionMessages(session, resolved(session))
+      if (session != null)
+        ...sessionMessages(strings, session, resolved(session))
     ];
     return flow == FlowMode.voice
         ? [...messages, ...written]
@@ -1288,37 +2050,72 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     if (sending?.session == active) return StatusLine(strings.working);
     final session = coding[active];
     if (session == null) return null;
+    final id = session.id;
     return SessionFooter(session,
         onAnswer: busy ? null : () => answer(session),
-        onPull: widget.app.browse,
+        onPull: openPull,
         onRemove: busy
             ? null
-            : (item) => run(() async {
-                  await api?.removeQueued(session.id, item.id);
-                  await openJob(session.id);
-                }));
+            : (item) =>
+                change(id, (worker) => worker.removeQueued(id, item.id)),
+        onSteer: busy
+            ? null
+            : (item) => change(id, (worker) => worker.steerQueued(id, item.id)),
+        onResume: busy ? null : () => control(id, SessionAction.resume),
+        onApprove: busy ? null : () => approve(session),
+        approving: session.version != null && approved[id] == session.version,
+        onMerge: busy ? null : () => merge(session),
+        onFile: busy ? null : download);
   }
+
+  /// The messages of the open session are on their way, and nothing shows yet.
+  bool get loading =>
+      opening == active || widget.checking && known.contains(active);
 
   Widget transcript() {
     final list = conversation;
     final foot = footer();
+    if (list.isEmpty && foot == null && loading) return const ChatOutline();
     final waiting = foot == null ? 0 : 1;
+    Widget line(int number, Widget child) => ChatColumn(
+        key: ValueKey(number),
+        child: PageStorage(bucket: inside, child: child));
     // Short conversations start at the top and long ones open at the end.
     return Align(
         alignment: Alignment.topCenter,
         child: ListView.builder(
+            // Every session keeps its own place.
+            key: PageStorageKey('chat:${placeNames[active] ?? active}'),
+            // Messages count from the oldest, so that a new one does not make
+            // the others build again. The footer is 0.
+            findChildIndexCallback: (key) {
+              final number = (key as ValueKey<int>).value;
+              if (number == 0) return waiting == 0 ? null : 0;
+              final index = list.length - number + waiting;
+              return index < waiting ? null : index;
+            },
             reverse: true,
             shrinkWrap: true,
             padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
             itemCount: list.length + waiting,
             itemBuilder: (_, i) {
               if (foot != null && i == 0) {
-                return ChatColumn(child: foot);
+                return line(
+                    0,
+                    Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                      if (writing[active] case final text?)
+                        WritingView(text, key: ValueKey(active)),
+                      foot
+                    ]));
               }
               final entry = list[i - waiting];
               final next = i == waiting ? null : list[i - waiting - 1];
-              return ChatColumn(
-                  child: MessageView(entry,
+              return line(
+                  list.length + waiting - i,
+                  MessageView(entry,
+                      onFile: api == null || busy ? null : download,
                       caption: entry.caption ??
                           (entry.selections.isEmpty ||
                                   identical(next?.selections, entry.selections)
@@ -1366,6 +2163,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
 
   Widget composer(bool roomy) {
     final audio = flow == FlowMode.voice;
+    final running = !audio &&
+        !current.archived &&
+        sending?.session != active &&
+        coding[active]?.status == 'running';
     final demoVoice = api == null && !kReleaseMode;
     final typing = !audio || demoVoice && live && !muted;
     final binding = this.binding;
@@ -1397,7 +2198,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                         ? (demoVoice
                             ? strings.addTranscript
                             : strings.transcript)
-                        : conversation.isEmpty
+                        : conversation.isEmpty && !loading
                             ? strings.messageVibe
                             : strings.replyVibe))
             : Align(
@@ -1451,9 +2252,49 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                 live ? Icons.stop : Icons.mic,
                 busy ? null : () => live ? setState(stop) : run(start)),
           if (typing)
-            RoundAction(strings.send, Icons.arrow_upward,
-                busy || current.archived ? null : () => run(send)),
+            ListenableBuilder(
+                listenable: draft,
+                builder: (context, _) => running &&
+                        attached.isEmpty &&
+                        draft.text.trim().isEmpty
+                    ? RoundAction(
+                        strings.stopTask,
+                        Icons.stop,
+                        busy
+                            ? null
+                            : () => control(active, SessionAction.stop))
+                    : RoundAction(strings.send, Icons.arrow_upward,
+                        busy || current.archived || moving.contains(active)
+                            ? null
+                            : () => run(send))),
         ]);
+  }
+
+  /// Why no session moves on, with a way out if there is one.
+  Widget notice(CodingState state) {
+    final time = state.synced;
+    return Row(children: [
+      Expanded(
+          child: Semantics(
+              liveRegion: true,
+              child: Text(
+                  !state.lost
+                      ? strings.queuePaused
+                      : time == null
+                          ? strings.offlineCopy
+                          : strings.offlineSince(formatDateTime(
+                              time.toLocal(), strings.localeName)),
+                  style: TextStyle(
+                      color: BlastoTokens.of(context)
+                          .status(StatusTone.warning)
+                          .text)))),
+      if (!state.lost)
+        TextButton(
+            onPressed: busy
+                ? null
+                : () => change(active, (worker) => worker.resumeWork()),
+            child: Text(strings.start))
+    ]);
   }
 
   Widget workspace() => LayoutBuilder(builder: (context, size) {
@@ -1470,6 +2311,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                       child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
+                        if (listed case final state?
+                            when state.lost || state.paused)
+                          notice(state),
                         if (error != null) problem(),
                         if (current.archived)
                           Padding(
@@ -1515,6 +2359,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                         strings.microphone,
                       StateError(message: 'Push token unavailable') =>
                         strings.pushError,
+                      ExplainedError(:final message) => message,
+                      WorkerError(code: 'repo_not_in_project') =>
+                        strings.repoNotInProject,
+                      WorkerError(:final reason) when reason.isNotEmpty =>
+                        reason,
                       _ => strings.requestFailed
                     },
                     style: TextStyle(
@@ -1553,6 +2402,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           ])));
     }
     final tokens = BlastoTokens.of(context);
+    // The other pages ask the server as soon as they show.
+    final tab = widget.checking ? PageTab.workspace : this.tab;
     final home = tab == PageTab.workspace;
     final docked = wide && rail;
     final page = Scaffold(
@@ -1604,12 +2455,14 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
               if (api != null)
                 IconButton(
                     tooltip: strings.accounts,
-                    onPressed: () => showModalBottomSheet<void>(
-                        context: context,
-                        builder: (context) => SafeArea(
-                            child: Padding(
-                                padding: const EdgeInsets.only(bottom: 12),
-                                child: accountMenu(compact: true)))),
+                    onPressed: widget.checking
+                        ? null
+                        : () => showModalBottomSheet<void>(
+                            context: context,
+                            builder: (context) => SafeArea(
+                                child: Padding(
+                                    padding: const EdgeInsets.only(bottom: 12),
+                                    child: accountMenu(compact: true)))),
                     icon: CircleAvatar(
                         radius: 14,
                         child: Text(() {
@@ -1627,7 +2480,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             ]),
         body: SafeArea(
             child: Column(children: [
-          if (busy && !home) const LinearProgressIndicator(minHeight: 2),
+          if (busy && !home)
+            const Later(LinearProgressIndicator(minHeight: 2)),
           if (error != null && !home)
             Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -1639,10 +2493,16 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             PageTab.notifications =>
               workspace(),
             PageTab.vcs => SourceView(
-                key: ValueKey((active, current.binding, strings.localeName)),
+                key: ValueKey((
+                  active,
+                  binding?.provider,
+                  binding?.repo,
+                  strings.localeName
+                )),
                 worker: api,
                 project: active,
-                binding: current.binding,
+                binding: binding,
+                onOpen: openPull,
                 onBind: (binding) {
                   setState(() => root = root.bind(active, binding));
                   save();
@@ -1655,16 +2515,24 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         onPopInvokedWithResult: (popped, _) {
           if (!popped) show(PageTab.workspace);
         },
-        child: Row(children: [
-          if (docked)
-            Material(
-                color: tokens.sunken,
-                shape: Border(right: BorderSide(color: tokens.line)),
-                child: SizedBox(width: 264, child: sessions())),
-          Expanded(
-              child: MediaQuery.removePadding(
-                  context: context, removeLeft: docked, child: page)),
-        ]));
+        child: Listener(
+            onPointerDown: (_) => touched = true,
+            // Screen readers and keyboards move the focus without a touch.
+            child: Focus(
+                canRequestFocus: false,
+                skipTraversal: true,
+                includeSemantics: false,
+                onFocusChange: (_) => touched = true,
+                child: Row(children: [
+                  if (docked)
+                    Material(
+                        color: tokens.sunken,
+                        shape: Border(right: BorderSide(color: tokens.line)),
+                        child: SizedBox(width: 264, child: sessions())),
+                  Expanded(
+                      child: MediaQuery.removePadding(
+                          context: context, removeLeft: docked, child: page)),
+                ]))));
   }
 }
 
