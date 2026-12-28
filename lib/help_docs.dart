@@ -2,7 +2,7 @@ import 'domain.dart';
 import 'l10n/app_localizations.dart';
 import 'server.dart';
 
-const helpRelease = '2026-12-27.2';
+const helpRelease = '2026-12-28';
 
 /// Guides about screens that differ on the phone. They stay as bundled.
 const _phoneGuides = {'start', 'planning', 'apps', 'support'};
