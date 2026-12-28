@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 /// Blasto Vibe appearance: Warm Light and Focused Dark.
@@ -242,6 +244,37 @@ ThemeData palette(bool dark) {
               borderRadius: BorderRadius.circular(cardRadius))),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
           backgroundColor: tokens.accent, foregroundColor: tokens.onAccent));
+}
+
+/// Shows [child] only when a wait is long enough to notice.
+class Later extends StatefulWidget {
+  const Later(this.child, {super.key});
+  final Widget child;
+
+  @override
+  State<Later> createState() => _LaterState();
+}
+
+class _LaterState extends State<Later> {
+  bool shown = false;
+  late final Timer timer;
+
+  @override
+  void initState() {
+    super.initState();
+    timer = Timer(const Duration(milliseconds: 200),
+        () => setState(() => shown = true));
+  }
+
+  @override
+  void dispose() {
+    timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      shown ? widget.child : const SizedBox.shrink();
 }
 
 class StatusPill extends StatelessWidget {

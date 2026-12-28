@@ -23,8 +23,11 @@ class JobStream {
   /// The first job arrived, so nobody needs to ask for the next one.
   bool open = false;
 
-  bool _closed = false, _heard = false;
+  bool _closed = false, _heard = false, _reading = false, _ended = false;
   String _event = '', _data = '';
+
+  /// The newest job that was not read yet. An older one is skipped.
+  String? _latest;
   Duration _pause = const Duration(seconds: 2);
   StreamSubscription<String>? _lines;
   Timer? _timer;
@@ -87,16 +90,36 @@ class JobStream {
     } else if (line.isEmpty) {
       final event = _event, data = _data;
       _event = _data = '';
-      if (event == 'end') return _end();
+      if (event == 'end') {
+        _ended = true;
+        if (!_reading) _end();
+        return;
+      }
       if (event != 'job') return;
+      _heard = true;
+      _latest = data;
+      if (!_reading) unawaited(_take());
+    }
+  }
+
+  Future<void> _take() async {
+    _reading = true;
+    for (var data = _latest; data != null && !_closed; data = _latest) {
+      _latest = null;
       final CodingSession session;
       try {
-        session = CodingSession.read(jsonDecode(data) as Json);
+        final job = data.length > largeAnswer
+            ? await readAside(data)
+            : jsonDecode(data);
+        session = CodingSession.read(job as Json);
       } catch (_) {
         return _end();
       }
-      open = _heard = true;
+      if (_closed) return;
+      open = true;
       onJob(session);
     }
+    _reading = false;
+    if (_ended) _end();
   }
 }

@@ -444,6 +444,7 @@
   "attach": "Adjuntar",
   "unread": "Sin leer",
   "working": "Trabajando",
+  "loadingSession": "Cargando la sesión",
   "model": "Modelo",
   "messageVibe": "Mensaje para Vibe",
   "replyVibe": "Responder a Vibe",

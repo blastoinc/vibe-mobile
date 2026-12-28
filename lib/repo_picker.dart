@@ -124,7 +124,7 @@ class _RepoPickerBodyState extends State<_RepoPickerBody> {
     if (loading) {
       return InputDecorator(
           decoration: InputDecoration(labelText: label, errorText: widget.state.errorText),
-          child: const LinearProgressIndicator());
+          child: const Later(LinearProgressIndicator()));
     }
     if (manual || repos == null) {
       return TextFormField(
@@ -308,7 +308,7 @@ class _CreateRepoState extends State<CreateRepo> {
                       ? null
                       : (value) => setState(() => private = value)),
               if (error != null) Text(error!),
-              if (busy) const LinearProgressIndicator(),
+              if (busy) const Later(LinearProgressIndicator()),
               FilledButton(
                   onPressed: busy ? null : create,
                   child: Text(strings.createRepo))
