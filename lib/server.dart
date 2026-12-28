@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/services.dart';
@@ -308,13 +309,34 @@ class Worker {
     return response.bodyBytes;
   }
 
-  Future<http.Response> _exchange(http.BaseRequest req, String path) {
+  /// The changes of one session as they happen. Fails when the server answers
+  /// with anything but an event stream.
+  Future<Stream<List<int>>> jobEvents(String id) async {
+    final path =
+        '/coding/jobs/${Uri.encodeComponent(id)}/stream?${_codingQuery(codingProject)}';
+    await core?.ensureFresh();
+    final response = await _open(
+        http.Request('GET', Uri.parse('$origin/api$path'))
+          ..headers['Accept'] = 'text/event-stream');
+    if (response.statusCode != 200) {
+      await _check(await http.Response.fromStream(response), path);
+    }
+    final type = response.headers['content-type'] ?? '';
+    if (type.startsWith('text/event-stream')) return response.stream;
+    unawaited(response.stream.listen(null).cancel());
+    throw const FormatException('No event stream');
+  }
+
+  Future<http.StreamedResponse> _open(http.BaseRequest req) {
     req.headers['Accept-Language'] = language;
     req.headers['X-API-Version'] = '2026-12-22';
     req.followRedirects = false;
     req.headers.addAll(headers);
-    return client
-        .send(req)
+    return client.send(req);
+  }
+
+  Future<http.Response> _exchange(http.BaseRequest req, String path) {
+    return _open(req)
         .then(http.Response.fromStream)
         .timeout(Duration(seconds: path == '/health' ? 6 : 90));
   }

@@ -96,6 +96,32 @@ class MessageView extends StatelessWidget {
   }
 }
 
+/// An answer while it is written. The text waits while a person reads further
+/// up, so that the lines they read stay in place. Screen readers read it on
+/// request only.
+class WritingView extends StatefulWidget {
+  const WritingView(this.text, {super.key});
+  final String text;
+
+  @override
+  State<WritingView> createState() => _WritingViewState();
+}
+
+class _WritingViewState extends State<WritingView> {
+  late String text = widget.text;
+
+  @override
+  void didUpdateWidget(WritingView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final place = Scrollable.maybeOf(context)?.position;
+    if (place == null || place.pixels < 40) text = widget.text;
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      MessageView(ChatMessage(text, const []));
+}
+
 /// The files of a message.
 class FileLinks extends StatelessWidget {
   const FileLinks(this.files, {super.key, this.onFile});

@@ -20,6 +20,7 @@ import 'core/i18n/locale_controller.dart';
 import 'core/theme/theme_controller.dart';
 import 'domain.dart';
 import 'help.dart';
+import 'job_stream.dart';
 import 'l10n/app_localizations.dart';
 import 'push.dart';
 import 'qr_login.dart';
@@ -610,6 +611,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     asleep = state != AppLifecycleState.resumed;
     if (asleep) {
       poll?.cancel();
+      unfollow();
       saveKept();
     } else {
       unawaited(switcher.refresh(resumed: true));
@@ -623,6 +625,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       Navigator.of(context).popUntil((route) => route.isFirst);
       stop();
       poll?.cancel();
+      unfollow();
     }
     setState(() {});
   }
@@ -665,6 +668,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   /// Sessions as the server has them, by job ID.
   final coding = <String, CodingSession>{};
 
+  /// What running sessions write, by job ID. Never saved.
+  final writing = <String, String>{};
+
   /// The sessions that were opened last, the newest at the end. They only show
   /// until the server answers.
   final kept = <String, CodingSession>{};
@@ -693,6 +699,12 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   final unconfirmed = <String, String>{};
   Timer? poll;
   int reading = 0;
+
+  /// Brings the open session while it runs. After it ends, [rest] holds the
+  /// next one back. [news] counts what it brought.
+  JobStream? follower;
+  Timer? rest;
+  int news = 0;
   bool asleep = false;
   bool rail = true, showArchived = false;
   Conversation? session;
@@ -745,7 +757,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     unawaited(switcher.refresh());
     if (api == null) return;
     unawaited(load(api!));
-    refreshing = Timer.periodic(const Duration(seconds: 5), (_) {
+    refreshing = Timer.periodic(const Duration(seconds: 5), (timer) {
+      // The stream brings the open session, so the list can take its time.
+      if (following && timer.tick % 3 != 0) return;
       if (!asleep && !listing && !busy && !switcher.suspended) {
         unawaited(loadJobs());
       }
@@ -829,7 +843,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     if (!legacyLifecycle && old?.archived == false && now?.archived == true) {
       return leaveArchived();
     }
-    if (now == null || shown == null) return;
+    if (now == null || shown == null || following) return;
     // A queued message may have become the next turn, in a job of its own.
     if ((old == null
             ? now.status != shown.status
@@ -902,6 +916,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     save();
     history.removeWhere((k, _) => ids.contains(k));
     coding.removeWhere((k, _) => ids.contains(k));
+    writing.removeWhere((k, _) => ids.contains(k));
     kept.removeWhere((k, _) => ids.contains(k));
     saveKept();
     if (ids.contains(active)) leaveGone();
@@ -941,6 +956,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     inbox.removeListener(refresh);
     stop();
     poll?.cancel();
+    unfollow();
+    rest?.cancel();
     refreshing?.cancel();
     draft.dispose();
     super.dispose();
@@ -969,6 +986,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   /// Clears what belongs to the session on screen.
   void leave() {
     poll?.cancel();
+    unfollow();
     draft.clear();
     attached.clear();
     error = null;
@@ -1239,7 +1257,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       {String? from, Future<CodingSession?>? first}) async {
     final worker = api;
     if (worker == null || !begun || id == root.id) return;
-    final request = ++reading;
+    final request = ++reading, seen = news;
     poll?.cancel();
     CodingSession? session;
     Object? failure;
@@ -1250,7 +1268,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     }
     if (!mounted || api != worker || request != reading) return;
     if (session != null) {
-      showSession(id, session);
+      // What the stream brought since then is newer.
+      if (news == seen || session.id != id) showSession(id, session);
     } else if (failure == null && from == null && active == id && gone(id)) {
       leaveDeleted();
       return;
@@ -1261,7 +1280,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   }
 
   void showSession(String opened, CodingSession session) {
-    final job = session.job;
+    final job = session.job, before = root;
     if (!root.all.any((p) => p.id == opened)) return;
     if (!root.all.any((p) => p.id == job.id)) {
       root = root.add(root.id, child: Project(job.id, job.title));
@@ -1280,10 +1299,16 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     if (!legacyLifecycle && root.find(job.id).archivedAt != job.archivedAt) {
       root = root.archive(job.id, job.archivedAt);
     }
-    save();
+    if (!identical(root, before)) save();
     final moved = active == opened && opened != job.id;
+    final text = session.writing(writing[job.id]);
     setState(() {
       coding[job.id] = session;
+      if (text == null) {
+        writing.remove(job.id);
+      } else {
+        writing[job.id] = text;
+      }
       if (moved) active = job.id;
     });
     if (moved) inbox.read(active);
@@ -1307,19 +1332,56 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     widget.keep(text);
   }
 
-  /// Reads the open session again while its answer is on the way, when the job
-  /// that has the last message could not be read, or while a pull request can
-  /// still change.
+  /// The stream brings the changes of the open session.
+  bool get following => follower?.open ?? false;
+
+  void unfollow() {
+    follower?.close();
+    follower = null;
+  }
+
+  void follow(String id) {
+    if (follower?.id == id || (rest?.isActive ?? false)) return;
+    unfollow();
+    follower = JobStream(api!, id, onJob: (session) {
+      if (session.id != id) return;
+      news++;
+      if (session.next != null) {
+        unfollow();
+        unawaited(openJob(id, first: Future.value(session)));
+        return;
+      }
+      final changed = coding[id]?.status != session.status;
+      showSession(id, session);
+      watch();
+      if (changed) unawaited(loadJobs());
+    }, onEnd: () {
+      // A server without a stream is not asked again soon.
+      rest = Timer(Duration(seconds: following ? 5 : 30), () {});
+      follower = null;
+      if (!(poll?.isActive ?? false)) watch(failed: true);
+    });
+  }
+
+  /// Follows the open session while its answer is on the way. Reads it again
+  /// until the stream brings it, when the job that has the last message could
+  /// not be read, or while a pull request can still change.
   void watch({String? from, bool failed = false}) {
     poll?.cancel();
     final session = coding[active];
-    if (session == null || asleep) return;
+    if (session == null || asleep) return unfollow();
     final soon = session.live || from != null;
     // A merge or a conflict on GitHub shows too, only not as fast.
-    if (!soon && !session.pulls.any((pull) => pull.changes)) return;
+    if (!soon && !session.pulls.any((pull) => pull.changes)) return unfollow();
     // Nothing starts while the work is paused. The list tells when that ends.
     if (session.status == 'waiting' && from == null && listed?.paused == true) {
-      return;
+      return unfollow();
+    }
+    if (from == null && ['running', 'waiting'].contains(session.status)) {
+      follow(active);
+      if (following) return;
+    } else {
+      unfollow();
     }
     poll = Timer(Duration(seconds: !soon ? 10 : (failed ? 4 : 2)), () {
       // The server sends queued messages when it lists the sessions.
@@ -1652,6 +1714,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     final ids = [for (final file in files) file.id];
     // A read from before this message must not replace what is on screen.
     poll?.cancel();
+    unfollow();
     reading++;
     setState(() => sending = (
           session: id,
@@ -1791,7 +1854,14 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             itemCount: list.length + waiting,
             itemBuilder: (_, i) {
               if (foot != null && i == 0) {
-                return ChatColumn(child: foot);
+                return ChatColumn(
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                      if (writing[active] case final text?)
+                        WritingView(text, key: ValueKey(active)),
+                      foot
+                    ]));
               }
               final entry = list[i - waiting];
               final next = i == waiting ? null : list[i - waiting - 1];
