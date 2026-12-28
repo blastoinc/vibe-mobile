@@ -3,7 +3,7 @@
   "kind": "service",
   "service": "vibe-app",
   "repo": "blastoinc/vibe-mobile",
-  "revision": 18,
+  "revision": 19,
   "spec": "Blasto v5",
   "owner": "Blasto Inc",
   "repository": "blastoinc/vibe-mobile",
@@ -72,7 +72,9 @@
       "blob_backends": ["delegated_to_vibe_worker"],
       "worker_local_rules": [
         "Thin-client storage delegation: never connect directly to D1, Hyperdrive, R2, S3, Azure Blob, or GCS",
-        "Only local preferences, cached project trees, session state and the shared blasto_accounts_v1 store live on device. Access, refresh and ID tokens stay in that store and are sent only to the workspace origin"
+        "Only local preferences, cached project trees, session state and the shared blasto_accounts_v1 store live on device. Access, refresh and ID tokens stay in that store and are sent only to the workspace origin",
+        "Session state includes a copy of the newest messages of the last 5 opened sessions, with at most 20 messages and 40000 characters each. Keep it in a folder of its own for each account, in the temporary folder of the app, which backups leave out. Never copy tokens, approvals, the queue or an answer that is still being written. Delete it on sign-out, when Blasto Core ends the session, when the session is deleted and when the account is no longer on the device",
+        "Every account has its own list of sessions, also when two accounts use the same workspace"
       ]
     },
     "auth": {
@@ -118,7 +120,7 @@
     },
     {
       "id": "shared-accounts",
-      "rule": "Share one blasto_accounts_v1 document across Blasto Bots, Blasto Vibe, Blasto Pulse and Blasto Command Center. The document is {activeAccountId, accounts:[{id, blastoUrl, email, displayName, accessToken, refreshToken, idToken, expiresAt, addedAt}]}. iOS reads and writes it in Keychain access group 4A65AJT797.dev.blasto.shared with service dev.blasto.shared.accounts. Android stores it encrypted and exposes a signature-protected ContentProvider at <applicationId>.blasto_accounts, then merges peer providers on startup. On launch, use activeAccountId when a saved account is present. The account menu lists the active account, other saved accounts, Add another account, Scan QR to sign in another device and Sign out.",
+      "rule": "Share one blasto_accounts_v1 document across Blasto Bots, Blasto Vibe, Blasto Pulse and Blasto Command Center. The document is {activeAccountId, accounts:[{id, blastoUrl, email, displayName, accessToken, refreshToken, idToken, expiresAt, addedAt}]}. iOS reads and writes it in Keychain access group 4A65AJT797.dev.blasto.shared with service dev.blasto.shared.accounts. Android stores it encrypted and exposes a signature-protected ContentProvider at <applicationId>.blasto_accounts, then merges peer providers on startup. On launch, use activeAccountId when a saved account is present. Show its saved sessions at once and check the workspace and the account behind them. Until the account is confirmed, send nothing with its token, keep every action off except reading and typing, and never show the data of another account. An account that is refused or cannot be checked goes to the sign-in screen. The account menu lists the active account, other saved accounts, Add another account, Scan QR to sign in another device and Sign out.",
       "severity": "must"
     },
     {
@@ -208,7 +210,7 @@
     },
     {
       "id": "coding-session-lifecycle",
-      "rule": "Read the list again every 5 seconds while the app is open, with archived jobs. Follow names, archives and deletions from other devices, and hide jobs in the trash. A session that the server never listed stays on the device. Pause, stop or resume a turn with POST /api/coding/jobs/{id}/pause, /stop and /resume, and confirm before interrupting one that runs. Steer on a waiting message sends it at once without a question, as on the web. Approve a result with POST /api/coding/review and its version. Archive, restore and delete coding sessions with POST /api/coding/jobs/{id}/archive, POST /api/coding/jobs/{id}/unarchive and POST /api/coding/jobs/{id}/delete or DELETE /api/coding/jobs/{id}. Pass project as a query param and send {} on writes. GET /api/coding/state and GET /api/coding/copy omit archived jobs unless include_archived=1. GET /api/coding/jobs/{id} still opens an archived job and includes archived_at. Confirm before delete. If the open session is archived or deleted, here or on another device, select another active session or start a new one. Before leaving a session that is no longer listed, ask for it, because it may have moved to its next job. Text and files that were not sent move to a new session. Demo keeps archive, restore and delete on device. Older Workers that lack these routes keep local session actions.",
+      "rule": "Start with GET /api/coding/bootstrap and use the separate routes for what it leaves out. Until the first answer, show the saved list in the order of the last visit. Read the list again every 5 seconds while the app is open, with archived jobs. Follow names, archives and deletions from other devices, and hide jobs in the trash. A session that the server never listed stays on the device. Pause, stop or resume a turn with POST /api/coding/jobs/{id}/pause, /stop and /resume, and confirm before interrupting one that runs. Steer on a waiting message sends it at once without a question, as on the web. Approve a result with POST /api/coding/review and its version. Archive, restore and delete coding sessions with POST /api/coding/jobs/{id}/archive, POST /api/coding/jobs/{id}/unarchive and POST /api/coding/jobs/{id}/delete or DELETE /api/coding/jobs/{id}. Pass project as a query param and send {} on writes. GET /api/coding/state and GET /api/coding/copy omit archived jobs unless include_archived=1. GET /api/coding/jobs/{id} still opens an archived job and includes archived_at. Confirm before delete. If the open session is archived or deleted, here or on another device, select another active session or start a new one. Before leaving a session that is no longer listed, ask for it, because it may have moved to its next job. Text and files that were not sent move to a new session. Demo keeps archive, restore and delete on device. Older Workers that lack these routes keep local session actions.",
       "severity": "must"
     },
     {
@@ -260,6 +262,10 @@
           "required_request_fields": ["project", "repo"] }
       ],
       "optional_endpoints": [
+        { "method": "GET", "path": "/api/coding/bootstrap",
+          "query": ["project", "include_archived", "job"],
+          "response": ["projects", "state", "job"],
+          "notes": "The answers of projects, state and one job in one request, asked for once when the app starts. Without job it is the session with the latest activity. The app reads a part that is null on its own route, and every part when the server has no such route." },
         { "method": "GET", "path": "/api/coding/state",
           "query": ["project", "include_archived"],
           "notes": "Omits archived jobs unless include_archived is 1 or true, and the app always asks for them. Jobs include archived_at and optional status, updated_at, created_at and review.trashed. Optional paused tells that waiting work is held. Read again every 5 seconds while the app is open." },

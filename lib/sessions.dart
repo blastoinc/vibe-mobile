@@ -26,6 +26,7 @@ class SessionList extends StatelessWidget {
       required this.demo,
       required this.settings,
       required this.archived,
+      required this.locked,
       required this.onNew,
       required this.onSelect,
       required this.onDelete,
@@ -38,6 +39,9 @@ class SessionList extends StatelessWidget {
   final List<SessionItem> items;
   final String? active;
   final bool demo, settings, archived;
+
+  /// The account is not confirmed yet, so the list can only be read.
+  final bool locked;
   final VoidCallback onNew, onSettings, onArchived;
   final ValueChanged<String> onSelect, onDelete, onArchive, onRestore;
   final void Function(String id, SessionAction action) onAction;
@@ -53,7 +57,7 @@ class SessionList extends StatelessWidget {
             String? status,
             bool selected = false,
             VoidCallback? onLongPress,
-            required VoidCallback onTap}) =>
+            required VoidCallback? onTap}) =>
         ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 10),
             horizontalTitleGap: 10,
@@ -75,6 +79,7 @@ class SessionList extends StatelessWidget {
                         : FontWeight.w400)),
             trailing: trailing,
             selected: selected,
+            enabled: onTap != null,
             onLongPress: onLongPress,
             onTap: onTap);
     Future<void> menu(SessionItem item) async {
@@ -140,7 +145,7 @@ class SessionList extends StatelessWidget {
                     for (final item in visible)
                       Dismissible(
                           key: ValueKey('session:${item.id}'),
-                          direction: item.removable
+                          direction: item.removable && !locked
                               ? DismissDirection.endToStart
                               : DismissDirection.none,
                           confirmDismiss: (_) async {
@@ -185,9 +190,11 @@ class SessionList extends StatelessWidget {
                                           tooltip: strings.sessionActions,
                                           icon: const Icon(Icons.more_horiz,
                                               size: 20),
-                                          onPressed: () => menu(item)),
+                                          onPressed: locked
+                                              ? null
+                                              : () => menu(item)),
                                   ]),
-                              onLongPress: item.removable
+                              onLongPress: item.removable && !locked
                                   ? () => item.archived
                                       ? menu(item)
                                       : onDelete(item.id)
@@ -202,7 +209,7 @@ class SessionList extends StatelessWidget {
                               style:
                                   TextStyle(fontSize: 13, color: tokens.muted))
                           : null,
-                      onTap: onSettings),
+                      onTap: locked ? null : onSettings),
                 ])));
   }
 }
