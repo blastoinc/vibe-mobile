@@ -42,6 +42,10 @@ void main() {
     expect(frozenDocs(es)[2].body, contains('diaria o semanal'));
     expect(frozenDocs(en).first.body, contains('Open Archived to restore'));
     expect(frozenDocs(es).first.body, contains('Abra Archivadas para restaurar'));
+    expect(frozenDocs(en)[3].body,
+        contains('the earlier pull requests stay linked in the session'));
+    expect(frozenDocs(es)[3].body,
+        contains('las solicitudes de cambios anteriores siguen enlazadas'));
     expect(HelpMessage('x' * 4001).content.length, helpLimit);
   });
 
@@ -147,7 +151,7 @@ void main() {
       expect(find.text(strings.helpOpen), findsOneWidget);
       expect(
           find.text(
-              '${strings.helpVersion} · ${formatDateOnly('2026-12-27', lang)}'),
+              '${strings.helpVersion} · ${formatDateOnly('2026-12-28', lang)}'),
           findsOneWidget);
       await tester.enterText(find.byType(TextField).first, 'github');
       await tester.pumpAndSettle();

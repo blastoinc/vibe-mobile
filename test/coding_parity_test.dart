@@ -79,6 +79,14 @@ void main() {
     return worker;
   }
 
+  // An open session that runs shows a spinner, so it never settles. The drawer
+  // needs more than 400 ms to close when animations are off.
+  Future<void> settle(WidgetTester t) async {
+    for (var i = 0; i < 12; i++) {
+      await t.pump(const Duration(milliseconds: 50));
+    }
+  }
+
   Future<void> launch(WidgetTester t,
       {String language = 'en',
       Project? project,
@@ -110,7 +118,7 @@ void main() {
           return opens;
         },
         save: (name, bytes) async => saved[name] = bytes));
-    await t.pumpAndSettle();
+    await settle(t);
   }
 
   Project tree() =>
@@ -121,16 +129,15 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  // An open session that runs shows a spinner, so it never settles. The drawer
-  // needs more than 400 ms to close when animations are off.
-  Future<void> settle(WidgetTester t) async {
-    for (var i = 0; i < 12; i++) {
-      await t.pump(const Duration(milliseconds: 50));
-    }
+  Future<void> openList(WidgetTester t) async {
+    await t.tap(find.byIcon(Icons.menu));
+    await settle(t);
   }
 
+  /// The latest session is open already.
   Future<void> open(WidgetTester t, String title) async {
-    await openSessions(t);
+    if (find.widgetWithText(AppBar, title).evaluate().isNotEmpty) return;
+    await openList(t);
     await t.tap(find.text(title));
     await settle(t);
   }
@@ -237,6 +244,15 @@ void main() {
           }),
           [(4, status)]);
     }
+    // A turn without its own opens the latest of the earlier ones.
+    int? linked(Json job) => CodingSession.read({
+          'task_id': 'b',
+          'prs': [url(1), url(2)],
+          ...job
+        }).pull?.number;
+    expect(linked({}), 2);
+    expect(linked({'pr_url': url(1)}), 1);
+    expect(linked({'prs': null}), isNull);
     // Only the pull request of the job itself can be merged here.
     expect(
         CodingSession.read({
@@ -434,7 +450,7 @@ void main() {
           }
         });
         await launch(t, language: language);
-        await openSessions(t);
+        await openList(t);
         final titles = [
           for (final tile in t.widgetList<ListTile>(find.descendant(
               of: find.byType(Drawer), matching: find.byType(ListTile))))
@@ -490,7 +506,7 @@ void main() {
             findsOneWidget);
         expect(find.text(strings.start), findsNothing);
         await openSessions(t);
-        expect(find.text('Fix taps'), findsOneWidget);
+        expect(find.widgetWithText(ListTile, 'Fix taps'), findsOneWidget);
       });
 
       testWidgets('a refusal shows why', (t) async {
@@ -630,6 +646,34 @@ void main() {
         await tap(t, find.text('Second change'));
         expect(
             '${outside.single}', 'https://github.com/blastoinc/core/pull/8');
+      });
+
+      testWidgets('earlier pull requests stay after a follow-up message',
+          (t) async {
+        server.jobs['a'] = {
+          'id': 'core',
+          'task_id': 'a',
+          'title': 'Fix taps',
+          'status': 'completed',
+          'pr_head': 'abc',
+          'chat_messages': ['And the labels'],
+          'prs': [
+            for (final (number, title) in [(7, 'Add taps'), (8, 'Fix menu')])
+              {
+                'url': 'https://github.com/blastoinc/vibe/pull/$number',
+                'title': title,
+                'merge_status': 'merged'
+              }
+          ]
+        };
+        await launch(t, language: language);
+        await open(t, 'Fix taps');
+        expect(find.text(strings.jobMerged), findsNWidgets(2));
+        expect(find.text(strings.merge), findsNothing);
+        await tap(t, find.text('Add taps'));
+        await tap(t, find.text(strings.openPull));
+        expect(outside.map((page) => page.path),
+            ['/blastoinc/vibe/pull/7', '/blastoinc/vibe/pull/8']);
       });
 
       testWidgets('pull requests leave the app, or say that nothing opens them',

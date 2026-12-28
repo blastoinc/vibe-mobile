@@ -235,6 +235,7 @@ class CodingSession {
       this.options = const [],
       this.next,
       this.pulls = const [],
+      this.pull,
       this.pullFailed = false,
       this.mergeHead = '',
       this.version,
@@ -256,6 +257,10 @@ class CodingSession {
   final String? next;
   final List<SessionPull> pulls;
 
+  /// The one that the button opens: of this turn, or else the latest of the
+  /// earlier turns.
+  final SessionPull? pull;
+
   /// GitHub refused to open the pull request.
   final bool pullFailed;
 
@@ -273,9 +278,6 @@ class CodingSession {
   final String partial, said;
 
   String get id => job.id;
-
-  /// The pull request that this session opens and merges.
-  SessionPull? get pull => pulls.firstOrNull;
 
   /// More can appear without a new message.
   bool get live =>
@@ -388,6 +390,7 @@ class CodingSession {
         options: asked ? _texts(question['options']) : const [],
         next: _text(j['chat_next']).isEmpty ? null : _text(j['chat_next']),
         pulls: pulls,
+        pull: linked ?? pulls.lastOrNull,
         pullFailed: _set(j['pr_error']),
         mergeHead: mergeable ? _text(j['pr_head']) : '',
         version: approved || _set(review['trashed']) ? null : review['version'],
