@@ -182,24 +182,14 @@ void main() {
     expect(box.total, 0);
   });
 
-  testWidgets('phone VCS provider selection and demo rerun', (t) async {
+  testWidgets('the repository opens its pull requests on a phone', (t) async {
     t.view.physicalSize = const Size(375, 812);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     await launch(t);
     await tap(t, find.text('Repository'));
-    var current = 'GitHub';
-    for (final label in ['Bitbucket', 'Origin (Cursor/Grok)', 'GitHub']) {
-      await tap(t, find.text(current));
-      await tap(t, find.text(label).last);
-      final tree = Project.read(jsonDecode(box.prefs.getString('tree:demo')!));
-      expect(tree.binding!.provider.label, label);
-      current = label;
-    }
-    expect(find.text('Build and test'), findsOneWidget);
-    expect(find.text('passed'), findsOneWidget);
-    await tap(t, find.text('Re-run'));
-    expect(find.text('queued'), findsOneWidget);
+    expect(find.text('blastoinc/vibe'), findsOneWidget);
+    expect(find.text('#42 Improve project navigation'), findsOneWidget);
   });
 
   testWidgets('a session keeps its own repository', (t) async {
@@ -213,7 +203,8 @@ void main() {
     await t.enterText(find.byType(TextFormField).first, 'blastoinc/bots');
     await t.enterText(find.byType(TextFormField).last, 'develop');
     await tap(t, find.text('Save'));
-    expect(find.textContaining('develop ·'), findsOneWidget);
+    expect(find.text('blastoinc/bots'), findsOneWidget);
+    expect(find.text('develop'), findsOneWidget);
     final tree = Project.read(jsonDecode(box.prefs.getString('tree:demo')!));
     expect(tree.binding, isNull);
     expect(tree.subprojects.single.binding!.repo, 'blastoinc/bots');

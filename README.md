@@ -25,7 +25,7 @@ Open **Settings → More → Voice & Car Mode** to try spoken commands in Englis
 
 ## Source control
 
-Tap the repository in the composer to choose up to 10 repositories for a new session, set the main one and add repositories to the project. Choose **Pipelines and pull requests** there, or tap the repository of a session that has started, for the source control screen. In Demo the repository opens that screen directly. Select GitHub, Bitbucket or Origin (Cursor/Grok) and set the repository (such as `blastoinc/core`, `blastoinc/vibe` or `blastoinc/bots`) and default branch separately for each session. When GitHub is connected, search the repository list or create a new private repository. If GitHub is not connected, enter owner/repo manually. Re-run pipelines, read comments and submit reviews. Only open, conflict-free, mergeable PRs with passing checks allow merge. Every merge requires confirmation of the target and always squashes. Demo actions are simulated while the view is open.
+Tap the repository in the composer to choose up to 10 repositories for a new session, set the main one and add repositories to the project. Choose **Pull requests** there, or tap the repository of a session that has started, to see its open GitHub pull requests. In Demo the repository opens that screen directly. Set the repository (such as `blastoinc/core`, `blastoinc/vibe` or `blastoinc/bots`) and default branch separately for each session. When GitHub is connected, search the repository list or create a new private repository. If GitHub is not connected, enter owner/repo manually. Tap a pull request to open it on GitHub. Drafts cannot be merged. Every merge requires confirmation of the repository, number and commit, and GitHub decides about conflicts and required checks. Demo actions are simulated while the view is open.
 
 ## Connect a Worker
 
@@ -52,6 +52,7 @@ The following routes are client assumptions to verify against your deployment. S
 | GET /api/coding/jobs/{id} | Return the messages, status, report and queue of a session. The app reads an open session again while it is live. |
 | POST /api/coding/jobs/{id}/messages, /answer or /append | Continue a session. DELETE /api/coding/jobs/{id}/messages/{messageId} removes a queued message and POST to its /steer sends it now. |
 | POST /api/coding/jobs/{id}/pause, /stop or /resume | Control the turn of a session. |
+| GET /api/coding/github/pulls | Return the open pull requests of repo as the JSON array that GitHub returns. |
 | POST /api/coding/review or /api/coding/github/pulls/merge | Approve a result, or squash its pull request after another check on the server. |
 | GET and PUT /api/coding/projects | Read the repositories of the project and add one. |
 | POST /api/attachments | Multipart file. Return attachment.id for attachment_ids. The project tree itself is local. |
@@ -61,15 +62,7 @@ The following routes are client assumptions to verify against your deployment. S
 
 For Core sign-in, register a public client in Core with the ID `vibe-mobile`, the app `vibe`, and `blasto-vibe://auth/callback` as both a redirect URI and a post-logout redirect URI. The app uses Authorization Code with PKCE S256 and sends the Core access token to the workspace as a bearer token. The workspace must accept it.
 
-The VCS client in lib/vcs.dart uses `/api/vcs/{github|bitbucket|origin}/repos/{owner}/{repo}` with the following suffixes. The Worker should recheck permissions and merge readiness at submission.
-
-| Route | Behavior |
-| --- | --- |
-| GET /pipelines | Return a pipelines array with id, name, branch, commit, status and duration (display string). |
-| POST /pipelines/{runId}/rerun | Re-run the selected pipeline with an empty JSON object. |
-| GET /pulls | Return a pulls array with number, title, branch, optional base, status, checks (e.g. passed), checksSummary, boolean mergeable and conflicts, and comments as display strings. |
-| POST /pulls/{number}/comments | Send body and action (comment, approve or requestChanges). |
-| POST /pulls/{number}/merge | Send method squash. |
+The pull requests screen needs a GitHub account in Blasto Core. Vibe has no routes for pipelines, reviews, Bitbucket or Origin, so the app does not offer them.
 
 Auto chooses claude/haiku for Chat and Voice, claude/sonnet for Code and openai/gpt-realtime-mini for the separate voice picker. Tap either model to override it or restore auto. Each exchange keeps its original model details.
 

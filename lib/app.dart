@@ -935,7 +935,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     }
     var merged = false;
     await change(session.id,
-        (worker) async => merged = await worker.mergePull(session));
+        (worker) async =>
+            merged = await worker.mergePull(pull.repo, pull.number, sha));
     if (mounted && error == null && !merged) {
       setState(() => error = ExplainedError(strings.pullUnconfirmed));
     }
@@ -1949,10 +1950,16 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             PageTab.notifications =>
               workspace(),
             PageTab.vcs => SourceView(
-                key: ValueKey((active, current.binding, strings.localeName)),
+                key: ValueKey((
+                  active,
+                  binding?.provider,
+                  binding?.repo,
+                  strings.localeName
+                )),
                 worker: api,
                 project: active,
-                binding: current.binding,
+                binding: binding,
+                onOpen: widget.app.browse,
                 onBind: (binding) {
                   setState(() => root = root.bind(active, binding));
                   save();

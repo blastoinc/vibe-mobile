@@ -103,7 +103,7 @@
     },
     {
       "id": "searchable-repo-picker",
-      "rule": "Repository and source-control inputs use a searchable picker. List GitHub repositories with GET /api/coding/github/repos and fall back to GET /api/github/repos. Create a repository with POST /api/coding/github/repos using name, optional org and description, private true and auto_init true, then select the returned full_name. Show private or public status. Keep manual owner/repo entry in Demo, offline, when GitHub is not connected, or when the binding is Bitbucket or Origin.",
+      "rule": "Repository and source-control inputs use a searchable picker. List GitHub repositories with GET /api/coding/github/repos and fall back to GET /api/github/repos. Create a repository with POST /api/coding/github/repos using name, optional org and description, private true and auto_init true, then select the returned full_name. Show private or public status. Keep manual owner/repo entry in Demo, offline, or when GitHub is not connected.",
       "severity": "must"
     },
     {
@@ -148,7 +148,7 @@
     },
     {
       "id": "vcs-merge-confirmation",
-      "rule": "Merge only an open, mergeable, conflict-free pull request with passing checks, after the user confirms the target. Always squash. A session merges with POST /api/coding/github/pulls/merge at the commit that the app showed, and the server rechecks the pull request. Without a confirmation from GitHub, never report it as merged.",
+      "rule": "The repository screen lists the open GitHub pull requests of the repository with GET /api/coding/github/pulls. Merge only an open pull request that is not a draft, after the user confirms the repository, the number and the commit. The screen and a session both merge with POST /api/coding/github/pulls/merge at the commit that the app showed, and send the strategy squash. The server and GitHub decide about conflicts and required checks, and the app shows why they refuse. Without a confirmation from GitHub, never report it as merged. Saved Bitbucket and Origin bindings still load and ask for a GitHub repository. Do not offer pipelines, reviews or other providers until Vibe serves them.",
       "severity": "must"
     },
     {
@@ -294,9 +294,12 @@
         { "method": "POST", "path": "/api/coding/control",
           "query": ["project"], "request": ["action"],
           "notes": "action is resume. Starts waiting work of the project again." },
+        { "method": "GET", "path": "/api/coding/github/pulls",
+          "query": ["project", "repo"],
+          "notes": "The JSON array of open pull requests as GitHub returns it. The app reads number, title, state, draft, head.ref, head.sha and base.ref. 403 means that no GitHub account can read the repository." },
         { "method": "POST", "path": "/api/coding/github/pulls/merge",
           "query": ["project"], "request": ["repo", "number", "sha", "strategy"], "response": ["merged"],
-          "notes": "strategy is squash and sha is pr_head. Anything but merged true is not a merge." },
+          "notes": "strategy is squash. sha is pr_head, or head.sha of a listed pull request. Anything but merged true is not a merge." },
         { "method": "POST", "path": "/api/coding/jobs/{id}/answer",
           "query": ["project"], "request": ["answer", "attachment_ids"] },
         { "method": "POST", "path": "/api/coding/jobs/{id}/append",
@@ -371,14 +374,19 @@
       "interface": "vibe.vcs.v1",
       "api_version": "v1",
       "required_capabilities": ["vcs_github", "vcs_bitbucket", "vcs_origin", "pipelines", "pulls", "merge_guardrails"],
-      "required_endpoints": [
-        { "method": "GET", "path": "/api/vcs/{provider}/repos/{owner}/{repo}/pipelines" },
-        { "method": "POST", "path": "/api/vcs/{provider}/repos/{owner}/{repo}/pipelines/{runId}/rerun" },
-        { "method": "GET", "path": "/api/vcs/{provider}/repos/{owner}/{repo}/pulls" },
-        { "method": "POST", "path": "/api/vcs/{provider}/repos/{owner}/{repo}/pulls/{number}/comments" },
-        { "method": "POST", "path": "/api/vcs/{provider}/repos/{owner}/{repo}/pulls/{number}/merge" }
+      "optional_endpoints": [
+        { "method": "GET", "path": "/api/vcs/{provider}/repos/{owner}/{repo}/pipelines",
+          "notes": "Planned: Vibe does not serve this route, and the app does not call it." },
+        { "method": "POST", "path": "/api/vcs/{provider}/repos/{owner}/{repo}/pipelines/{runId}/rerun",
+          "notes": "Planned: Vibe does not serve this route, and the app does not call it." },
+        { "method": "GET", "path": "/api/vcs/{provider}/repos/{owner}/{repo}/pulls",
+          "notes": "Planned: Vibe does not serve this route, and the app does not call it." },
+        { "method": "POST", "path": "/api/vcs/{provider}/repos/{owner}/{repo}/pulls/{number}/comments",
+          "notes": "Planned: Vibe does not serve this route, and the app does not call it." },
+        { "method": "POST", "path": "/api/vcs/{provider}/repos/{owner}/{repo}/pulls/{number}/merge",
+          "notes": "Planned: Vibe does not serve this route, and the app does not call it." }
       ],
-      "fallback_behavior": "Report that repository data or the action is unavailable; never report a failed re-run, review or merge as done."
+      "fallback_behavior": "The app uses the GitHub pull request routes of the coding interface."
     },
     {
       "service": "vibe",

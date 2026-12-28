@@ -71,14 +71,8 @@ class Asset {
       Asset(j['id'], j['name'], j['path'], j['size'], j['mime']);
 }
 
-enum VcsProvider {
-  github('GitHub'),
-  bitbucket('Bitbucket'),
-  origin('Origin (Cursor/Grok)');
-
-  const VcsProvider(this.label);
-  final String label;
-}
+/// Vibe works with GitHub. Sessions saved by older versions can name another.
+enum VcsProvider { github, bitbucket, origin }
 
 enum RepositoryStatus {
   unknown,

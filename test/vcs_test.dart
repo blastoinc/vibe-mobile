@@ -1,55 +1,75 @@
-import 'package:vibe_mobile/l10n/app_localizations.dart';
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:vibe_mobile/coding.dart';
 import 'package:vibe_mobile/domain.dart';
+import 'package:vibe_mobile/l10n/app_localizations.dart';
 import 'package:vibe_mobile/server.dart';
 import 'package:vibe_mobile/source.dart';
-import 'package:vibe_mobile/vcs.dart';
 
-const ready = {
-  'number': 7,
-  'title': 'Update labels',
-  'branch': 'labels',
-  'checks': 'passed',
-  'checksSummary': '2/2',
-  'status': 'open',
-  'mergeable': true,
-  'conflicts': false,
-  'comments': ['Jo: Nice work']
-};
+const repo = 'blastoinc/vibe';
+
+Json github(int number, String title, {bool draft = false}) => {
+      'number': number,
+      'title': title,
+      'state': 'open',
+      'draft': draft,
+      'head': {'ref': 'branch-$number', 'sha': 'abcdef0123456789'},
+      'base': {'ref': 'main'},
+      'extra': 1
+    };
 
 void main() {
   final calls = <http.Request>[];
+  late List<Json> pulls;
+  late (Object, int) merge;
+  late (Object, int)? failure;
   late Worker worker;
   setUp(() {
     calls.clear();
+    pulls = [github(7, 'Update labels'), github(8, 'Not yet', draft: true)];
+    merge = ({'merged': true}, 200);
+    failure = null;
     worker = Worker('https://vibe.blasto.dev', token: 'session',
         client: MockClient((r) async {
       calls.add(r);
-      if (r.method == 'POST') return http.Response('', 204);
-      return http.Response(
-          jsonEncode({
-            'pipelines': [
-              {
-                'id': 12,
-                'name': 'Tests',
-                'branch': 'main',
-                'commit': 'abc',
-                'duration': '1m',
-                'status': 'passed'
-              }
-            ],
-            'pulls': [
-              ready,
-              {...ready, 'number': 8, 'status': 'draft'}
-            ]
-          }),
-          200);
+      final (body, status) = r.method == 'POST' ? merge : failure ?? (pulls, 200);
+      if (r.method == 'POST' && body is Json && body['merged'] == true) {
+        pulls.removeWhere((pull) => pull['number'] == 7);
+      }
+      return http.Response(jsonEncode(body), status,
+          headers: {'content-type': 'application/json; charset=utf-8'});
     }));
   });
+
+  Future<AppLocalizations> show(WidgetTester t, String language,
+      {bool demo = false,
+      RepoBinding? binding = const RepoBinding(VcsProvider.github, repo),
+      List<Uri>? opened}) async {
+    await t.pumpWidget(MaterialApp(
+        locale: Locale(language),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+            body: SourceView(
+                worker: demo ? null : worker,
+                binding: binding,
+                onBind: (_) {},
+                onOpen: (page) => opened?.add(page)))));
+    await t.pumpAndSettle();
+    return AppLocalizations.delegate.load(Locale(language));
+  }
+
+  Future<void> tap(WidgetTester t, Finder f) async {
+    await t.ensureVisible(f);
+    await t.tap(f);
+    await t.pumpAndSettle();
+  }
+
+  Iterable<http.Request> merges() => calls.where((r) => r.method == 'POST');
 
   test('bindings survive nested edits and old trees load unbound', () {
     final root = Project.read(jsonDecode(jsonEncode(Project('r', 'Root'))));
@@ -75,112 +95,134 @@ void main() {
         throwsArgumentError);
   });
 
-  test('unified authenticated routes for all providers', () async {
-    expect(VcsProvider.values.map((v) => v.label),
-        ['GitHub', 'Bitbucket', 'Origin (Cursor/Grok)']);
-    for (final v in VcsProvider.values) {
-      calls.clear();
-      final api = VcsClient(worker, RepoBinding(v, 'blastoinc/vibe'));
-      final run = (await api.pipelines()).single;
-      await api.rerun(run.id);
-      final pull = (await api.pullRequests()).first;
-      await api.review(pull.number, ReviewAction.requestChanges, 'Fix');
-      await api.merge(pull);
-      final path = '/api/vcs/${v.name}/repos/blastoinc/vibe';
-      expect(calls.map((r) => '${r.method} ${r.url.path}'), [
-        'GET $path/pipelines',
-        'POST $path/pipelines/12/rerun',
-        'GET $path/pulls',
-        'POST $path/pulls/7/comments',
-        'POST $path/pulls/7/merge'
-      ]);
-      expect(calls.every((r) => r.headers['Authorization'] == 'Bearer session'),
-          isTrue);
-      expect(jsonDecode(calls[3].body),
-          {'action': 'requestChanges', 'body': 'Fix'});
-      expect(jsonDecode(calls.last.body), {'method': 'squash'});
-    }
+  test('pull requests come from the coding routes of Vibe', () async {
+    final [open, draft] = await worker.openPulls(repo);
+    expect(calls.single.method, 'GET');
+    expect(calls.single.url.path, '/api/coding/github/pulls');
+    expect(calls.single.url.queryParameters,
+        {'project': 'default', 'repo': repo});
+    expect(calls.single.headers['Authorization'], 'Bearer session');
+    expect((open.number, open.title, open.branch, open.base, open.ready),
+        (7, 'Update labels', 'branch-7', 'main', true));
+    expect(draft.ready, isFalse);
+
+    // Missing fields get defaults and are never ready to merge.
+    final bare = PullRequest.list([
+      {'number': 1},
+      {'number': 2, 'state': 'closed'},
+      {'title': 'No number'},
+      'text'
+    ]).single;
+    expect((bare.number, bare.title, bare.ready), (1, '', false));
+    expect(() => PullRequest.list({'pulls': []}), throwsFormatException);
   });
 
-  test('blocked merges never reach the Worker', () async {
-    final api = VcsClient(
-        worker, const RepoBinding(VcsProvider.bitbucket, 'blastoinc/core'));
-    for (final change in [
-      {'status': 'draft'},
-      {'status': 'merged'},
-      {'checks': 'failed'},
-      {'checks': 'running'},
-      {'mergeable': false},
-      {'conflicts': true},
-      {'checks': null}
-    ]) {
-      final p = PullRequest.read({...ready, ...change});
-      expect(p.ready, isFalse);
-      await expectLater(api.merge(p), throwsStateError);
-    }
-    expect(calls, isEmpty);
-  });
+  for (final language in ['en', 'es']) {
+    group(language, () {
+      testWidgets('a merge needs a confirmation and takes the shown commit',
+          (t) async {
+        final opened = <Uri>[];
+        final strings = await show(t, language, opened: opened);
+        expect(find.text(strings.pullOpen), findsOneWidget);
+        expect(find.text(strings.draft), findsOneWidget);
+        expect(find.text('branch-7 → main'), findsOneWidget);
+        final button = find.widgetWithText(FilledButton, strings.merge);
+        expect(t.widget<FilledButton>(button.last).onPressed, isNull);
+        await tap(t, find.text('#7 Update labels'));
+        expect('${opened.single}', 'https://github.com/$repo/pull/7');
 
-  testWidgets('review, cancel and explicitly confirm a squash merge',
-      (t) async {
-    await t.pumpWidget(MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(
-            body: SourceView(
-                worker: worker,
-                binding:
-                    const RepoBinding(VcsProvider.origin, 'blastoinc/bots'),
-                onBind: (_) {}))));
-    await t.pumpAndSettle();
-    Future<void> tap(String label) async {
-      final f = find.text(label).first;
-      await t.ensureVisible(f);
-      await t.tap(f);
-      await t.pumpAndSettle();
-    }
+        await tap(t, button.first);
+        expect(find.text(strings.confirmMergePull(repo, '7', 'abcdef01')),
+            findsOneWidget);
+        await tap(t, find.text(strings.cancel));
+        expect(merges(), isEmpty);
+        await tap(t, button.first);
+        await tap(
+            t,
+            find.descendant(
+                of: find.byType(AlertDialog),
+                matching: find.text(strings.merge)));
+        expect(merges().single.url.path, '/api/coding/github/pulls/merge');
+        expect(jsonDecode(merges().single.body), {
+          'repo': repo,
+          'number': 7,
+          'sha': 'abcdef0123456789',
+          'strategy': 'squash'
+        });
+        expect(find.text('#7 Update labels'), findsNothing);
+        expect(find.text('#8 Not yet'), findsOneWidget);
+      });
 
-    await tap('Pull requests');
-    expect(find.text('open'), findsOneWidget);
-    expect(find.text('draft'), findsOneWidget);
-    expect(find.textContaining('labels → main'), findsNWidgets(2));
-    expect(find.textContaining('Checks: passed · 2/2'), findsNWidgets(2));
-    expect(
-        t
-            .widget<FilledButton>(
-                find.widgetWithText(FilledButton, 'Merge').last)
-            .onPressed,
-        isNull);
-    await tap('Comments (1)');
-    expect(find.text('Jo: Nice work'), findsOneWidget);
-    await tap('Review');
-    await t.enterText(find.byType(TextField), 'Looks good');
-    await tap('Submit');
-    expect(calls.where((r) => r.url.path.endsWith('/comments')), hasLength(1));
-    final merges = calls.where((r) => r.url.path.endsWith('/merge'));
-    await tap('Merge');
-    for (final label in [
-      'Merge #7?',
-      'Origin (Cursor/Grok)',
-      'blastoinc/bots',
-      'Update labels',
-      'Checks: passed · 2/2'
-    ]) {
-      expect(
-          find.descendant(
-              of: find.byType(AlertDialog), matching: find.text(label)),
-          findsOneWidget);
-    }
-    expect(
-        find.descendant(
-            of: find.byType(AlertDialog), matching: find.text('Merge method')),
-        findsNothing);
-    expect(merges, isEmpty);
-    await tap('Cancel');
-    expect(merges, isEmpty);
-    await tap('Merge');
-    expect(merges, isEmpty);
-    await tap('Confirm merge');
-    expect(jsonDecode(merges.single.body), {'method': 'squash'});
-  });
+      testWidgets('a merge without a confirmation is not reported as done',
+          (t) async {
+        final strings = await show(t, language);
+        for (final (answer, text) in <((Object, int), String)>[
+          (({'merged': false}, 200), strings.pullUnconfirmed),
+          (
+            ({'ok': false, 'code': 'conflict', 'error': 'Changed'}, 409),
+            'Changed'
+          ),
+          (({'ok': false}, 500), strings.requestFailed)
+        ]) {
+          merge = answer;
+          await tap(t, find.widgetWithText(FilledButton, strings.merge).first);
+          await tap(
+              t,
+              find.descendant(
+                  of: find.byType(AlertDialog),
+                  matching: find.text(strings.merge)));
+          expect(find.text(text), findsOneWidget);
+          expect(find.text('#7 Update labels'), findsOneWidget);
+        }
+        await tap(t, find.byTooltip(strings.refresh));
+        expect(find.text(strings.requestFailed), findsNothing);
+      });
+
+      testWidgets('an empty list and a refused one say so', (t) async {
+        pulls = [];
+        final strings = await show(t, language);
+        expect(find.text(strings.noPulls), findsOneWidget);
+        for (final (answer, text) in <((Object, int), String)>[
+          (
+            ({'ok': false, 'code': 'forbidden', 'error': 'No'}, 403),
+            strings.pullsNoAccess
+          ),
+          (
+            ({'code': 'core_not_connected', 'error': 'No Core'}, 503),
+            'No Core'
+          ),
+          (({'pulls': []}, 200), strings.loadError)
+        ]) {
+          failure = answer;
+          await tap(t, find.byTooltip(strings.refresh));
+          expect(find.text(text), findsOneWidget);
+          expect(find.text(strings.noPulls), findsNothing);
+        }
+      });
+
+      testWidgets('Demo merges its own example', (t) async {
+        final strings = await show(t, language, demo: true, binding: null);
+        expect(find.text('#42 ${strings.navigation}'), findsOneWidget);
+        await tap(t, find.widgetWithText(FilledButton, strings.merge).first);
+        await tap(
+            t,
+            find.descendant(
+                of: find.byType(AlertDialog),
+                matching: find.text(strings.merge)));
+        expect(find.text('#42 ${strings.navigation}'), findsNothing);
+        expect(find.text('#43 ${strings.search}'), findsOneWidget);
+        expect(calls, isEmpty);
+      });
+
+      testWidgets('without a repository there is nothing to load', (t) async {
+        final strings = await show(t, language, binding: null);
+        expect(find.text(strings.connectRepo), findsOneWidget);
+        expect(calls, isEmpty);
+        await show(t, language,
+            binding: const RepoBinding(VcsProvider.origin, repo));
+        expect(find.text(strings.pullsGithubOnly), findsOneWidget);
+        expect(calls, isEmpty);
+      });
+    });
+  }
 }
