@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -69,6 +70,17 @@ class Servers {
 }
 
 const native = MethodChannel('dev.blasto.vibe/mobile');
+
+/// An answer above this size would hold the screen still while it is read.
+const largeAnswer = 50 * 1024;
+
+/// Reads a large answer, as text or bytes, on another thread. Widget tests
+/// replace this, because they do not wait for other threads.
+Future<Object?> Function(Object answer) readAside =
+    (answer) => compute(_readJson, answer);
+
+Object? _readJson(Object answer) =>
+    jsonDecode(answer is String ? answer : utf8.decode(answer as List<int>));
 
 class Worker {
   Worker(this.origin,
@@ -288,8 +300,10 @@ class Worker {
       };
     }
     await _check(response, path);
-    if (response.bodyBytes.isEmpty) return <String, dynamic>{};
-    final body = jsonDecode(utf8.decode(response.bodyBytes));
+    final bytes = response.bodyBytes;
+    if (bytes.isEmpty) return <String, dynamic>{};
+    final body =
+        bytes.length > largeAnswer ? await readAside(bytes) : _readJson(bytes);
     if (body is Json && path != '/app-switcher' && path != '/entitlements') {
       final block = body['switcher'];
       final revision = body['entitlements_revision'] ??

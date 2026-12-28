@@ -167,6 +167,9 @@ class Inbox extends ChangeNotifier {
   int get total => unread();
   void Function(int)? onEntitlementRevision;
 
+  /// Tells that a new notification for a session arrived in the open app.
+  void Function(String session)? onArrival;
+
   void receive(Json data, {bool opened = false}) {
     final revision = int.tryParse(data['entitlements_revision'].toString());
     if (revision != null) onEntitlementRevision?.call(revision);
@@ -178,6 +181,7 @@ class Inbox extends ChangeNotifier {
       open(n);
     } else {
       sync();
+      if (existing == null) onArrival?.call(n.project);
     }
   }
 

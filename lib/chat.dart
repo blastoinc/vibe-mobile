@@ -167,13 +167,68 @@ class FileLinks extends StatelessWidget {
   }
 }
 
+/// Stands in for messages that are on their way.
+class ChatOutline extends StatelessWidget {
+  const ChatOutline({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = BlastoTokens.of(context);
+    Widget bar(double width, {bool mine = false}) => Align(
+        alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+        child: FractionallySizedBox(
+            widthFactor: width,
+            child: Container(
+                height: mine ? 44 : 14,
+                margin: EdgeInsets.symmetric(vertical: mine ? 14 : 6),
+                decoration: BoxDecoration(
+                    color: mine ? tokens.bubble : tokens.line,
+                    borderRadius: BorderRadius.circular(mine ? 20 : 7)))));
+    return Semantics(
+        container: true,
+        label: AppLocalizations.of(context)!.loadingSession,
+        child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
+            child: ChatColumn(
+                child: Column(children: [
+              bar(.6, mine: true),
+              for (final width in [.95, .9, .7]) bar(width),
+              bar(.4, mine: true),
+              for (final width in [.9, .5]) bar(width)
+            ]))));
+  }
+}
+
 /// Assistant replies render GitHub-Flavored Markdown. User messages stay plain.
-class _Reply extends StatelessWidget {
+class _Reply extends StatefulWidget {
   const _Reply(this.text);
   final String text;
 
   @override
-  Widget build(BuildContext context) {
+  State<_Reply> createState() => _ReplyState();
+}
+
+class _ReplyState extends State<_Reply> {
+  /// Stays the same widget until the text or the theme changes, so that an
+  /// answer is not read again each time the session changes.
+  Widget? view;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    view = null;
+  }
+
+  @override
+  void didUpdateWidget(_Reply oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.text != widget.text) view = null;
+  }
+
+  @override
+  Widget build(BuildContext context) => view ??= markdown(context);
+
+  Widget markdown(BuildContext context) {
     final tokens = BlastoTokens.of(context);
     final prose = TextStyle(
         fontFamily: tokens.dark ? null : 'Georgia',
@@ -181,7 +236,7 @@ class _Reply extends StatelessWidget {
         fontSize: tokens.dark ? 15.5 : 17,
         height: 1.6,
         color: tokens.ink);
-    return MarkdownView(text, style: prose);
+    return MarkdownView(widget.text, style: prose);
   }
 }
 

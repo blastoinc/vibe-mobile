@@ -124,7 +124,7 @@ class _SessionReposState extends State<SessionRepos> {
           dimension: minTouchTarget,
           child: Padding(
               padding: EdgeInsets.all(12),
-              child: CircularProgressIndicator(strokeWidth: 2)))
+              child: Later(CircularProgressIndicator(strokeWidth: 2))))
       : IconButton(
           tooltip: strings.sessionReposAdd(name),
           onPressed: busy.isEmpty ? () => add(name) : null,
@@ -235,7 +235,7 @@ class _SessionReposState extends State<SessionRepos> {
                   else
                     choice(name, addable: true),
                 if (loading)
-                  const LinearProgressIndicator()
+                  const Later(LinearProgressIndicator())
                 else if (failed) ...[
                   Text(strings.sessionReposLoadFailed),
                   Align(

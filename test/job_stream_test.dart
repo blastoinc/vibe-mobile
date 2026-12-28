@@ -282,6 +282,50 @@ void main() {
     expect(reads(), after);
   });
 
+  testWidgets('large changes arrive in order and none is lost at the end',
+      (t) async {
+    final read = readAside, waiting = <Completer<void>>[];
+    addTearDown(() => readAside = read);
+    await launch(t);
+    await open(t, 'Task a');
+    readAside = (answer) async {
+      if (answer is! String) {
+        return jsonDecode(utf8.decode(answer as List<int>));
+      }
+      final gate = Completer<void>();
+      waiting.add(gate);
+      await gate.future;
+      return jsonDecode(answer);
+    };
+    Future<void> next() async {
+      waiting.removeLast().complete();
+      await soon(t);
+    }
+
+    server.change('a', {'extra': 'x' * largeAnswer, 'partial': 'One'});
+    server.change('a', {'partial': 'Two'});
+    server.change('a', {'partial': 'Three'});
+    await soon(t);
+    expect(waiting, hasLength(1));
+    expect(find.text('One'), findsNothing);
+    await next();
+    expect(find.text('One'), findsOneWidget);
+    // Only the newest of those that waited is read.
+    expect(waiting, hasLength(1));
+    await next();
+    expect(find.text('Three'), findsOneWidget);
+    expect(waiting, isEmpty);
+
+    server.change('a',
+        {'status': 'completed', 'partial': null, 'report': 'All done.'});
+    server.say('event: end\ndata: {"reason":"settled"}\n\n');
+    await soon(t);
+    expect(find.text('All done.'), findsNothing);
+    await next();
+    expect(find.text('All done.'), findsOneWidget);
+    expect(server.streams.single.hasListener, isFalse);
+  });
+
   testWidgets('nothing is followed out of sight', (t) async {
     server.jobs['b'] = {
       'task_id': 'b',

@@ -513,7 +513,7 @@ class _VibeAppState extends State<VibeApp> with WidgetsBindingObserver {
       home: Builder(builder: (context) {
         if (restoring && !checking) {
           return const Scaffold(
-              body: Center(child: CircularProgressIndicator()));
+              body: Center(child: Later(CircularProgressIndicator())));
         }
         if (!checking &&
             (setup ||
@@ -706,9 +706,31 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   AttachmentPolicy? policy;
   ProjectRepos projectRepos = const ProjectRepos();
 
-  /// The message on its way to the server, and messages it did not accept.
+  /// The message on its way to the server.
   ({String session, ChatMessage message})? sending;
+
+  /// What was typed or attached in sessions that are not on screen, and
+  /// messages that the server did not accept.
   final unsent = <String, ({String text, List<Asset> files})>{};
+
+  /// The session that is read for the first time.
+  String? opening;
+
+  /// Under which name the place in a session is kept, if not its ID. Every turn
+  /// gives the session a new ID.
+  final placeNames = <String, String>{};
+
+  /// Text and code in a message can scroll too. They keep nothing, so that
+  /// they do not change the place of the session.
+  final inside = PageStorageBucket();
+
+  /// Sessions with an archive or a restore on its way to the server.
+  final moving = <String>{};
+
+  /// The version of each result that was approved here, and every version that
+  /// was sent, because the answer of the server can get lost.
+  final approved = <String, Object>{};
+  final approvals = <(String, Object)>{};
 
   /// First messages without an answer. The server may have them.
   final unconfirmed = <String, String>{};
@@ -773,6 +795,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         microphoneBusy: () => session != null);
     switcher = AppSwitcher(api)..addListener(switcherChanged);
     inbox.onEntitlementRevision = switcher.revisionChanged;
+    inbox.onArrival = arrived;
     unawaited(switcher.refresh());
     if (api == null) return;
     unawaited(load(api!));
@@ -847,7 +870,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       if (job.title != job.id && job.title != here.name) {
         next = next.rename(job.id, job.title);
       }
-      if (!legacyLifecycle && here.archivedAt != job.archivedAt) {
+      if (!legacyLifecycle &&
+          !moving.contains(job.id) &&
+          here.archivedAt != job.archivedAt) {
         next = next.archive(job.id, job.archivedAt);
       }
     }
@@ -860,7 +885,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     setState(() {});
     if (now?.trashed ?? false) return leaveDeleted();
     if (gone(active)) return openJob(active);
-    if (!legacyLifecycle && old?.archived == false && now?.archived == true) {
+    if (!legacyLifecycle &&
+        !moving.contains(active) &&
+        old?.archived == false &&
+        now?.archived == true) {
       return leaveArchived();
     }
     if (now == null || shown == null || following || !onScreen) return;
@@ -873,19 +901,21 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     }
   }
 
-  /// Drops sessions that were deleted on another device. The open one may have
-  /// moved on to its next job, so [openJob] asks for it first.
+  /// Drops sessions that were deleted on another device. One may have moved on
+  /// to its next job, so [openJob] asks for the open one first, and for one
+  /// with an unsent message when it opens.
   void forgetGone() {
     final gone = known.difference(jobs.keys.toSet());
+    bool held(String id) => id == active || unsent.containsKey(id);
     for (final id in gone) {
-      if (id != active && root.all.any((p) => p.id == id)) drop(id);
+      if (!held(id) && root.all.any((p) => p.id == id)) drop(id);
     }
     int time(CodingJob job) => job.active?.millisecondsSinceEpoch ?? 0;
     final recent = [...jobs.values];
     mergeSort(recent, compare: (a, b) => time(b).compareTo(time(a)));
     final next = [
       for (final job in recent) job.id,
-      if (gone.contains(active)) active
+      ...gone.where(held)
     ];
     if (listEquals(next, known.toList())) return;
     known = next.toSet();
@@ -919,6 +949,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   bool moveDraft() {
     final text = draft.text, files = [...attached];
     if (text.trim().isEmpty && files.isEmpty) return false;
+    draft.clear();
+    attached.clear();
     startSession();
     draft.text = text;
     attached.addAll(files);
@@ -940,6 +972,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     kept.removeWhere((k, _) => ids.contains(k));
     saveKept();
     if (ids.contains(active)) leaveGone();
+    unsent.removeWhere((k, _) => ids.contains(k));
     inbox.prune(ids);
   }
 
@@ -954,7 +987,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     }
     stop();
     leave();
-    active = n.project;
+    enter(n.project);
+    // A notification is about the newest message.
+    placeNames[active] = newId();
     tab = n.tab == PageTab.assets || n.tab == PageTab.notifications
         ? PageTab.workspace
         : n.tab;
@@ -966,12 +1001,24 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     if (mounted) setState(route);
   }
 
+  /// Shows what a notification is about without waiting for the next read.
+  void arrived(String id) {
+    if (asleep) return;
+    if (id != active || !onScreen || !coding.containsKey(id)) {
+      unawaited(loadJobs());
+    } else if (!following) {
+      unawaited(openJob(id));
+    }
+  }
+
   void save() => inbox.prefs.setString(storage, jsonEncode(root));
   @override
   void dispose() {
     saveKept();
     WidgetsBinding.instance.removeObserver(this);
     inbox.onEntitlementRevision = null;
+    // After a switch, the workspace of the next account listens already.
+    if (inbox.onArrival == arrived) inbox.onArrival = null;
     switcher.dispose();
     if (begun) car.dispose();
     inbox.removeListener(refresh);
@@ -1004,24 +1051,49 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     if (mounted) setState(() => busy = false);
   }
 
-  /// Clears what belongs to the session on screen.
+  /// Clears what belongs to the session on screen. What was not sent waits
+  /// until the session is open again.
   void leave() {
     poll?.cancel();
     unfollow();
+    keepDraft();
     draft.clear();
     attached.clear();
     error = null;
   }
 
-  void select(Project p) {
-    stop();
-    leave();
-    active = p.id;
-    tab = PageTab.workspace;
-    if (unsent.remove(active) case final kept?) {
+  void enter(String id) {
+    active = id;
+    if (unsent.remove(id) case final kept?) {
       draft.text = kept.text;
       attached.addAll(kept.files);
     }
+  }
+
+  void keepDraft() {
+    if (draft.text.trim().isEmpty && attached.isEmpty) return;
+    unsent[active] = (text: draft.text, files: [...attached]);
+  }
+
+  /// Puts back what was not sent, before anything typed since.
+  void putBack(String id, String text, List<Asset> files) {
+    String join(String later) =>
+        [text, later].where((part) => part.trim().isNotEmpty).join('\n\n');
+    if (id == active) {
+      draft.text = join(draft.text);
+      attached.insertAll(0, files);
+      return;
+    }
+    final kept = unsent[id];
+    unsent[id] =
+        (text: join(kept?.text ?? ''), files: [...files, ...?kept?.files]);
+  }
+
+  void select(Project p) {
+    stop();
+    leave();
+    enter(p.id);
+    tab = PageTab.workspace;
     inbox.read(active);
   }
 
@@ -1029,10 +1101,12 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   void startSession() {
     frame.currentState?.closeDrawer();
     showArchived = false;
+    keepDraft();
     final binding = this.binding;
     final spare = root.all
         .where((p) =>
             p.id != root.id &&
+            !unsent.containsKey(p.id) &&
             p.name.isEmpty &&
             p.assets.isEmpty &&
             p.subprojects.isEmpty &&
@@ -1103,34 +1177,103 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     unawaited(loadJobs());
   }
 
+  /// Archives or restores a session at once, and goes back if the server does
+  /// not accept it.
   Future<void> setArchived(String id, bool archived) async {
-    if (id == root.id) return;
-    await run(() async {
-      String? stamp;
-      if (api != null) {
-        try {
-          final result = archived
-              ? await api!.archiveCodingJob(Worker.codingProject, id)
-              : await api!.unarchiveCodingJob(Worker.codingProject, id);
-          final job = result['job'];
-          stamp = job is Json ? job['archived_at'] as String? : null;
-        } on WorkerError catch (error) {
-          if (error.status != 404) rethrow;
-          markLegacyLifecycle();
+    // The server does not know a session whose first message is on its way.
+    if (id == root.id || sending?.session == id || !moving.add(id)) return;
+    final before = root.find(id).archivedAt, list = showArchived;
+    final left = archived && active == id;
+    error = null;
+    root = root.archive(
+        id, archived ? DateTime.now().toUtc().toIso8601String() : null);
+    save();
+    if (left) leaveGone();
+    if (!archived) showArchived = false;
+    final next = active;
+    setState(() {});
+    Object? failure;
+    String? stamp;
+    try {
+      final result = archived
+          ? await api?.archiveCodingJob(Worker.codingProject, id)
+          : await api?.unarchiveCodingJob(Worker.codingProject, id);
+      if (result?['job'] case {'archived_at': final String at}) stamp = at;
+    } on WorkerError catch (error) {
+      if (error.status == 404) {
+        markLegacyLifecycle();
+      } else {
+        failure = error;
+      }
+    } catch (error) {
+      failure = error;
+    }
+    moving.remove(id);
+    if (!mounted) return;
+    if (root.all.any((p) => p.id == id)) {
+      if (failure != null) {
+        root = root.archive(id, before);
+      } else {
+        if (archived && (stamp?.isNotEmpty ?? false)) {
+          root = root.archive(id, stamp);
+        }
+        // The next list must not look like a change from another device.
+        if (jobs[id] case final job?) {
+          jobs[id] = job.archive(root.find(id).archivedAt);
         }
       }
-      root = root.archive(
-          id,
-          archived
-              ? (stamp != null && stamp.isNotEmpty
-                  ? stamp
-                  : DateTime.now().toUtc().toIso8601String())
-              : null);
       save();
-      if (archived && active == id) leaveGone();
-      if (!archived && showArchived) showArchived = false;
-      unawaited(loadJobs());
+      // Nobody is taken away from what they are writing.
+      if (failure != null &&
+          left &&
+          active == next &&
+          tab == PageTab.workspace &&
+          draft.text.trim().isEmpty &&
+          attached.isEmpty) {
+        select(root.find(id));
+        unawaited(openJob(id));
+      }
+    }
+    setState(() {
+      if (failure == null) return;
+      error = failure;
+      if (!archived) showArchived = list;
     });
+    unawaited(loadJobs());
+  }
+
+  /// Approves a result at once, and goes back if the server does not accept it.
+  /// The answer can get lost, so another try first asks whether the result
+  /// still waits. No approval is sent twice.
+  Future<void> approve(CodingSession session) async {
+    final worker = api, id = session.id, version = session.version;
+    if (worker == null || version == null || approved[id] == version) return;
+    setState(() {
+      error = null;
+      approved[id] = version;
+    });
+    Object? failure;
+    try {
+      if (approvals.add((id, version)) || await worker.stillWaits(session)) {
+        await worker.approve(session);
+      }
+    } catch (error) {
+      failure = error;
+    }
+    if (!mounted) return;
+    if (failure != null) {
+      setState(() {
+        error = failure;
+        approved.remove(id);
+      });
+    }
+    unawaited(loadJobs());
+    if (id != active) return;
+    await openJob(id);
+    // Only the answer was lost.
+    if (mounted && failure != null && (coding[id]?.approved ?? false)) {
+      setState(() => error = null);
+    }
   }
 
   /// Pauses, resumes or stops the turn of a session.
@@ -1279,6 +1422,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     final worker = api;
     if (worker == null || !begun || id == root.id) return;
     final request = ++reading, seen = news;
+    opening =
+        coding.containsKey(id) || root.find(id).name.isEmpty ? null : id;
     poll?.cancel();
     CodingSession? session;
     Object? failure;
@@ -1288,6 +1433,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       failure = error;
     }
     if (!mounted || api != worker || request != reading) return;
+    if (opening != null) setState(() => opening = null);
     if (session != null) {
       // What the stream brought since then is newer.
       if (news == seen || session.id != id) showSession(id, session);
@@ -1317,11 +1463,14 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                   : 'main',
               others: repos.skip(1).toList()));
     }
-    if (!legacyLifecycle && root.find(job.id).archivedAt != job.archivedAt) {
+    if (!legacyLifecycle &&
+        !moving.contains(job.id) &&
+        root.find(job.id).archivedAt != job.archivedAt) {
       root = root.archive(job.id, job.archivedAt);
     }
     if (!identical(root, before)) save();
     final moved = active == opened && opened != job.id;
+    if (opened != job.id) placeNames[job.id] = placeNames[opened] ?? opened;
     final text = session.writing(writing[job.id]);
     setState(() {
       coding[job.id] = session;
@@ -1448,7 +1597,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     if (!mounted) return null;
     root = root.add(id, asset: file);
     save();
-    if (id == active) attached.add(file);
+    if (id == active) {
+      attached.add(file);
+    } else {
+      putBack(id, '', [file]);
+    }
     return file;
   }
 
@@ -1751,6 +1904,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     poll?.cancel();
     unfollow();
     reading++;
+    opening = null;
     setState(() => sending = (
           session: id,
           message: ChatMessage(shown.text, const [],
@@ -1782,14 +1936,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       unawaited(loadJobs());
       if (mounted && active == id) await openJob(id, from: job);
     } catch (_) {
-      if (mounted && active == id) {
-        draft.text = [text, draft.text]
-            .where((part) => part.trim().isNotEmpty)
-            .join('\n\n');
-        attached.insertAll(0, files);
-        if (session != null) unawaited(openJob(id));
-      } else {
-        unsent[id] = (text: text, files: files);
+      if (mounted) {
+        putBack(id, text, files);
+        if (active == id && session != null) unawaited(openJob(id));
       }
       rethrow;
     } finally {
@@ -1868,29 +2017,47 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             ? null
             : (item) => change(id, (worker) => worker.steerQueued(id, item.id)),
         onResume: busy ? null : () => control(id, SessionAction.resume),
-        onApprove: busy
-            ? null
-            : () => change(id, (worker) => worker.approve(session)),
+        onApprove: busy ? null : () => approve(session),
+        approving: session.version != null && approved[id] == session.version,
         onMerge: busy ? null : () => merge(session),
         onFile: busy ? null : download);
   }
 
+  /// The messages of the open session are on their way, and nothing shows yet.
+  bool get loading =>
+      opening == active || widget.checking && known.contains(active);
+
   Widget transcript() {
     final list = conversation;
     final foot = footer();
+    if (list.isEmpty && foot == null && loading) return const ChatOutline();
     final waiting = foot == null ? 0 : 1;
+    Widget line(int number, Widget child) => ChatColumn(
+        key: ValueKey(number),
+        child: PageStorage(bucket: inside, child: child));
     // Short conversations start at the top and long ones open at the end.
     return Align(
         alignment: Alignment.topCenter,
         child: ListView.builder(
+            // Every session keeps its own place.
+            key: PageStorageKey('chat:${placeNames[active] ?? active}'),
+            // Messages count from the oldest, so that a new one does not make
+            // the others build again. The footer is 0.
+            findChildIndexCallback: (key) {
+              final number = (key as ValueKey<int>).value;
+              if (number == 0) return waiting == 0 ? null : 0;
+              final index = list.length - number + waiting;
+              return index < waiting ? null : index;
+            },
             reverse: true,
             shrinkWrap: true,
             padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
             itemCount: list.length + waiting,
             itemBuilder: (_, i) {
               if (foot != null && i == 0) {
-                return ChatColumn(
-                    child: Column(
+                return line(
+                    0,
+                    Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                       if (writing[active] case final text?)
@@ -1900,8 +2067,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
               }
               final entry = list[i - waiting];
               final next = i == waiting ? null : list[i - waiting - 1];
-              return ChatColumn(
-                  child: MessageView(entry,
+              return line(
+                  list.length + waiting - i,
+                  MessageView(entry,
                       onFile: api == null || busy ? null : download,
                       caption: entry.caption ??
                           (entry.selections.isEmpty ||
@@ -1985,7 +2153,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                         ? (demoVoice
                             ? strings.addTranscript
                             : strings.transcript)
-                        : conversation.isEmpty
+                        : conversation.isEmpty && !loading
                             ? strings.messageVibe
                             : strings.replyVibe))
             : Align(
@@ -2051,7 +2219,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                             ? null
                             : () => control(active, SessionAction.stop))
                     : RoundAction(strings.send, Icons.arrow_upward,
-                        busy || current.archived ? null : () => run(send))),
+                        busy || current.archived || moving.contains(active)
+                            ? null
+                            : () => run(send))),
         ]);
   }
 
@@ -2265,7 +2435,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
             ]),
         body: SafeArea(
             child: Column(children: [
-          if (busy && !home) const LinearProgressIndicator(minHeight: 2),
+          if (busy && !home)
+            const Later(LinearProgressIndicator(minHeight: 2)),
           if (error != null && !home)
             Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),

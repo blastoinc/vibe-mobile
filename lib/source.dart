@@ -103,7 +103,7 @@ class _SourceViewState extends State<SourceView> {
   String? reason(Object? error) =>
       error is WorkerError && error.reason.isNotEmpty ? error.reason : null;
 
-  Widget row(PullRequest pull) => Card(
+  Widget row(PullRequest pull, bool waiting) => Card(
           child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
         ListTile(
             title: Text('#${pull.number} ${pull.title}'),
@@ -127,7 +127,7 @@ class _SourceViewState extends State<SourceView> {
         Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             child: FilledButton(
-                onPressed: busy || !pull.ready ? null : () => merge(pull),
+                onPressed: waiting || !pull.ready ? null : () => merge(pull),
                 child: Text(strings.merge)))
       ]));
 
@@ -170,8 +170,10 @@ class _SourceViewState extends State<SourceView> {
         FutureBuilder<List<PullRequest>>(
             future: data,
             builder: (_, snapshot) {
-              if (busy || snapshot.connectionState != ConnectionState.done) {
-                return const LinearProgressIndicator();
+              final waiting =
+                  busy || snapshot.connectionState != ConnectionState.done;
+              if (waiting && !snapshot.hasData) {
+                return const Later(LinearProgressIndicator());
               }
               if (snapshot.hasError) {
                 final failure = snapshot.error;
@@ -181,7 +183,11 @@ class _SourceViewState extends State<SourceView> {
               }
               final pulls = snapshot.requireData;
               if (pulls.isEmpty) return Text(strings.noPulls);
-              return Column(children: [for (final pull in pulls) row(pull)]);
+              // The last list stays while the next one is on its way.
+              return Column(children: [
+                if (waiting) const Later(LinearProgressIndicator()),
+                for (final pull in pulls) row(pull, waiting)
+              ]);
             })
       ]
     ]);

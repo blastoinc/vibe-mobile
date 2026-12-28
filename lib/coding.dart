@@ -570,6 +570,13 @@ extension CodingApi on Worker {
         ]
       });
 
+  /// Whether the result still waits for approval in the same version. The copy
+  /// that Vibe saved cannot tell.
+  Future<bool> stillWaits(CodingSession session) async {
+    final now = _session(await request(_job(session.id)));
+    return now?.version == session.version;
+  }
+
   Future<List<PullRequest>> openPulls(String repo) async =>
       PullRequest.list((await request(
               '${_path('github/pulls')}&repo=${Uri.encodeQueryComponent(repo)}'))[

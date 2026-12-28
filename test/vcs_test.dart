@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -27,16 +28,19 @@ void main() {
   late List<Json> pulls;
   late (Object, int) merge;
   late (Object, int)? failure;
+  Completer<void>? hold;
   late Worker worker;
   setUp(() {
     calls.clear();
     pulls = [github(7, 'Update labels'), github(8, 'Not yet', draft: true)];
     merge = ({'merged': true}, 200);
     failure = null;
+    hold = null;
     worker = Worker('https://vibe.blasto.dev', token: 'session',
         client: MockClient((r) async {
       calls.add(r);
       final (body, status) = r.method == 'POST' ? merge : failure ?? (pulls, 200);
+      await hold?.future;
       if (r.method == 'POST' && body is Json && body['merged'] == true) {
         pulls.removeWhere((pull) => pull['number'] == 7);
       }
@@ -176,6 +180,26 @@ void main() {
         }
         await tap(t, find.byTooltip(strings.refresh));
         expect(find.text(strings.requestFailed), findsNothing);
+      });
+
+      testWidgets('the list stays while it is read again', (t) async {
+        final strings = await show(t, language);
+        final wait = hold = Completer<void>();
+        pulls = [github(9, 'Newest')];
+        await t.tap(find.byTooltip(strings.refresh));
+        await t.pump();
+        expect(find.text('#7 Update labels'), findsOneWidget);
+        final button = find.widgetWithText(FilledButton, strings.merge).first;
+        expect(t.widget<FilledButton>(button).onPressed, isNull);
+        expect(find.byType(LinearProgressIndicator), findsNothing);
+        await t.pump(const Duration(milliseconds: 200));
+        await t.pump();
+        expect(find.byType(LinearProgressIndicator), findsOneWidget);
+        wait.complete();
+        await t.pumpAndSettle();
+        expect(find.text('#7 Update labels'), findsNothing);
+        expect(find.text('#9 Newest'), findsOneWidget);
+        expect(t.widget<FilledButton>(button).onPressed, isNotNull);
       });
 
       testWidgets('an empty list and a refused one say so', (t) async {

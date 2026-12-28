@@ -444,6 +444,7 @@
   "attach": "Attach",
   "unread": "Unread",
   "working": "Working",
+  "loadingSession": "Loading session",
   "model": "Model",
   "messageVibe": "Message Vibe",
   "replyVibe": "Reply to Vibe",

@@ -127,8 +127,12 @@ class SessionFooter extends StatelessWidget {
       required this.onResume,
       required this.onApprove,
       required this.onMerge,
-      required this.onFile});
+      required this.onFile,
+      this.approving = false});
   final CodingSession session;
+
+  /// The approval is on its way to the server.
+  final bool approving;
   final VoidCallback? onAnswer, onResume, onApprove, onMerge;
   final ValueChanged<Uri> onPull;
   final ValueChanged<QueuedMessage>? onRemove, onSteer;
@@ -144,7 +148,7 @@ class SessionFooter extends StatelessWidget {
         ? null
         : session.steering
             ? strings.steering
-            : session.approved
+            : session.approved || approving
                 ? strings.approved
                 : statusLabel(strings, session.status);
     final pull = session.pull;
@@ -184,7 +188,7 @@ class SessionFooter extends StatelessWidget {
                   if (session.mergeHead.isNotEmpty)
                     OutlinedButton(
                         onPressed: onMerge, child: Text(strings.merge)),
-                  if (session.version != null)
+                  if (session.version != null && !approving)
                     FilledButton(
                         onPressed: onApprove, child: Text(strings.approve)),
                 ])),

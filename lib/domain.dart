@@ -127,6 +127,9 @@ class CodingJob {
   final bool trashed;
   bool get archived => archivedAt != null && archivedAt!.isNotEmpty;
 
+  CodingJob archive(String? archivedAt) => CodingJob(id, title,
+      archivedAt: archivedAt, status: status, active: active, trashed: trashed);
+
   factory CodingJob.read(Json j) {
     final id = _text(j['task_id'] ?? j['id']);
     final named = _text(j['title'] ?? j['name']);
