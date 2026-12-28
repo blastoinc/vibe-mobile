@@ -440,6 +440,23 @@ void main() {
     expect(lists(), before + 2);
   });
 
+  testWidgets('a notification behind Settings reads only the list', (t) async {
+    await launch(t);
+    await open(t, 'Task a');
+    await openSettings(t);
+    int lists() => server.to('GET', 'state').length;
+    final before = lists(), read = reads('a');
+    while (lists() == before) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    box.receive({'id': 'n', 'projectId': 'a'});
+    await t.pump(const Duration(milliseconds: 50));
+    expect(lists(), before + 2);
+    expect(reads('a'), read);
+    await goBack(t);
+    expect(reads('a'), read + 1);
+  });
+
   testWidgets('a spinner waits for 200 ms', (t) async {
     await t.pumpWidget(const Later(SizedBox(key: ValueKey('wait'))));
     final spinner = find.byKey(const ValueKey('wait'));
