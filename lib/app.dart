@@ -42,11 +42,14 @@ class VibeApp extends StatefulWidget {
       {super.key,
       this.factory = Worker.new,
       this.browse = openBrowser,
+      this.openLink = openOutside,
       this.save = saveFile});
   final Inbox inbox;
   final Future<Asset?> Function() pick;
   final Worker Function(String) factory;
-  final Future<bool> Function(Uri) browse;
+
+  /// [browse] stays inside the app, as sign-in needs. [openLink] leaves it.
+  final Future<bool> Function(Uri) browse, openLink;
   final Future<void> Function(String name, List<int> bytes) save;
   @override
   State<VibeApp> createState() => _VibeAppState();
@@ -942,6 +945,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> openPull(Uri page) async {
+    if (await widget.app.openLink(page) || !mounted) return;
+    setState(() => error = ExplainedError(strings.linkFailed));
+  }
+
   Future<void> download(SentFile file) => run(() async =>
       widget.app.save(file.name, await api!.attachment(file.id)));
 
@@ -1543,7 +1551,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     final id = session.id;
     return SessionFooter(session,
         onAnswer: busy ? null : () => answer(session),
-        onPull: widget.app.browse,
+        onPull: openPull,
         onRemove: busy
             ? null
             : (item) =>
@@ -1959,7 +1967,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                 worker: api,
                 project: active,
                 binding: binding,
-                onOpen: widget.app.browse,
+                onOpen: openPull,
                 onBind: (binding) {
                   setState(() => root = root.bind(active, binding));
                   save();

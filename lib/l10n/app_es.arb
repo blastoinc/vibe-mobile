@@ -568,6 +568,7 @@
   "messageNext": "Siguiente",
   "approved": "Aprobado",
   "pullFailed": "No se pudo abrir la solicitud de cambios en GitHub. Revise la conexión de GitHub y el repositorio en Blasto Core.",
+  "linkFailed": "Ninguna aplicación de este dispositivo pudo abrir el enlace.",
   "pullUnconfirmed": "GitHub no confirmó la fusión. Revise la solicitud de cambios.",
   "confirmMergePull": "¿Fusionar {repo}#{number} en el commit {sha}?",
   "@confirmMergePull": {

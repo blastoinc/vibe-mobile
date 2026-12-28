@@ -18,6 +18,19 @@ import 'theme.dart';
 Future<bool> openBrowser(Uri url) =>
     launchUrl(url, mode: LaunchMode.inAppBrowserView);
 
+/// Opens a page in the default browser of the phone. False means that no app
+/// could open it.
+Future<bool> openOutside(Uri url,
+    {Future<bool> Function(Uri, {LaunchMode mode}) launch = launchUrl}) async {
+  if (!url.isScheme('https')) return false;
+  try {
+    return await launch(url, mode: LaunchMode.externalApplication);
+  } catch (_) {
+    // Android throws when it has no app for the link.
+    return false;
+  }
+}
+
 class Access extends StatefulWidget {
   const Access(this.servers, this.connect,
       {super.key,
