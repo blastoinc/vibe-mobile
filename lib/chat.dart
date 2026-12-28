@@ -109,12 +109,34 @@ class WritingView extends StatefulWidget {
 
 class _WritingViewState extends State<WritingView> {
   late String text = widget.text;
+  ScrollPosition? place;
+
+  bool get atEnd => (place?.pixels ?? 0) < 40;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final next = Scrollable.maybeOf(context)?.position;
+    if (next == place) return;
+    place?.removeListener(catchUp);
+    place = next?..addListener(catchUp);
+  }
 
   @override
   void didUpdateWidget(WritingView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final place = Scrollable.maybeOf(context)?.position;
-    if (place == null || place.pixels < 40) text = widget.text;
+    if (atEnd) text = widget.text;
+  }
+
+  /// Shows what came in the meantime once the person is back at the end.
+  void catchUp() {
+    if (atEnd && text != widget.text) setState(() => text = widget.text);
+  }
+
+  @override
+  void dispose() {
+    place?.removeListener(catchUp);
+    super.dispose();
   }
 
   @override
