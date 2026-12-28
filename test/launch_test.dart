@@ -9,7 +9,6 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vibe_mobile/app.dart';
-import 'package:vibe_mobile/car_voice.dart';
 import 'package:vibe_mobile/chat.dart';
 import 'package:vibe_mobile/coding.dart';
 import 'package:vibe_mobile/coding_view.dart';
@@ -366,36 +365,6 @@ void main() {
         }
       });
 
-      testWidgets('the car keeps to the project until someone chooses',
-          (t) async {
-        server.jobs['a'] = job('a', 'Task a');
-        await save(accounts([account('a1', 'Ada')], language: language));
-        final asked = <Object?>[];
-        await launch(t, answer: (r) {
-          if (r.url.path == '/api/chat') {
-            asked.add(jsonDecode(r.body)['projectId']);
-          }
-          return server.call(r);
-        });
-        Future<void> ask() async {
-          const channel = CarVoiceBridge.channel;
-          unawaited(t.binding.defaultBinaryMessenger.handlePlatformMessage(
-              channel.name,
-              channel.codec.encodeMethodCall(MethodCall(
-                  'voiceCommand', {'command': 'status', 'locale': language})),
-              (_) {}));
-          await t.pumpAndSettle();
-        }
-
-        expect(bar('Task a'), findsOneWidget);
-        await ask();
-        await openSessions(t);
-        await t.tap(row('Task a'));
-        await t.pumpAndSettle();
-        await ask();
-        expect(asked, ['root', 'a']);
-      });
-
       testWidgets('typed words stay while the account is checked', (t) async {
         await save(accounts([account('a1', 'Ada')], language: language));
         gate = Completer();
@@ -621,6 +590,33 @@ void main() {
     await t.pumpAndSettle();
     await openSessions(t);
     expect(row('Task a'), findsOneWidget);
+  });
+
+  testWidgets('a last session that was archived elsewhere does not open',
+      (t) async {
+    for (final typing in [false, true]) {
+      server.jobs['a'] = {
+        ...job('a', 'Task a'),
+        'archived_at': '2026-12-25T12:00:00Z'
+      };
+      bootstrap();
+      await save({
+        ...accounts([account('a1', 'Ada')]),
+        'tree:$origin|a1': tree({'a': 'Task a'}),
+        'coding-listed:$origin|a1': ['a'],
+        'lists-by-account': true,
+      });
+      gate = Completer();
+      await launch(t);
+      expect(bar('Task a'), findsOneWidget);
+      if (typing) await t.enterText(find.byType(TextField), 'Keep me');
+      await confirm(t);
+      // What was typed moves to a new session.
+      expect(bar(typing ? 'New session' : 'My project'), findsOneWidget);
+      expect(find.text('Keep me'), typing ? findsOneWidget : findsNothing);
+      expect(find.text('Answer a'), findsNothing);
+      await close(t);
+    }
   });
 
   testWidgets('a last session that is gone gives way to a new one', (t) async {

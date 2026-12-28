@@ -47,6 +47,7 @@
     "maxSentences": 2,
     "worker": "POST /api/chat",
     "offline": "Local project and latest idea, sample question",
+    "project": "The project until a person chooses or starts a session, sends a message or opens a notification. The session that the app opens on its own does not count.",
     "iosRelease": "Customer iOS builds omit CarPlay scene and capability declarations until Apple grants a CarPlay entitlement. Phone and Siri stay available. Restoring CarPlay requires the granted entitlement, a CarPlay scene and a CarPlay scene delegate."
   },
   "purpose": "Blasto Vibe for iOS and Android: a thin Flutter client that delegates durable storage, source control credentials and AI execution to the Blasto Vibe Worker API.",

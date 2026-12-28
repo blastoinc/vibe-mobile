@@ -758,6 +758,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   /// The person has done something, or a notification brought them here. Until
   /// then the app chooses the session.
   bool touched = false;
+
+  /// The person has chosen a session. Until then the car keeps to the project.
+  bool chosen = false;
   Object? error;
   @override
   void initState() {
@@ -793,8 +796,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   void begin() {
     begun = true;
     busy = false;
-    // The car does not follow a session that nobody chose.
-    car = CarVoiceController(inbox.prefs, () => touched ? current : root,
+    car = CarVoiceController(inbox.prefs, () => chosen ? current : root,
         worker: api,
         scope: inbox.scope,
         locales: widget.locales,
@@ -832,13 +834,19 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     await loadJobs(start.then((all) async =>
         all?.state ?? await worker.codingState(Worker.codingProject)));
     final latest = (await start)?.session;
-    if (!mounted || id != null) return;
+    if (!mounted) return;
     final last = touched || active != opened
         ? null
         : ordered
             .where((p) => !p.archived && jobs.containsKey(p.id))
             .firstOrNull;
-    if (last != null) setState(() => select(last));
+    if (last != null) {
+      setState(() => select(last));
+    } else if (!chosen && active == opened && current.archived) {
+      // Another device archived it since the last visit.
+      return leaveArchived();
+    }
+    if (id != null) return;
     if (last != null || active == opened && opened != root.id) {
       await openJob(active,
           first: latest?.id == active ? Future.value(latest) : null);
@@ -1008,7 +1016,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   void route() {
     final n = inbox.target;
     if (n == null) return;
-    touched = true;
+    touched = chosen = true;
     inbox.target = null;
     if (root.all.any((p) => p.assets.any((a) => a.id == n.project))) return;
     if (!root.all.any((p) => p.id == n.project)) {
@@ -1129,6 +1137,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
 
   /// Opens an untitled session on the current repository.
   void startSession() {
+    chosen = true;
     frame.currentState?.closeDrawer();
     showArchived = false;
     keepDraft();
@@ -1431,6 +1440,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       ],
       onNew: startSession,
       onSelect: (id) {
+        chosen = true;
         frame.currentState?.closeDrawer();
         select(root.find(id));
         unawaited(openJob(id));
@@ -1896,6 +1906,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     final text = draft.text.trim();
     final files = [...attached];
     if (text.isEmpty && files.isEmpty) return;
+    chosen = true;
     // The server also names a message without words after its files.
     final shown = CodingMessage(
         text.isEmpty ? files.map((file) => file.name).join(', ') : text,
