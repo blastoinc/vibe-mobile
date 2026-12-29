@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vibe_mobile/chat.dart';
-import 'package:vibe_mobile/domain.dart';
 import 'package:vibe_mobile/markdown.dart';
 import 'package:vibe_mobile/theme.dart';
 
@@ -128,9 +127,9 @@ void main() {
         theme: palette(false),
         home: const Scaffold(
             body: Column(children: [
-          MessageView(ChatMessage('**typed**', <Selection>[], mine: true)),
+          MessageView(ChatMessage('**typed**', mine: true)),
           MessageView(ChatMessage(
-              'Done.\n```dart\nmain();\n```\nTests passed.', <Selection>[])),
+              'Done.\n```dart\nmain();\n```\nTests passed.')),
         ]))));
     await tester.pumpAndSettle();
     expect(find.text('**typed**'), findsOneWidget);

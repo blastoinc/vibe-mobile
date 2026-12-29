@@ -1476,7 +1476,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                 turnsOf(p.id).any((id) => inbox.unread(project: id) > 0),
             removable: p.id != root.id,
             archived: p.archived,
-            status: statusOf(p.id)
+            status: statusOf(p.id),
+            pulls: jobs[p.id]?.pulls ?? const <String>[]
           )
       ],
       onNew: startSession,
@@ -1950,7 +1951,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     if (!online) {
       setState(() => messages.insert(
           0,
-          ChatMessage(shown.text, const [],
+          ChatMessage(shown.text,
               mine: true, files: shown.files)));
       return;
     }
@@ -1970,7 +1971,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     opening = null;
     setState(() => sending = (
           session: id,
-          message: ChatMessage(shown.text, const [],
+          message: ChatMessage(shown.text,
               mine: true,
               files: shown.files)
         ));
@@ -2032,11 +2033,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       throw StateError(strings.carActive);
     }
     final connection = session = Conversation();
-    final list = messages, details = metadata;
+    final list = messages;
     try {
       await connection.start(api!, options, (text) {
         if (mounted && session == connection) {
-          setState(() => list.insert(0, ChatMessage(text, details)));
+          setState(() => list.insert(0, ChatMessage(text)));
         }
       }, () {
         if (mounted && session == connection) setState(stop);

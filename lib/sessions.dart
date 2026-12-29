@@ -13,7 +13,8 @@ typedef SessionItem = ({
   bool unread,
   bool removable,
   bool archived,
-  String status
+  String status,
+  List<String> pulls
 });
 
 /// The drawer on phones and the left rail on wide screens.

@@ -11,19 +11,18 @@ List<ChatMessage> sessionMessages(
     AppLocalizations strings, CodingSession session, String caption) {
   List<ChatMessage> turn(CodingTurn turn) => [
         for (final message in turn.messages)
-          ChatMessage(message.text, const [], mine: true, files: message.files),
-        if (turn.reply.isNotEmpty) ChatMessage(turn.reply, const [])
+          ChatMessage(message.text, mine: true, files: message.files),
+        if (turn.reply.isNotEmpty) ChatMessage(turn.reply)
       ];
   final messages = [
     for (final past in session.history) ...[
       ...turn(past),
       if (past.error.isNotEmpty)
-        ChatMessage(failureText(strings, past.error), const [],
+        ChatMessage(failureText(strings, past.error),
             tone: StatusTone.danger),
       if (past.status == 'interrupted' || past.status == 'stopped')
         ChatMessage(
             past.status == 'stopped' ? strings.jobStopped : strings.interrupted,
-            const [],
             tone: StatusTone.neutral)
     ],
     ...turn(session.turn)
