@@ -457,6 +457,66 @@ void main() {
     expect(reads('a'), read + 1);
   });
 
+  /// Makes the job [next] a turn of the session that starts with [first].
+  void chain(String first, String next) {
+    server.jobs[first]!['chat_next'] = next;
+    for (final id in [first, next]) {
+      server.jobs[id]!.addAll({
+        'chat_jobs': [first, next],
+        'chat_title': 'Task $first'
+      });
+    }
+  }
+
+  testWidgets('the turns of a session share one row under its first name',
+      (t) async {
+    chain('a', 'b');
+    server.jobs['c'] = job('c', day: '19');
+    await launch(t);
+    expect(bar('Task a'), findsOneWidget);
+    expect(find.text('Answer b'), findsOneWidget);
+    await showList(t);
+    expect(row('Task a'), findsOneWidget);
+    expect(row('Task b'), findsNothing);
+    expect(row('Task c'), findsOneWidget);
+
+    // Deleting the session deletes its turns, the newest one first.
+    effects['jobs/b/delete'] = () => server.jobs.remove('b');
+    effects['jobs/a/delete'] = () => server.jobs.remove('a');
+    await act(t, 'Task a', 'Session actions', 'Delete');
+    await t.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await t.pumpAndSettle();
+    expect([
+      for (final call in server.calls)
+        if (call.url.path.endsWith('/delete')) call.url.path
+    ], [
+      '/api/coding/jobs/b/delete',
+      '/api/coding/jobs/a/delete'
+    ]);
+    expect(tree().all.any((p) => p.id == 'a' || p.id == 'b'), isFalse);
+    expect(bar('Task c'), findsOneWidget);
+  });
+
+  testWidgets('a reply stays in the row of its session', (t) async {
+    server.jobs.remove('b');
+    server.continued = 'b';
+    effects['jobs/a/messages'] = () {
+      server.jobs['b'] = job('b', day: '21');
+      chain('a', 'b');
+    };
+    await launch(t);
+    await t.enterText(find.byType(TextField), 'Lets do A');
+    await t.pump();
+    await t.tap(find.byTooltip('Send'));
+    await t.pumpAndSettle();
+    expect(sent('jobs/a/messages'), 1);
+    expect(find.text('Answer b'), findsOneWidget);
+    expect(bar('Task a'), findsOneWidget);
+    await showList(t);
+    expect(row('Task a'), findsOneWidget);
+    expect(row('Task b'), findsNothing);
+  });
+
   testWidgets('a spinner waits for 200 ms', (t) async {
     await t.pumpWidget(const Later(SizedBox(key: ValueKey('wait'))));
     final spinner = find.byKey(const ValueKey('wait'));

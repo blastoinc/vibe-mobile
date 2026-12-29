@@ -90,8 +90,13 @@ class CodingJob {
       this.status = '',
       this.active,
       this.trashed = false,
-      this.pulls = const []});
+      this.pulls = const [],
+      this.turns = const []});
   final String id, title, status;
+
+  /// The jobs of the session, oldest first, when it has more than one. Every
+  /// turn is a job of its own, and the newest one stands for the session.
+  final List<String> turns;
 
   /// The status of each pull request of the session.
   final List<String> pulls;
@@ -107,11 +112,14 @@ class CodingJob {
       status: status,
       active: active,
       trashed: trashed,
-      pulls: pulls);
+      pulls: pulls,
+      turns: turns);
 
   factory CodingJob.read(Json j) {
     final id = _text(j['task_id'] ?? j['id']);
-    final named = _text(j['title'] ?? j['name']);
+    // A session keeps the name of its first turn.
+    final session = _text(j['chat_title']);
+    final named = session.isEmpty ? _text(j['title'] ?? j['name']) : session;
     // A task without a title is named after the first line of its prompt.
     final title = named.isEmpty || named == id
         ? _text(j['prompt']).trim().split('\n').first.trim()
@@ -124,7 +132,11 @@ class CodingJob {
         active: DateTime.tryParse(_text(j['updated_at'])) ??
             DateTime.tryParse(_text(j['created_at'])),
         trashed: trashed != null && trashed != false,
-        pulls: [for (final pull in SessionPull.list(j)) pull.status]);
+        pulls: [for (final pull in SessionPull.list(j)) pull.status],
+        turns: [
+          for (final turn in _list(j['chat_jobs']))
+            if (_text(turn).isNotEmpty) _text(turn)
+        ]);
   }
 }
 

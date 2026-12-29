@@ -657,6 +657,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   String get goneKey => 'coding-deleted:${inbox.scope}';
   String get legacyKey => 'coding-lifecycle-legacy:${inbox.scope}';
   String get knownKey => 'coding-listed:$scope';
+  String get earlierKey => 'coding-earlier:$scope';
   late final Set<String> deletedJobs;
   late bool legacyLifecycle;
   late Project root;
@@ -695,6 +696,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   /// Sessions that the server had, by latest activity, so that one it no longer
   /// has goes here too.
   late Set<String> known;
+
+  /// The turns that a newer turn of their session stands for in the list.
+  late Set<String> earlier;
 
   /// Counts the lists asked for, so that an old answer cannot undo a change.
   int lists = 0;
@@ -768,6 +772,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     deletedJobs = {...?inbox.prefs.getStringList(goneKey)};
     legacyLifecycle = inbox.prefs.getBool(legacyKey) ?? false;
     known = {...?inbox.prefs.getStringList(knownKey)};
+    earlier = {...?inbox.prefs.getStringList(earlierKey)};
     if (widget.account.isNotEmpty) {
       for (final copy
           in widget.app.copies.read(widget.account, api!.origin)) {
@@ -857,7 +862,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   /// server tells which one is now.
   void enterLast() {
     final last = known
-        .where((id) => root.all.any((p) => p.id == id && !p.archived))
+        .where((id) =>
+            !earlier.contains(id) &&
+            root.all.any((p) => p.id == id && !p.archived))
         .firstOrNull;
     if (last == null) return;
     enter(last);
@@ -887,6 +894,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       for (final job in state.jobs)
         if (!deletedJobs.contains(job.id)) job.id: job
     };
+    keepEarlier({
+      for (final job in jobs.values)
+        if (job.turns.isNotEmpty && job.turns.last != job.id) job.id
+    });
     final copies = kept.length;
     kept.removeWhere((id, _) => jobs[id]?.trashed ?? false);
     if (kept.length < copies) saveKept();
@@ -933,6 +944,18 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         before.isNotEmpty && jobs.keys.any((id) => !before.containsKey(id))) {
       unawaited(openJob(active));
     }
+  }
+
+  void keepEarlier(Set<String> ids) {
+    if (setEquals(ids, earlier)) return;
+    earlier = ids;
+    inbox.prefs.setStringList(earlierKey, ids.toList());
+  }
+
+  /// All jobs of a session, oldest first.
+  List<String> turnsOf(String id) {
+    final turns = jobs[id]?.turns ?? const <String>[];
+    return turns.isEmpty ? [id] : turns;
   }
 
   /// Drops sessions that were deleted on another device. One may have moved on
@@ -1131,7 +1154,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     leave();
     enter(p.id);
     tab = PageTab.workspace;
-    inbox.read(active);
+    turnsOf(active).forEach(inbox.read);
   }
 
   /// Opens an untitled session on the current repository.
@@ -1193,25 +1216,35 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         !mounted) {
       return;
     }
-    if (api != null) {
+    // The newest turn goes first. If the server refuses it, the session keeps
+    // its earlier turns.
+    final deleted = <String>[];
+    Object? failure;
+    for (final id in turnsOf(p.id).reversed) {
       try {
-        await api!.deleteCodingJob(Worker.codingProject, p.id);
+        await api?.deleteCodingJob(Worker.codingProject, id);
       } on WorkerError catch (error) {
         if (error.status != 404) {
-          if (mounted) setState(() => this.error = error);
-          return;
+          failure = error;
+          break;
         }
         markLegacyLifecycle();
-        deletedJobs.add(p.id);
+        deletedJobs.add(id);
         inbox.prefs.setStringList(goneKey, deletedJobs.toList());
       } catch (error) {
-        if (mounted) setState(() => this.error = error);
-        return;
+        failure = error;
+        break;
       }
+      deleted.add(id);
     }
     if (!mounted) return;
-    if (root.all.any((item) => item.id == p.id)) drop(p.id);
-    setState(() {});
+    for (final id in deleted) {
+      if (root.all.any((item) => item.id == id)) drop(id);
+    }
+    setState(() {
+      if (failure != null) error = failure;
+    });
+    if (deleted.isEmpty) return;
     unawaited(loadJobs());
   }
 
@@ -1388,8 +1421,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       coding[id]?.status ??
       '';
 
-  /// The latest activity first, as on the web. Sessions that the server does
-  /// not list yet come before that, and the project itself comes last.
+  /// One row for each session, the latest activity first, as on the web. An
+  /// earlier turn only shows while it holds text that was not sent. Sessions
+  /// that the server does not list yet come before that, and the project itself
+  /// comes last.
   List<Project> get ordered {
     int rank(Project p) => p.id == root.id
         ? 2
@@ -1409,7 +1444,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         jobs[p.id]?.active?.millisecondsSinceEpoch ?? places[p.id] ?? 0;
     final list = [
       for (final p in [...root.all].reversed)
-        if (!(jobs[p.id]?.trashed ?? false)) p
+        if (!(jobs[p.id]?.trashed ?? false) &&
+            (!earlier.contains(p.id) || unsent.containsKey(p.id)))
+          p
     ];
     // Equal or missing dates keep the newest first, so the sort is stable.
     mergeSort(list, compare: (a, b) {
@@ -1421,7 +1458,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
 
   Widget sessions() => SessionList(
       switcher: switcher,
-      active: tab == PageTab.workspace ? active : null,
+      active: tab != PageTab.workspace
+          ? null
+          : earlier.contains(active)
+              ? turnsOf(active).last
+              : active,
       demo: api == null,
       settings: tab == PageTab.settings,
       archived: showArchived,
@@ -1431,7 +1472,8 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           (
             id: p.id,
             title: projectName(p),
-            unread: inbox.unread(project: p.id) > 0,
+            unread:
+                turnsOf(p.id).any((id) => inbox.unread(project: id) > 0),
             removable: p.id != root.id,
             archived: p.archived,
             status: statusOf(p.id)
@@ -1510,6 +1552,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     if (!identical(root, before)) save();
     final moved = active == opened && opened != job.id;
     if (opened != job.id) placeNames[job.id] = placeNames[opened] ?? opened;
+    // The next list confirms it.
+    if (job.turns.isNotEmpty && job.turns.last == job.id) {
+      keepEarlier({...earlier, ...job.turns}..remove(job.id));
+    }
     final text = session.writing(writing[job.id]);
     setState(() {
       coding[job.id] = session;
