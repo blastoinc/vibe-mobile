@@ -94,7 +94,7 @@
       "counterpart_repo": "blastoinc/vibe",
       "rules": [
         "Keep Flutter screens and API clients in sync with Blasto Vibe web features whenever features or APIs change",
-        "Always display resolved model, family, and speed on messages and pickers"
+        "Show the resolved model, family, and speed read-only where the server provides them. Users never choose the model or voice"
       ]
     }
   },
@@ -161,7 +161,7 @@
     },
     {
       "id": "visible-resolved-model",
-      "rule": "The resolved model, family and speed are always visible on messages and pickers, including when selection is auto. Blasto Core resolves the automatic choice of a signed-in session, so the picker says auto until the session starts.",
+      "rule": "Users cannot choose the model or the voice. The app always sends model auto, sends no voice, and omits provider and model when it starts a session. Blasto Core resolves the model of a signed-in session, so the composer shows auto until the session starts and then the resolved model, family and speed, read-only.",
       "severity": "must"
     },
     {
@@ -191,7 +191,7 @@
     },
     {
       "id": "minimal-chrome",
-      "rule": "The bar holds the menu, the session title and new session. The drawer, or a docked rail from 900 logical pixels, holds the app mark, new session, sessions and Settings. Sessions are listed by latest activity, with a blue ring while one works and a dot when it needs someone (yellow), finished (green) or failed (red). The composer holds attach, repository, branch, model and send. Send turns into Stop task while the open session works and nothing is typed or attached. Settings holds appearance, language, workspace, links to Machines and AI keys in Blasto Core (the one in the app switcher, then the one that signed the account in, then the one for the address of Vibe), sign-out and one More section with push, email preferences, guided setup, Voice & Car Mode, Help & Docs and Schedules. A session is a project. A new one inherits the repository binding and takes its title from the first message. Idea, worksheet, context, sharing, activity, assets, inbox, sub-project, storage, email admin and BlastoSpec status screens are removed. Notification taps for assets or inbox open the session.",
+      "rule": "The bar holds the menu, the session title and new session. The drawer, or a docked rail from 900 logical pixels, holds the app mark, new session, sessions and Settings. Sessions are listed by latest activity, with a blue ring while one works and a dot when it needs someone (yellow), finished (green) or failed (red). The composer holds attach, repository, branch, the read-only model and send. Send turns into Stop task while the open session works and nothing is typed or attached. Settings holds appearance, language, workspace, links to Machines and AI keys in Blasto Core (the one in the app switcher, then the one that signed the account in, then the one for the address of Vibe), sign-out and one More section with push, email preferences, guided setup, Voice & Car Mode, Help & Docs and Schedules. A session is a project. A new one inherits the repository binding and takes its title from the first message. Idea, worksheet, context, sharing, activity, assets, inbox, sub-project, storage, email admin and BlastoSpec status screens are removed. Notification taps for assets or inbox open the session.",
       "severity": "must"
     },
     {
@@ -236,7 +236,7 @@
       "service": "vibe",
       "interface": "vibe.workspace.v1",
       "api_version": "v1",
-      "required_capabilities": ["health", "auth", "chat", "code", "voice_ws", "model_picker", "sub_projects", "project_assets", "push_notifications"],
+      "required_capabilities": ["health", "auth", "chat", "code", "voice_ws", "sub_projects", "project_assets", "push_notifications"],
       "required_endpoints": [
         { "method": "GET", "path": "/api/health" },
         { "method": "GET", "path": "/api/capabilities" },
@@ -282,7 +282,7 @@
         { "method": "POST", "path": "/api/coding/tasks/submit",
           "query": ["project"],
           "request": ["id", "spec", "kind", "work_type", "repo", "repos", "provider", "model", "attachment_ids"],
-          "notes": "Starts a session. repos only with more than one, main one first. provider and model only for a manual choice. 409 for a known id counts as sent when that job has the same first message." },
+          "notes": "Starts a session. repos only with more than one, main one first. The app never sends provider or model; Blasto Core resolves them. 409 for a known id counts as sent when that job has the same first message." },
         { "method": "POST", "path": "/api/coding/jobs/{id}/messages",
           "query": ["project"],
           "request": ["text", "mode", "attachment_ids"],

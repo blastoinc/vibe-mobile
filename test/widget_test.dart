@@ -89,29 +89,24 @@ void main() {
     await tap(t, find.text('Verify'));
     expect(find.text('auto'), findsOneWidget);
   });
-  testWidgets('phone flows, message metadata, voice picker and controls',
-      (t) async {
+  testWidgets('phone flows, read-only model and controls', (t) async {
     t.view.physicalSize = const Size(375, 812);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     await launch(t);
-    await tap(t, find.text('claude/haiku'));
-    expect(find.text('claude/haiku · claude · fast · auto'), findsOneWidget);
+    expect(find.text('auto'), findsOneWidget);
+    expect(find.text('claude/haiku'), findsNothing);
+    await tap(t, find.text('Chat'));
     await tap(t, find.text('Code'));
-    await tap(t, find.text('auto'));
+    expect(find.text('auto'), findsOneWidget);
     await t.enterText(find.byType(TextField), 'hello');
     await tap(t, find.byTooltip('Send'));
-    expect(
-        find.text('claude/sonnet · claude · standard · auto'), findsOneWidget);
-    await tap(t, find.text('claude/sonnet'));
-    await tap(t, find.text('Voice'));
-    await tap(t, find.text('auto'));
-    expect(find.text('claude/haiku'), findsOneWidget);
     expect(find.text('hello'), findsOneWidget);
-    await tap(t, find.text('openai/gpt-realtime-mini'));
-    await tap(t, find.text('openai/gpt-realtime'));
-    expect(find.text('openai/gpt-realtime'), findsOneWidget);
-    expect(find.text(' · standard'), findsOneWidget);
+    expect(find.textContaining('claude/'), findsNothing);
+    await tap(t, find.text('Code'));
+    await tap(t, find.text('Voice'));
+    expect(find.text('auto'), findsOneWidget);
+    expect(find.textContaining('openai/'), findsNothing);
     await tap(t, find.byTooltip('Start'));
     await t.enterText(find.byType(TextField), 'spoken');
     await tap(t, find.byTooltip('Send'));

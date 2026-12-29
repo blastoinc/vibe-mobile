@@ -504,7 +504,6 @@ extension CodingApi on Worker {
   /// lost answer cannot start it twice.
   Future<String> startSession(String id, String text,
       {List<String> repos = const [],
-      Model? model,
       List<String> files = const []}) async {
     try {
       await request(_path('tasks/submit'), data: {
@@ -514,10 +513,6 @@ extension CodingApi on Worker {
         'work_type': 'auto',
         'repo': repos.firstOrNull ?? '',
         if (repos.length > 1) 'repos': repos,
-        if (model != null) ...{
-          'provider': model.family == 'gemini' ? 'gemini_cli' : model.family,
-          'model': model.id.substring(model.family.length + 1),
-        },
         if (files.isNotEmpty) 'attachment_ids': files,
       });
     } catch (_) {

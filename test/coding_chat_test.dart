@@ -244,12 +244,11 @@ void main() {
         worker.startSession('j', 'Other'), throwsA(isA<WorkerError>()));
   });
 
-  test('a manual model is sent with its provider', () async {
+  test('a session never sends a model choice', () async {
     final worker =
         Worker(origin, token: 'session', client: MockClient(server.call));
     addTearDown(worker.client.close);
     await worker.startSession('j', 'Go',
-        model: models.firstWhere((m) => m.family == 'gemini'),
         repos: ['a/one', 'a/two'],
         files: ['f']);
     expect(jsonDecode(server.calls.single.body), {
@@ -259,8 +258,6 @@ void main() {
       'work_type': 'auto',
       'repo': 'a/one',
       'repos': ['a/one', 'a/two'],
-      'provider': 'gemini_cli',
-      'model': 'flash-lite',
       'attachment_ids': ['f']
     });
   });

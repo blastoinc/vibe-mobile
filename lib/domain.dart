@@ -8,40 +8,6 @@ class Model {
   String get family => id.split('/').first;
 }
 
-const models = [
-  Model('claude/haiku', 'fast'),
-  Model('claude/sonnet', 'standard'),
-  Model('claude/opus', 'deep'),
-  Model('codex/gpt-6-luna', 'fast'),
-  Model('codex/gpt-6.2-sol', 'deep'),
-  Model('gemini/flash-lite', 'fast'),
-  Model('gemini/flash', 'standard'),
-  Model('gemini/pro', 'deep')
-];
-const voices = [
-  Model('openai/gpt-realtime-mini', 'fast'),
-  Model('openai/gpt-realtime', 'standard'),
-  Model('gemini/gemini-live-2.5-flash-native-audio', 'fast'),
-  Model('elevenlabs/eleven_flash_v2_5', 'fast'),
-  Model('elevenlabs/eleven_multilingual_v2', 'standard'),
-  Model('elevenlabs/eleven_v3', 'deep')
-];
-
-class Selection {
-  const Selection(this.model, this.auto);
-  final Model model;
-  final bool auto;
-  String get details =>
-      '${model.family} · ${model.speed} · ${auto ? "auto" : "manual"}';
-  String get label => '${model.id} · $details';
-}
-
-Selection resolve(FlowMode flow, {Model? override, bool voice = false}) =>
-    Selection(
-        override ??
-            (voice ? voices.first : models[flow == FlowMode.code ? 1 : 0]),
-        override == null);
-
 String newId() => List.generate(
     16, (_) => _random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
 final _random = Random.secure();

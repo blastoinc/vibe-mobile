@@ -56,34 +56,6 @@ void main() {
         })).healthy(),
         true);
   });
-  test('catalogs and model metadata', () {
-    expect(models.map((m) => m.id), [
-      'claude/haiku',
-      'claude/sonnet',
-      'claude/opus',
-      'codex/gpt-6-luna',
-      'codex/gpt-6.2-sol',
-      'gemini/flash-lite',
-      'gemini/flash',
-      'gemini/pro'
-    ]);
-    expect(voices.map((m) => m.id), [
-      'openai/gpt-realtime-mini',
-      'openai/gpt-realtime',
-      'gemini/gemini-live-2.5-flash-native-audio',
-      'elevenlabs/eleven_flash_v2_5',
-      'elevenlabs/eleven_multilingual_v2',
-      'elevenlabs/eleven_v3'
-    ]);
-    for (final flow in FlowMode.values) {
-      expect(resolve(flow).model,
-          flow == FlowMode.code ? models[1] : models.first);
-      expect(resolve(flow, voice: true).model, voices.first);
-      expect(resolve(flow, voice: true, override: voices.last).details,
-          'elevenlabs · deep · manual');
-      expect(resolve(flow, override: models.last).model, models.last);
-    }
-  });
   test('nested IDs, cycle prevention, serialization and cleanup', () {
     const file = Asset('f', 'photo', '/photo', 1024, 'image/png');
     final root = Project('r', 'root', references: ['a', 'b', 'f'])

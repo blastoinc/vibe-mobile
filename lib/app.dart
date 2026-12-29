@@ -672,9 +672,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   Project get current => root.find(active);
   PageTab tab = PageTab.workspace;
   FlowMode flow = FlowMode.chat;
-  Model? manual, voice;
-  Selection get selection => resolve(flow, override: manual);
-  Selection get speaker => resolve(flow, override: voice, voice: true);
   final draft = TextEditingController();
   final frame = GlobalKey<ScaffoldState>(), field = GlobalKey();
   final history = <String, List<ChatMessage>>{};
@@ -1828,10 +1825,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         'deep' => strings.deep,
         _ => strings.standard
       };
-  String details(Selection item) =>
-      '${item.model.family} · ${speed(item.model)} · ${item.auto ? strings.automatic : strings.manual}';
-  String label(Selection item) => '${item.model.id} · ${details(item)}';
-
   /// Messages of a signed-in account go to Coding sessions.
   bool get online => api != null && flow != FlowMode.voice;
 
@@ -1842,66 +1835,47 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
         if (session.speed.isNotEmpty) speed(Model('', session.speed))
       ].where((part) => part.isNotEmpty).join(' · ');
 
-  Widget picker(bool audio) {
-    final selected = audio ? speaker : selection;
+  /// The model is chosen by Blasto Core. The pill only shows what it chose.
+  Widget modelPill() {
     final session = online ? coding[active] : null;
-    final name = audio ? strings.voice : strings.model;
-    final onTap = live ? null : () => pickModel(audio);
-    // Blasto Core resolves the automatic choice when a session starts.
-    if (session != null || online && manual == null) {
-      final model = session?.model ?? '', pace = session?.speed ?? '';
-      return ComposerPill(name, model.isEmpty ? strings.automatic : model,
-          suffix: model.isEmpty || pace.isEmpty ? null : speed(Model('', pace)),
-          onTap: onTap);
-    }
-    return ComposerPill(name, selected.model.id,
-        suffix: speed(selected.model), onTap: onTap);
+    final model = session?.model ?? '', pace = session?.speed ?? '';
+    return ComposerPill(strings.model, model.isEmpty ? strings.automatic : model,
+        suffix: model.isEmpty || pace.isEmpty ? null : speed(Model('', pace)));
   }
 
-  void pickModel(bool audio) => showModalBottomSheet<void>(
+  Widget flowPill() {
+    final name = switch (flow) {
+      FlowMode.chat => strings.chat,
+      FlowMode.code => strings.code,
+      FlowMode.voice => strings.voice
+    };
+    return ComposerPill(name, name,
+        outlined: true, onTap: live ? null : pickFlow);
+  }
+
+  void pickFlow() => showModalBottomSheet<void>(
       context: context,
       useSafeArea: true,
       isScrollControlled: true,
       constraints: const BoxConstraints(maxWidth: 480),
-      builder: (sheet) => StatefulBuilder(
-          builder: (_, update) => ModelSheet(
-              models: audio ? voices : models,
-              selected: audio ? voice : manual,
-              automatic: !audio && online
-                  ? strings.modelByCore
-                  : label(resolve(flow, voice: audio)),
-              describe: (m) => '${m.family} · ${speed(m)}',
-              fixed: !audio && online && coding.containsKey(active)
-                  ? resolved(coding[active]!)
-                  : null,
-              flows: api == null
-                  ? FlowMode.values
-                  : const [FlowMode.chat, FlowMode.voice],
-              flow: audio
-                  ? null
-                  : online
-                      ? FlowMode.chat
-                      : flow,
-              onFlow: (value) {
-                setState(() {
-                  stop();
-                  flow = value;
-                });
-                update(() {});
-              },
-              onModel: (m) {
-                setState(() => audio ? voice = m : manual = m);
-                Navigator.pop(sheet);
-              })));
+      builder: (sheet) => FlowSheet(
+          flows: api == null
+              ? FlowMode.values
+              : const [FlowMode.chat, FlowMode.voice],
+          flow: flow,
+          onFlow: (value) {
+            setState(() {
+              stop();
+              flow = value;
+            });
+            Navigator.pop(sheet);
+          }));
 
   Json get options => {
         'projectId': active,
         'flow': flow.name,
-        'model': selection.model.id,
-        if (flow == FlowMode.voice) 'voice': speaker.model.id
+        'model': 'auto'
       };
-  List<Selection> get metadata =>
-      [selection, if (flow == FlowMode.voice) speaker];
   List<ChatMessage> get messages => history.putIfAbsent(active, () => []);
   Future<void> send() async {
     if (current.archived) return;
@@ -1930,7 +1904,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     if (!online) {
       setState(() => messages.insert(
           0,
-          ChatMessage(shown.text, metadata,
+          ChatMessage(shown.text, const [],
               mine: true, files: shown.files)));
       return;
     }
@@ -1952,12 +1926,9 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
           session: id,
           message: ChatMessage(shown.text, const [],
               mine: true,
-              files: shown.files,
-              caption: fresh && manual != null
-                  ? label(selection)
-                  : null)
+              files: shown.files)
         ));
-    final repos = binding?.repos ?? const <String>[], model = manual;
+    final repos = binding?.repos ?? const <String>[];
     try {
       // A listed session that was not read yet needs a reply, not a new start.
       if (session == null && !fresh && unconfirmed[id] != text) {
@@ -1966,7 +1937,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
       if (session == null) unconfirmed[id] = text;
       final job = session == null
           ? await worker.startSession(id, text,
-              repos: repos, model: model, files: ids)
+              repos: repos, files: ids)
           : await worker.reply(session, text, files: ids);
       unconfirmed.remove(id);
       // The message stays on screen when the next read fails.
@@ -2111,16 +2082,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                     ]));
               }
               final entry = list[i - waiting];
-              final next = i == waiting ? null : list[i - waiting - 1];
               return line(
                   list.length + waiting - i,
                   MessageView(entry,
                       onFile: api == null || busy ? null : download,
-                      caption: entry.caption ??
-                          (entry.selections.isEmpty ||
-                                  identical(next?.selections, entry.selections)
-                              ? null
-                              : entry.selections.map(label).join('\n'))));
+                      caption: entry.caption));
             }));
   }
 
@@ -2233,10 +2199,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
                   onTap: busy ? null : openRepository)
           ]
         ],
-        models: [
-          picker(false),
-          if (audio) picker(true)
-        ],
+        models: [flowPill(), modelPill()],
         actions: [
           if (audio && live)
             IconButton(
