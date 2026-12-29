@@ -173,7 +173,7 @@ class SessionList extends StatelessWidget {
                               trailing: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    StatusDot(item.status),
+                                    StatusDot(item.status, pulls: item.pulls),
                                     if (item.unread)
                                       Semantics(
                                           label: strings.unread,
@@ -214,21 +214,31 @@ class SessionList extends StatelessWidget {
   }
 }
 
-/// A ring that turns while a session works, and a dot when it waits for
-/// someone, finished or failed. The title of the row tells the same to screen
-/// readers.
+/// A ring that turns while a session works. Yellow is an open pull request or
+/// a question, green is all pull requests merged and red is a conflict or a
+/// failure. A session with nothing merged and nothing to answer has no dot. The
+/// title of the row tells the same to screen readers.
 class StatusDot extends StatelessWidget {
-  const StatusDot(this.status, {super.key});
+  const StatusDot(this.status, {this.pulls = const [], super.key});
   final String status;
+
+  /// The status of each pull request of the session.
+  final List<String> pulls;
 
   @override
   Widget build(BuildContext context) {
-    final color = switch (status) {
-      'needs_human' => const Color(0xFFEAB308),
-      'completed' => const Color(0xFF16A34A),
-      'blocked' => BlastoTokens.of(context).status(StatusTone.danger).text,
-      _ => null
-    };
+    const yellow = Color(0xFFEAB308), green = Color(0xFF16A34A);
+    final danger = BlastoTokens.of(context).status(StatusTone.danger).text;
+    final merged = status == 'merged' ||
+        pulls.contains('merged') &&
+            pulls.every((pull) => ['merged', 'closed', 'archived'].contains(pull));
+    final color = status == 'blocked' || pulls.contains('conflict')
+        ? danger
+        : status == 'needs_human' || pulls.contains('open')
+            ? yellow
+            : merged
+                ? green
+                : null;
     if (color == null && status != 'running') return const SizedBox.shrink();
     return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4),
