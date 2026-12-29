@@ -9,7 +9,7 @@ import 'theme.dart';
 const _column = 760.0;
 
 class ChatMessage {
-  const ChatMessage(this.text, this.selections,
+  const ChatMessage(this.text,
       {this.mine = false, this.caption, this.files = const [], this.tone});
   final String text;
   final List<SentFile> files;
@@ -17,12 +17,11 @@ class ChatMessage {
   /// Set for a note about the session, which nobody wrote.
   final StatusTone? tone;
 
-  /// The model that the server resolved, instead of [selections].
+  /// The model that the server resolved.
   final String? caption;
-  final List<Selection> selections;
   final bool mine;
 
-  ChatMessage captioned(String caption) => ChatMessage(text, selections,
+  ChatMessage captioned(String caption) => ChatMessage(text,
       mine: mine, caption: caption, files: files, tone: tone);
 }
 
@@ -141,7 +140,7 @@ class _WritingViewState extends State<WritingView> {
 
   @override
   Widget build(BuildContext context) =>
-      MessageView(ChatMessage(text, const []));
+      MessageView(ChatMessage(text));
 }
 
 /// The files of a message.

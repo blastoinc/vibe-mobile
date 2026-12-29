@@ -163,17 +163,15 @@ void main() {
     expect(Theme.of(t.element(find.byType(Scaffold))).scaffoldBackgroundColor,
         const Color(0xFF1A1B1E));
   });
-  testWidgets('notification opens Code and manual override stays visible',
+  testWidgets('notification opens Code with the read-only model',
       (t) async {
     await launch(t);
     box.receive({'id': 'one', 'projectId': 'root', 'flow': 'code'},
         opened: true);
     await t.pumpAndSettle();
-    expect(find.text('claude/sonnet'), findsOneWidget);
-    await tap(t, find.text('claude/sonnet'));
-    await tap(t, find.text('claude/opus'));
-    expect(find.text('claude/opus'), findsOneWidget);
-    expect(find.text(' · deep'), findsOneWidget);
+    expect(find.text('Code'), findsOneWidget);
+    expect(find.text('auto'), findsOneWidget);
+    expect(find.textContaining('claude/'), findsNothing);
     expect(box.total, 0);
   });
 

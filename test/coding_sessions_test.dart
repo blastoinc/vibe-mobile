@@ -31,6 +31,15 @@ void main() {
         CodingJob.read({'id': 'job-2', 'archived_at': '2026-12-25T00:00:00Z'})
             .archived,
         isTrue);
+    expect(job.turns, isEmpty);
+    final reply = CodingJob.read({
+      'task_id': 'job-3',
+      'title': 'Lets do A',
+      'chat_jobs': ['job-1', 'job-3'],
+      'chat_title': 'Fix taps',
+    }).archive(null);
+    expect(reply.title, 'Fix taps');
+    expect(reply.turns, ['job-1', 'job-3']);
     expect(codingJobsFrom({}), isEmpty);
     final root = Project.read({
       'id': 'root',
