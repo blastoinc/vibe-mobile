@@ -517,6 +517,33 @@ void main() {
     expect(row('Task b'), findsNothing);
   });
 
+  testWidgets('a session deletes all its turns before the list has the new one',
+      (t) async {
+    server.jobs.remove('b');
+    server.continued = 'b';
+    await launch(t);
+    // The list stays as it was before the reply.
+    server.answers['coding/state'] = (
+      {
+        'jobs': [job('a')]
+      },
+      200
+    );
+    effects['jobs/a/messages'] = () {
+      server.jobs['b'] = job('b', day: '21');
+      chain('a', 'b');
+    };
+    await t.enterText(find.byType(TextField), 'Lets do A');
+    await t.pump();
+    await t.tap(find.byTooltip('Send'));
+    await t.pumpAndSettle();
+    expect(find.text('Answer b'), findsOneWidget);
+    await act(t, 'Task a', 'Session actions', 'Delete');
+    await t.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await t.pumpAndSettle();
+    expect((sent('jobs/b/delete'), sent('jobs/a/delete')), (1, 1));
+  });
+
   testWidgets('a spinner waits for 200 ms', (t) async {
     await t.pumpWidget(const Later(SizedBox(key: ValueKey('wait'))));
     final spinner = find.byKey(const ValueKey('wait'));

@@ -896,7 +896,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     };
     keepEarlier({
       for (final job in jobs.values)
-        if (job.turns.isNotEmpty && job.turns.last != job.id) job.id
+        if (job.turns.isNotEmpty && job.turns.last != job.id) job.id,
+      // A turn that was just opened can be newer than this list.
+      for (final MapEntry(key: id, value: session) in coding.entries)
+        if (!jobs.containsKey(id) && session.job.turns.lastOrNull == id)
+          ...session.job.turns.where((turn) => turn != id)
     });
     final copies = kept.length;
     kept.removeWhere((id, _) => jobs[id]?.trashed ?? false);
@@ -952,9 +956,11 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     inbox.prefs.setStringList(earlierKey, ids.toList());
   }
 
-  /// All jobs of a session, oldest first.
+  /// All jobs of a session, oldest first. The open session can know of a turn
+  /// before the list does.
   List<String> turnsOf(String id) {
-    final turns = jobs[id]?.turns ?? const <String>[];
+    var turns = jobs[id]?.turns ?? const <String>[];
+    if (turns.isEmpty) turns = coding[id]?.job.turns ?? const <String>[];
     return turns.isEmpty ? [id] : turns;
   }
 
@@ -1553,7 +1559,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     if (!identical(root, before)) save();
     final moved = active == opened && opened != job.id;
     if (opened != job.id) placeNames[job.id] = placeNames[opened] ?? opened;
-    // The next list confirms it.
+    // The list may not have the new turn yet.
     if (job.turns.isNotEmpty && job.turns.last == job.id) {
       keepEarlier({...earlier, ...job.turns}..remove(job.id));
     }

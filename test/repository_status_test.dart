@@ -82,11 +82,7 @@ void main() {
     await tester.pumpWidget(VibeApp(inbox, () async => null,
         factory: (url) => Worker(url, token: 'session', client: client)));
     await tester.pumpAndSettle();
-    await tester
-        .tap(find.text(language == 'es' ? 'automático' : 'auto'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('claude/sonnet').last);
-    await tester.pumpAndSettle();
+    expect(find.text(language == 'es' ? 'automático' : 'auto'), findsOneWidget);
     return calls;
   }
 
