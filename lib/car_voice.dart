@@ -248,7 +248,7 @@ class CarVoiceController extends ChangeNotifier {
         final result = await api.request('/chat', data: {
           'projectId': p.id,
           'flow': 'chat',
-          'model': resolve(FlowMode.chat).model.id,
+          'model': 'auto',
           'message': '$prompt ${action.label(locale)}${idea == null ? '' : ': $idea'}'
         }).timeout(const Duration(seconds: 7));
         final answer = drivingReply(result['reply'] as String);

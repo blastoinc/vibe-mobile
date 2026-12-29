@@ -243,7 +243,6 @@
   "fast": "fast",
   "standard": "standard",
   "deep": "deep",
-  "manual": "manual",
   "image": "image",
   "audio": "audio",
   "video": "video",
@@ -483,8 +482,6 @@
     }
   },
   "sessionReposLoadFailed": "Could not load your GitHub repositories. Connect GitHub and try again, or type owner/repo above.",
-  "sessionModel": "This session keeps its model.",
-  "modelByCore": "Blasto Core chooses the model when the session starts",
   "jobWaiting": "Queued",
   "jobNeedsHuman": "Waiting for You",
   "jobReview": "Ready for Review",

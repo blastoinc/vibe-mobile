@@ -430,76 +430,36 @@ class RoundAction extends StatelessWidget {
   }
 }
 
-/// Chat, Code or Voice, then the model. Every row names the resolved model,
-/// family and speed.
-class ModelSheet extends StatelessWidget {
-  const ModelSheet(
+/// Chat, Code or Voice. Blasto Core chooses the model.
+class FlowSheet extends StatelessWidget {
+  const FlowSheet(
       {super.key,
-      required this.models,
-      required this.selected,
-      required this.automatic,
-      required this.describe,
-      required this.onModel,
-      this.flow,
-      this.flows = FlowMode.values,
-      this.onFlow,
-      this.fixed});
+      required this.flows,
+      required this.flow,
+      required this.onFlow});
   final List<FlowMode> flows;
-
-  /// The model of a session that has started. It cannot change any more.
-  final String? fixed;
-  final List<Model> models;
-  final Model? selected;
-  final String automatic;
-  final String Function(Model) describe;
-  final ValueChanged<Model?> onModel;
-  final FlowMode? flow;
-  final ValueChanged<FlowMode>? onFlow;
+  final FlowMode flow;
+  final ValueChanged<FlowMode> onFlow;
 
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context)!;
-    return ListView(
-        shrinkWrap: true,
-        padding: const EdgeInsets.fromLTRB(12, 16, 12, 16),
-        children: [
-          if (flow != null)
-            Padding(
-                padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
-                child: SegmentedButton<FlowMode>(
-                    showSelectedIcon: false,
-                    expandedInsets: EdgeInsets.zero,
-                    segments: [
-                      for (final item in flows)
-                        ButtonSegment(
-                            value: item,
-                            label: Text(switch (item) {
-                              FlowMode.chat => strings.chat,
-                              FlowMode.code => strings.code,
-                              FlowMode.voice => strings.voice
-                            })),
-                    ],
-                    selected: {flow!},
-                    onSelectionChanged: (value) => onFlow!(value.single))),
-          if (fixed != null)
-            ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-                title: Text(fixed!),
-                subtitle: Text(strings.sessionModel))
-          else
-            for (final model in <Model?>[null, ...models])
-              ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-                  minVerticalPadding: 6,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(inputRadius)),
-                  title: Text(model?.id ?? strings.automatic),
-                  subtitle: Text(model == null ? automatic : describe(model)),
-                  trailing: model == selected
-                      ? const Icon(Icons.check, size: 20)
-                      : null,
-                  selected: model == selected,
-                  onTap: () => onModel(model)),
-        ]);
+    return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+        child: SegmentedButton<FlowMode>(
+            showSelectedIcon: false,
+            expandedInsets: EdgeInsets.zero,
+            segments: [
+              for (final item in flows)
+                ButtonSegment(
+                    value: item,
+                    label: Text(switch (item) {
+                      FlowMode.chat => strings.chat,
+                      FlowMode.code => strings.code,
+                      FlowMode.voice => strings.voice
+                    })),
+            ],
+            selected: {flow},
+            onSelectionChanged: (value) => onFlow(value.single)));
   }
 }

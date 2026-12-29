@@ -15,7 +15,7 @@ flutter run
 
 Open **More options** and choose **Demo / Offline** to explore without credentials. Demo keeps project and asset metadata on the device and displays your messages locally. Messages are session-only. File picker paths can point to temporary files. Release builds do not offer demo transcript controls.
 
-The app starts on your latest session. On phones the menu button opens the others. From 900 logical pixels they stay in a rail that the same button hides. **New session** starts on the current repository and takes its title from your first message. Long-press a session to delete it. Sessions are listed by latest activity and show whether they are working, need you, finished or failed. A running session shows its answer while it is written. Each session keeps your place in the conversation and what you have not sent while the app is open. Pause, resume or stop a task from the session menu. The composer holds attachments, the repository, the branch and the model. Tap the model to choose Chat, Code or Voice, or to override the automatic model. Settings controls appearance, language, the workspace and sign-out, and links to Machines and AI keys in Blasto Core. Push, email preferences, guided setup, Voice & Car Mode and Help & Docs are under **More**.
+The app starts on your latest session. On phones the menu button opens the others. From 900 logical pixels they stay in a rail that the same button hides. **New session** starts on the current repository and takes its title from your first message. Long-press a session to delete it. Sessions are listed by latest activity and show whether they are working, need you, finished or failed. A running session shows its answer while it is written. Each session keeps your place in the conversation and what you have not sent while the app is open. Pause, resume or stop a task from the session menu. The composer holds attachments, the repository, the branch and the model that Blasto Core chose, which is read-only. Tap the mode to choose Chat, Code or Voice. Settings controls appearance, language, the workspace and sign-out, and links to Machines and AI keys in Blasto Core. Push, email preferences, guided setup, Voice & Car Mode and Help & Docs are under **More**.
 
 **Settings → More** includes push, email preferences, guided setup, Voice & Car Mode, Help & Docs and Schedules. Schedules offer Daily and Weekly in the time zone of this device.
 
@@ -48,7 +48,7 @@ The following routes are client assumptions to verify against your deployment. S
 | GET /api/auth/status or /api/auth/session | Return sso_enabled. When true, also return sso_login_url as /api/auth/sso/login, which redirects to /authorize on the Core origin. Core sign-in stays hidden otherwise. |
 | POST /api/auth/logout | End the session of the bearer token. With a Core access token, end the Core session too. |
 | GET /api/auth/github or /api/auth/cloudflare | Start browser sign-in. The provider flow must offer a session token on completion. |
-| POST /api/coding/tasks/submit | Start a session with id, spec, repo and optional repos, provider, model and attachment_ids. |
+| POST /api/coding/tasks/submit | Start a session with id, spec, repo and optional repos and attachment_ids. The app sends no provider or model. |
 | GET /api/coding/jobs/{id} | Return the messages, status, report and queue of a session. The app reads an open session again while it is live. |
 | POST /api/coding/jobs/{id}/messages, /answer or /append | Continue a session. DELETE /api/coding/jobs/{id}/messages/{messageId} removes a queued message and POST to its /steer sends it now. |
 | POST /api/coding/jobs/{id}/pause, /stop or /resume | Control the turn of a session. |
@@ -57,14 +57,14 @@ The following routes are client assumptions to verify against your deployment. S
 | GET and PUT /api/coding/projects | Read the repositories of the project and add one. |
 | POST /api/attachments | Multipart file. Return attachment.id for attachment_ids. The project tree itself is local. |
 | GET /api/attachments/policy or /api/attachments/{id} | Return the accepted types and limits, or the bytes of a file on a message. |
-| POST /api/chat | Used by Voice & Car Mode only. Send projectId, flow, model and message. Return a reply string in a JSON object. |
-| WebSocket /api/voice | Send projectId, flow, model and voice in the first JSON frame, then mono 24 kHz PCM16 audio. Return transcript lines as text frames. Mute suspends audio transmission. The client displays text replies and does not play synthesized audio. |
+| POST /api/chat | Used by Voice & Car Mode only. Send projectId, flow, model (always auto) and message. Return a reply string in a JSON object. |
+| WebSocket /api/voice | Send projectId, flow and model (always auto) in the first JSON frame, without a voice choice, then mono 24 kHz PCM16 audio. Return transcript lines as text frames. Mute suspends audio transmission. The client displays text replies and does not play synthesized audio. |
 
 For Core sign-in, register a public client in Core with the ID `vibe-mobile`, the app `vibe`, and `blasto-vibe://auth/callback` as both a redirect URI and a post-logout redirect URI. The app uses Authorization Code with PKCE S256 and sends the Core access token to the workspace as a bearer token. The workspace must accept it.
 
 The pull requests screen needs a GitHub account in Blasto Core. Vibe has no routes for pipelines, reviews, Bitbucket or Origin, so the app does not offer them.
 
-Auto chooses claude/haiku for Chat and Voice, claude/sonnet for Code and openai/gpt-realtime-mini for the separate voice picker. Tap either model to override it or restore auto. Each exchange keeps its original model details.
+Users cannot choose the model or the voice. The app always sends model auto and Blasto Core picks both. The composer shows the resolved model and speed read-only once a session has one.
 
 ## Push and unread counts
 
