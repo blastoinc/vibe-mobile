@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'coding.dart' show SessionPull;
+
 enum FlowMode { chat, code, voice }
 
 class Model {
@@ -84,8 +86,15 @@ class RepoBinding {
 
 class CodingJob {
   const CodingJob(this.id, this.title,
-      {this.archivedAt, this.status = '', this.active, this.trashed = false});
+      {this.archivedAt,
+      this.status = '',
+      this.active,
+      this.trashed = false,
+      this.pulls = const []});
   final String id, title, status;
+
+  /// The status of each pull request of the session.
+  final List<String> pulls;
   final String? archivedAt;
 
   /// When the job last changed, or started.
@@ -94,7 +103,11 @@ class CodingJob {
   bool get archived => archivedAt != null && archivedAt!.isNotEmpty;
 
   CodingJob archive(String? archivedAt) => CodingJob(id, title,
-      archivedAt: archivedAt, status: status, active: active, trashed: trashed);
+      archivedAt: archivedAt,
+      status: status,
+      active: active,
+      trashed: trashed,
+      pulls: pulls);
 
   factory CodingJob.read(Json j) {
     final id = _text(j['task_id'] ?? j['id']);
@@ -110,7 +123,8 @@ class CodingJob {
         status: _text(j['status']),
         active: DateTime.tryParse(_text(j['updated_at'])) ??
             DateTime.tryParse(_text(j['created_at'])),
-        trashed: trashed != null && trashed != false);
+        trashed: trashed != null && trashed != false,
+        pulls: [for (final pull in SessionPull.list(j)) pull.status]);
   }
 }
 
