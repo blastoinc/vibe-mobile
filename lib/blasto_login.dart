@@ -6,7 +6,8 @@ import 'core_sso.dart';
 import 'domain.dart';
 import 'server.dart';
 
-const _appLabels = {'core', 'vibe', 'bots', 'pulse', 'command'};
+// Saved accounts may still use the address of the former Blasto Admin.
+const _appLabels = {'core', 'vibe', 'bots', 'pulse', 'command', 'admin'};
 
 /// Resolved Vibe workspace and optional Blasto Core origins.
 class BlastoTargets {
