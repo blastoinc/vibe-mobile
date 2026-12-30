@@ -547,6 +547,14 @@
     }
   },
   "jobFailedSignIn": "The AI provider is not signed in on the computer running this task. Sign in there, then send the task again.",
+  "jobFailedTime": "This task reached its {minutes}-minute limit. Send another message to continue.",
+  "@jobFailedTime": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "repoNotInProject": "This repository is not in the project. Add it from the repository list, or choose another one.",
   "pauseTask": "Pause task",
   "resumeTask": "Resume task",

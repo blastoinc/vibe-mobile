@@ -359,7 +359,7 @@
           "response": ["repo", "full_name", "private", "html_url"],
           "notes": "Creates a repository. private and auto_init default to true. 201 returns repo.full_name." }
       ],
-      "fallback_behavior": "Treat spec_status and blasto_status as unknown by default. Hide the pill and actions offline, without a binding, on errors or when spec_status is unknown. Use localized prompts even if spec, action or rules are absent. Keep Demo archive, restore and delete on device. If archive routes are missing, keep local session actions and never report a failed archive or delete as done. Keep manual owner/repo entry when GitHub repository listing is unavailable. Report a failed message and keep its text."
+      "fallback_behavior": "Treat spec_status and blasto_status as unknown by default. Hide the pill and actions offline, without a binding, on errors or when spec_status is unknown. Use localized prompts even if spec, action or rules are absent. Keep Demo archive, restore and delete on device. If archive routes are missing, keep local session actions and never report a failed archive or delete as done. Keep manual owner/repo entry when GitHub repository listing is unavailable. Report a failed message and keep its text. When a turn ran out of time, name the limit in minutes."
     },
     {
       "service": "core",

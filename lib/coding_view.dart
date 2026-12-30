@@ -38,11 +38,18 @@ final _github = RegExp(
 final _signIn = RegExp(
     r"^(?:The AI provider (?:session expired|isn't signed in)|La sesión del proveedor de IA caducó|El proveedor de IA no tiene la sesión iniciada)");
 
+final _timeLimit = RegExp(r'^timed out after (\d+(?:\.\d+)?)s$');
+
 /// What people can do about a failed turn. Blasto Core tells the reason in
 /// the language of the account, which may differ from the app.
 String failureText(AppLocalizations strings, String error) {
   final repo = _github.firstMatch(error)?[1];
   if (repo != null) return strings.jobFailedGithub(repo);
+  final seconds = _timeLimit.firstMatch(error)?[1];
+  if (seconds != null) {
+    final minutes = (double.parse(seconds) / 60).round();
+    return strings.jobFailedTime(minutes < 1 ? 1 : minutes);
+  }
   return _signIn.hasMatch(error) ? strings.jobFailedSignIn : strings.jobFailed;
 }
 
