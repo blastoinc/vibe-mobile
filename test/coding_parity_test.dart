@@ -409,6 +409,9 @@ void main() {
             'La sesión del proveedor de IA caducó',
             strings.jobFailedSignIn
           ),
+          ('timed out after 1800s', strings.jobFailedTime(30)),
+          ('timed out after 5s', strings.jobFailedTime(1)),
+          ('timed out after 1800s: secret', strings.jobFailed),
           ('exit 1', strings.jobFailed),
         ]) {
           expect(failureText(strings, error), text);

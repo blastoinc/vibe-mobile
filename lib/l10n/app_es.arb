@@ -547,6 +547,14 @@
     }
   },
   "jobFailedSignIn": "El proveedor de IA no tiene la sesión iniciada en el equipo que ejecuta esta tarea. Inicie sesión allí y envíe la tarea de nuevo.",
+  "jobFailedTime": "Esta tarea alcanzó su límite de {minutes} min. Envíe otro mensaje para continuar.",
+  "@jobFailedTime": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "repoNotInProject": "Este repositorio no está en el proyecto. Agréguelo desde la lista de repositorios o elija otro.",
   "pauseTask": "Pausar tarea",
   "resumeTask": "Reanudar tarea",
