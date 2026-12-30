@@ -6,7 +6,7 @@ import 'core_sso.dart';
 import 'domain.dart';
 import 'server.dart';
 
-const _appLabels = {'core', 'vibe', 'bots', 'pulse', 'command', 'admin'};
+const _appLabels = {'core', 'vibe', 'bots', 'pulse', 'command'};
 
 /// Resolved Vibe workspace and optional Blasto Core origins.
 class BlastoTargets {

@@ -111,7 +111,7 @@
     },
     {
       "id": "cross-app-switcher",
-      "rule": "Follow spec/app-switcher.blastospec. Use authenticated GET /api/app-switcher with GET /api/entitlements fallback in server order. No inference, locked rows or upsells. Keep the snapshot in active Worker memory only through transient errors. Clear it on logout or session replacement. HTTP 402 LICENSE_SUSPENDED blocks switching and shows renewal. Demo and zero or one app show a static mark. Probe only catalog schemes with open and no credentials. Fall back to a validated server HTTPS origin in an in-app browser. Allow HTTP only on localhost or 127.0.0.1 with BLASTO_LOCAL_MODE=true.",
+      "rule": "Follow spec/app-switcher.blastospec. Use authenticated GET /api/app-switcher with GET /api/entitlements fallback in server order. No inference, locked rows or upsells. Keep the snapshot in active Worker memory only through transient errors. Clear it on logout or session replacement. HTTP 402 from an older server is an ordinary error. Demo and zero or one app show a static mark. Probe only catalog schemes with open and no credentials. Fall back to a validated server HTTPS origin in an in-app browser. Allow HTTP only on localhost or 127.0.0.1 with BLASTO_LOCAL_MODE=true.",
       "severity": "must"
     },
     {

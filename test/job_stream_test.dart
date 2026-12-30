@@ -452,34 +452,17 @@ void main() {
     expect(reads(), before + 2);
   });
 
-  testWidgets('a session is followed again after the license is renewed',
+  testWidgets('a 402 from an older server keeps the open session on screen',
       (t) async {
     await launch(t);
     await open(t, 'Task a');
     server.answers['coding/state'] = ({'code': 'LICENSE_SUSPENDED'}, 402);
-    await wait(t, 10);
-    expect(find.text('License suspended'), findsOneWidget);
-    expect(server.streams.single.hasListener, isFalse);
-
-    server.answers
-      ..remove('coding/state')
-      ..['app-switcher'] = (
-        {
-          'api_version': '1',
-          'switcher': {
-            'current_app': 'vibe',
-            'revision': 1,
-            'entitled_apps': <Object>[]
-          }
-        },
-        200
-      );
-    final before = reads();
-    await t.tap(find.text('Retry'));
+    await wait(t, 16);
+    expect(find.widgetWithText(AppBar, 'Task a'), findsOneWidget);
+    expect(server.streams.single.hasListener, isTrue);
+    server.change('a', {'partial': 'Adding the'});
     await settle(t);
-    expect(find.text('License suspended'), findsNothing);
-    expect(reads(), before + 1);
-    expect(server.streams, hasLength(2));
+    expect(find.text('Adding the'), findsOneWidget);
   });
 
   testWidgets('the text waits while a person reads further up', (t) async {

@@ -24,7 +24,7 @@ Json row(String id, String name) => {
   'name': name,
   'icon_key': id,
   'web_url': 'https://$id.tenant.test',
-  'uri_scheme': ['core', 'admin'].contains(id) ? null : 'blasto-$id://',
+  'uri_scheme': id == 'core' ? null : 'blasto-$id://',
   'sso_handoff': true,
 };
 
@@ -98,6 +98,7 @@ void main() {
             {...bots, 'web_url': null},
             {...bots, 'icon_key': 'core'},
             {...bots, 'sso_handoff': 'true'},
+            {...row('admin', 'Blasto Admin'), 'uri_scheme': null},
             row('unknown', 'Unknown'),
           ]);
         }),
@@ -167,7 +168,7 @@ void main() {
   );
 
   test(
-    'workspace suspension cancels pending probe and stale web fallback',
+    'an ordinary 402 keeps the apps and a refused read cancels a pending probe',
     () async {
       final probe = Completer<bool>();
       final launches = <Uri>[];
@@ -189,11 +190,11 @@ void main() {
       final target = controller.apps.last;
       final opening = controller.open(target);
       await expectLater(api.request('/projects'), throwsA(isA<WorkerError>()));
+      expect(controller.apps, hasLength(2));
+      await controller.refresh();
+      expect(controller.apps, isEmpty);
       probe.complete(true);
       expect(await opening, isFalse);
-      await controller.refresh();
-      expect(controller.suspended, isTrue);
-      expect(controller.apps, isEmpty);
       expect(await controller.open(target), isFalse);
       expect(launches, isEmpty);
     },
@@ -238,7 +239,7 @@ void main() {
     });
   }
 
-  testWidgets('boot, push revision, suspension and recovery in the workspace', (
+  testWidgets('boot, push revision, refusal and recovery in the workspace', (
     t,
   ) async {
     SharedPreferences.setMockInitialValues({});
@@ -271,21 +272,16 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byType(BottomSheet), findsNothing);
     expect(trigger, findsNothing);
-    expect(find.text('License suspended'), findsOneWidget);
-    expect(find.text('Renew license'), findsOneWidget);
-    await t.tap(find.text('Retry'));
+    expect(find.byType(SwitcherMark), findsOneWidget);
+    expect(find.textContaining('renew'), findsNothing);
+    inbox.receive({'entitlements_revision': '3'});
     await t.pumpAndSettle();
-    expect(find.text('License suspended'), findsNothing);
-    await openSessions(t);
     expect(find.byType(SwitcherMark), findsOneWidget);
     expect(trigger, findsNothing);
     expect(requests, 3);
   });
 
-  for (final (language, title) in [
-    ('en', 'License suspended'),
-    ('es', 'Licencia suspendida'),
-  ]) {
+  for (final language in ['en', 'es']) {
     testWidgets('access changes arrive after an account switch in $language', (
       t,
     ) async {
@@ -304,7 +300,7 @@ void main() {
       });
       final inbox = Inbox(await SharedPreferences.getInstance(), FakePush());
       final asked = <String?>[];
-      var suspended = false;
+      var rows = [vibe, bots];
       await t.pumpWidget(
         VibeApp(
           inbox,
@@ -314,9 +310,7 @@ void main() {
               return http.Response('{"ok":true}', 200);
             }
             asked.add(r.headers['Authorization']);
-            return suspended
-                ? http.Response('{"code":"LICENSE_SUSPENDED"}', 402)
-                : response([vibe, bots]);
+            return response(rows, revision: rows.length == 2 ? 1 : 2);
           }),
         ),
       );
@@ -326,11 +320,13 @@ void main() {
       await t.pumpAndSettle();
       expect(asked, ['Bearer ada', 'Bearer bob']);
 
-      suspended = true;
+      rows = [vibe];
       inbox.receive({'entitlements_revision': '2'});
       await t.pumpAndSettle();
       expect(asked, ['Bearer ada', 'Bearer bob', 'Bearer bob']);
-      expect(find.text(title), findsOneWidget);
+      await openSessions(t);
+      expect(find.byType(SwitcherMark), findsOneWidget);
+      expect(find.byIcon(Icons.keyboard_arrow_down), findsNothing);
 
       await t.pumpWidget(const SizedBox());
       expect(inbox.onEntitlementRevision, isNull);

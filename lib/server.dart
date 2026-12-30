@@ -99,7 +99,6 @@ class Worker {
   final CoreSession? core;
   String? get token => core?.accessToken ?? _token;
   final http.Client client;
-  void Function(Json)? onSuspended;
   void Function(int)? onEntitlementRevision;
   void Function()? onLogout;
   bool _pairingSent = false;
@@ -372,9 +371,6 @@ class Worker {
       // Preserve the HTTP error for non-JSON responses.
     }
     if (body is! Json) throw WorkerError(response.statusCode);
-    if (response.statusCode == 402 && body['code'] == 'LICENSE_SUSPENDED') {
-      onSuspended?.call(body);
-    }
     final code = body['code'], reason = body['error'];
     // Only these routes answer with a reason in the language of the request.
     final explained =

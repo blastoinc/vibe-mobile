@@ -633,17 +633,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     look();
   }
 
-  void switcherChanged() {
-    if (switcher.suspended) {
-      Navigator.of(context).popUntil((route) => route.isFirst);
-      stop();
-    }
-    if (suspended != switcher.suspended) {
-      suspended = switcher.suspended;
-      look();
-    }
-    setState(() {});
-  }
+  void switcherChanged() => setState(() {});
 
   AppLocalizations get strings => AppLocalizations.of(context)!;
   Inbox get inbox => widget.app.inbox;
@@ -743,11 +733,10 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   JobStream? follower;
   Timer? rest;
   int news = 0;
-  bool asleep = false, covered = false, suspended = false;
+  bool asleep = false, covered = false;
 
   /// The person can see the page of the open session.
-  bool get onScreen =>
-      !asleep && !covered && !suspended && tab == PageTab.workspace;
+  bool get onScreen => !asleep && !covered && tab == PageTab.workspace;
   bool rail = true, showArchived = false;
   Conversation? session;
   bool live = false, muted = false;
@@ -812,9 +801,7 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
     refreshing = Timer.periodic(const Duration(seconds: 5), (timer) {
       // The stream brings the open session, so the list can take its time.
       if (following && timer.tick % 3 != 0) return;
-      if (!asleep && !listing && !busy && !switcher.suspended) {
-        unawaited(loadJobs());
-      }
+      if (!asleep && !listing && !busy) unawaited(loadJobs());
     });
   }
 
@@ -2395,28 +2382,6 @@ class _WorkspaceState extends State<Workspace> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 900;
-    if (switcher.suspended) {
-      final renewal = switcher.renewal;
-      return Scaffold(
-          appBar: AppBar(
-              centerTitle: false,
-              titleSpacing: 4,
-              title: SwitcherMark(switcher)),
-          body: SafeArea(
-              child: ListView(padding: const EdgeInsets.all(24), children: [
-            Text(strings.billingTitle, style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 12),
-            Text(strings.billingBody),
-            if (renewal != null)
-              FilledButton(
-                  onPressed: () => widget.app.browse(renewal),
-                  child: Text(strings.billingRenew)),
-            TextButton(
-                onPressed: () => switcher.refresh(),
-                child: Text(strings.switcher_retry)),
-            TextButton(onPressed: widget.signOut, child: Text(strings.signOut))
-          ])));
-    }
     final tokens = BlastoTokens.of(context);
     // The other pages ask the server as soon as they show.
     final tab = widget.checking ? PageTab.workspace : this.tab;

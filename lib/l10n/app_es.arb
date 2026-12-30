@@ -12,9 +12,6 @@
   "switcher_retry": "Reintentar",
   "switcher_opening_web": "Abriendo en el navegador...",
   "switcher_close": "Cerrar selector de aplicaciones",
-  "billingTitle": "Licencia suspendida",
-  "billingBody": "Renueve su licencia o comuníquese con su administrador para recuperar el acceso.",
-  "billingRenew": "Renovar licencia",
   "schedules": "Tareas programadas",
   "scheduleDailyAt": "Todos los días a las {time} ({zone})",
   "@scheduleDailyAt": {
@@ -414,7 +411,7 @@
   "helpAppsTitle": "Blasto Vibe Mobile y Desktop",
   "helpAppsCategory": "Aplicaciones",
   "helpAppsSummary": "Acceda al mismo servicio desde el teléfono o el ordenador.",
-  "helpAppsBody": "En Blasto Vibe Mobile, use la dirección del servidor que le facilite el administrador e inicie sesión con Blasto Core o con el correo. Compruebe el paso de vinculación móvil en la configuración. El teléfono necesita una dirección accesible porque localhost apunta al propio teléfono.\n\nDescargue Blasto Vibe Desktop desde https://blasto.dev/download/. En la aplicación, revise el servidor y la cuenta antes de abrir un proyecto. En Ayuda y Docs puede leer las guías de esta versión. El historial de ayuda se guarda en la sesión actual de este dispositivo.\n\nLos cambios del modo sin conexión se guardan en el dispositivo.",
+  "helpAppsBody": "En Blasto Vibe Mobile, use la dirección del servidor que le facilite el administrador e inicie sesión con Blasto Core o con el correo. Compruebe el paso de vinculación móvil en la configuración. El teléfono necesita una dirección accesible porque localhost apunta al propio teléfono.\n\nDescargue Blasto Vibe Desktop desde https://github.com/blastoinc/vibe-desktop/releases/latest. En la aplicación, revise el servidor y la cuenta antes de abrir un proyecto. En Ayuda y Docs puede leer las guías de esta versión. El historial de ayuda se guarda en la sesión actual de este dispositivo.\n\nLos cambios del modo sin conexión se guardan en el dispositivo.",
   "helpAppsKeywords": "móvil, escritorio, teléfono, vinculación, aplicaciones, electron, sincronizar, sincronización",
   "helpSupportTitle": "Solución de problemas y soporte",
   "helpSupportCategory": "Soporte",
