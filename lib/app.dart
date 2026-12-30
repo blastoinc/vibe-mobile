@@ -33,7 +33,6 @@ import 'session_repos.dart';
 import 'sessions.dart';
 import 'setup_email.dart';
 import 'source.dart';
-import 'switcher_view.dart';
 import 'voice.dart';
 import 'theme.dart';
 
