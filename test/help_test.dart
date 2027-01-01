@@ -46,6 +46,10 @@ void main() {
         contains('the earlier pull requests stay linked in the session'));
     expect(frozenDocs(es)[3].body,
         contains('las solicitudes de cambios anteriores siguen enlazadas'));
+    for (final strings in [en, es]) {
+      expect(frozenDocs(strings).firstWhere((d) => d.id == 'apps').body,
+          contains('https://github.com/blastoinc/vibe-desktop/releases/latest'));
+    }
     expect(HelpMessage('x' * 4001).content.length, helpLimit);
   });
 
