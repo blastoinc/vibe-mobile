@@ -12,9 +12,6 @@
   "switcher_retry": "Retry",
   "switcher_opening_web": "Opening in browser...",
   "switcher_close": "Close app switcher",
-  "billingTitle": "License suspended",
-  "billingBody": "Renew your license or contact your administrator to restore access.",
-  "billingRenew": "Renew license",
   "schedules": "Schedules",
   "scheduleDailyAt": "Daily at {time} ({zone})",
   "@scheduleDailyAt": {
@@ -414,7 +411,7 @@
   "helpAppsTitle": "Blasto Vibe Mobile and Desktop",
   "helpAppsCategory": "Apps",
   "helpAppsSummary": "Access the same service from your phone or computer.",
-  "helpAppsBody": "In Blasto Vibe Mobile, use the server address supplied by your administrator and sign in with Blasto Core or email. Check the mobile pairing step in setup. A phone needs a reachable address because localhost points to the phone itself.\n\nDownload Blasto Vibe Desktop from https://blasto.dev/download/. In the app, check the server and account before opening a project. Use Help & Docs to read this release’s guides. Help chat history stays in the current session on this device.\n\nDemo changes stay on the device.",
+  "helpAppsBody": "In Blasto Vibe Mobile, use the server address supplied by your administrator and sign in with Blasto Core or email. Check the mobile pairing step in setup. A phone needs a reachable address because localhost points to the phone itself.\n\nDownload Blasto Vibe Desktop from https://github.com/blastoinc/vibe-desktop/releases/latest. In the app, check the server and account before opening a project. Use Help & Docs to read this release’s guides. Help chat history stays in the current session on this device.\n\nDemo changes stay on the device.",
   "helpAppsKeywords": "mobile, desktop, phone, pairing, apps, electron, sync, synchronize",
   "helpSupportTitle": "Troubleshooting and support",
   "helpSupportCategory": "Support",

@@ -37,8 +37,10 @@ void main() {
           'https://core.yourdomain.com',
           'https://core.blasto.yourdomain.com',
         ]));
-    expect(vibeCandidates('https://core.yourdomain.com'),
-        contains('https://vibe.yourdomain.com'));
+    for (final app in ['core', 'admin']) {
+      expect(vibeCandidates('https://$app.yourdomain.com'),
+          contains('https://vibe.yourdomain.com'));
+    }
   });
 
   test('resolves Vibe and Core from a customer base URL', () async {

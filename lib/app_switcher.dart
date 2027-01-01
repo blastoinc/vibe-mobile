@@ -13,7 +13,6 @@ const _catalog = {
   'vibe': ('Blasto Vibe', 'blasto-vibe://'),
   'pulse': ('Blasto Pulse', 'blasto-pulse://'),
   'bots': ('Blasto Bots', 'blasto-bots://'),
-  'admin': ('Blasto Admin', null),
 };
 
 Uri? switcherOrigin(
@@ -106,7 +105,6 @@ Future<bool> _launch(Uri uri, LaunchMode mode) => launchUrl(uri, mode: mode);
 /// One instance per authenticated Worker. Never persist or share its results.
 class AppSwitcher extends ChangeNotifier {
   AppSwitcher(this.worker, {this.probe = canLaunchUrl, this.launch = _launch}) {
-    worker?.onSuspended = suspend;
     worker?.onEntitlementRevision = revisionChanged;
     worker?.onLogout = clear;
   }
@@ -119,46 +117,23 @@ class AppSwitcher extends ChangeNotifier {
   int _revision = -1, _generation = 0;
   DateTime? _last;
   bool _closed = false;
-  bool suspended = false;
-  Uri? renewal;
 
   void clear() {
     if (_closed) return;
     _closed = true;
     _generation++;
     _apps = const [];
-    renewal = null;
     notifyListeners();
   }
 
   @override
   void dispose() {
-    worker?.onSuspended = null;
     worker?.onEntitlementRevision = null;
     worker?.onLogout = null;
     _closed = true;
     _generation++;
     _apps = const [];
     super.dispose();
-  }
-
-  void suspend(Json body) {
-    if (_closed) return;
-    _generation++;
-    suspended = true;
-    _apps = const [];
-    final raw = body['renewUrl'];
-    final url = raw is String ? Uri.tryParse(raw) : null;
-    renewal =
-        url != null &&
-            url.scheme == 'https' &&
-            url.host.isNotEmpty &&
-            url.userInfo.isEmpty &&
-            !url.hasQuery &&
-            !url.hasFragment
-        ? url
-        : null;
-    notifyListeners();
   }
 
   void revisionChanged(int revision) {
@@ -207,8 +182,6 @@ class AppSwitcher extends ChangeNotifier {
       if (revision < _revision) return;
       _revision = revision;
       _apps = SwitcherApp.parse(block['entitled_apps']);
-      suspended = false;
-      renewal = null;
     } on WorkerError catch (e) {
       if (generation != _generation || e.status >= 500) return;
       _apps = const [];
@@ -229,7 +202,6 @@ class AppSwitcher extends ChangeNotifier {
   Future<bool> open(SwitcherApp app) async {
     bool allowed() =>
         !_closed &&
-        !suspended &&
         apps.length > 1 &&
         apps.contains(app) &&
         app.id != 'vibe';
